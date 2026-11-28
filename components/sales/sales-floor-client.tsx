@@ -44,33 +44,38 @@ export function SalesFloorClient({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isAddingPending, startAddTransition] = useTransition();
 
-  // Show "Back to Admin" button and auto-login if viewer is Showroom Owner/Admin
+  // Show "Back to Admin" button and auto-login ONLY if viewer explicitly opened from the Showroom Owner Admin Panel (?from=admin)
   const [isAdmin, setIsAdmin] = useState(false);
 
   React.useEffect(() => {
     setIsClientMounted(true);
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
+      // Strictly require ?from=admin in the URL. If accessed from "Open sales floor", it's purely for sales staff.
       const hasAdminParam = params.get('from') === 'admin';
-      const rawAdminSession = sessionStorage.getItem('atelier_admin_session');
-      let adminObj: StaffSession | null = null;
-      if (rawAdminSession) {
-        try {
-          adminObj = JSON.parse(rawAdminSession);
-        } catch (e) {
-          console.warn('Failed to parse admin session:', e);
-        }
-      }
 
-      if (hasAdminParam || adminObj) {
+      if (hasAdminParam) {
         setIsAdmin(true);
-        // Direct auto-login for Owner without any PIN prompt when opened from admin
+        const rawAdminSession = sessionStorage.getItem('atelier_admin_session');
+        let adminObj: StaffSession | null = null;
+        if (rawAdminSession) {
+          try {
+            adminObj = JSON.parse(rawAdminSession);
+          } catch (e) {
+            console.warn('Failed to parse admin session:', e);
+          }
+        }
+        // Direct auto-login for Owner when navigated from inside the admin panel
         const ownerSession: StaffSession = adminObj || {
           id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
           name: 'Vikram Mehta (Owner)',
           role: 'admin',
         };
         setActiveStaff(ownerSession);
+      } else {
+        // Opened via "Open sales floor" or direct link: strictly for sales staff.
+        // Never show "Back to Admin" button, regardless of who logs in.
+        setIsAdmin(false);
       }
     }
   }, []);

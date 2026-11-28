@@ -23,11 +23,6 @@ export default function RootHomePage() {
             </span>
           </div>
         </div>
-
-        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-full bg-emerald-50 border border-emerald-200/90 text-[11px] sm:text-xs font-semibold text-emerald-700 shadow-2xs whitespace-nowrap shrink-0">
-          <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-          <span>Floor Ready</span>
-        </div>
       </header>
 
       {/* Central Selection Section */}
@@ -54,9 +49,6 @@ export default function RootHomePage() {
               <div className="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:bg-indigo-600 group-hover:text-white transition-all shadow-xs">
                 <Tablet className="w-7 h-7 stroke-[2]" />
               </div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 block mb-1">
-                Module 01 • Floor Tablet
-              </span>
               <h2 className="text-2xl sm:text-3xl font-display font-bold text-slate-900 mb-2 group-hover:text-indigo-600 transition-colors">
                 Sales Floor
               </h2>
@@ -80,9 +72,6 @@ export default function RootHomePage() {
               <div className="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:bg-indigo-600 group-hover:text-white transition-all shadow-xs">
                 <LayoutDashboard className="w-7 h-7 stroke-[2]" />
               </div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 block mb-1">
-                Module 02 • Owner Portal
-              </span>
               <h2 className="text-2xl sm:text-3xl font-display font-bold text-slate-900 mb-2 group-hover:text-indigo-600 transition-colors">
                 Admin Dashboard
               </h2>
