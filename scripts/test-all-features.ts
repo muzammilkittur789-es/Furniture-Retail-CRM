@@ -373,11 +373,12 @@ async function main() {
     assert.strictEqual(quote.items[0].product.name, 'Milanese Emerald Velvet Chaise');
   });
 
-  runTest('Quote appears in getAllQuotes for showroom owner dashboard', () => {
+  runTest('Quote appears in getAllQuotes with customer_name for showroom owner dashboard', () => {
     const allQuotes = store.getAllQuotes();
     const found = allQuotes.find((q) => q.id === createdQuoteId);
     assert.ok(found);
     assert.strictEqual(found.status, 'pending');
+    assert.strictEqual(found.customer_name, 'Farhan Akhtar');
   });
 
   runTest('Follow-up lead automatically attributed to Arjun Verma for morning call', () => {
@@ -476,6 +477,75 @@ async function main() {
     const tomorrowMorning601 = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 6, 1, 0, 0);
     const activeTomorrow = store.isLeadActiveForMorningShift(todayClosedLead, tomorrowMorning601);
     assert.strictEqual(activeTomorrow, false);
+  });
+
+  runTest('6:00 AM Morning Cutoff: Quotes marked No Deal (lost) before today 6:00 AM automatically disappear from morning follow-up screen', () => {
+    const now = new Date();
+    const yesterdayAfternoon = new Date(now.getTime() - 20 * 60 * 60 * 1000).toISOString();
+    const staleNoDealLead = store.assignFollowUpLead({
+      customerName: 'Stale Lost Customer',
+      customerWhatsapp: '9900112255',
+      assignedStaffId: 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22',
+      status: 'lost',
+      quotedAmount: 140000,
+    });
+    staleNoDealLead.status = 'lost';
+    staleNoDealLead.lastUpdated = yesterdayAfternoon;
+
+    // isLeadActiveForMorningShift should return false
+    const isActive = store.isLeadActiveForMorningShift(staleNoDealLead, now);
+    assert.strictEqual(isActive, false);
+
+    // Salesman follow-up list must NOT include this stale lost deal
+    const staffLeads = store.getFollowUpsForStaff('b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22');
+    const foundInMorningQueue = staffLeads.some((l) => l.id === staleNoDealLead.id);
+    assert.strictEqual(foundInMorningQueue, false);
+  });
+
+  runTest('6:00 AM Morning Cutoff: Quotes marked No Deal during today shift remain visible with No Deal status then disappear next morning at 6:00 AM', () => {
+    const now = new Date();
+    const todayNoDealLead = store.assignFollowUpLead({
+      customerName: 'Today Active Lost Customer',
+      customerWhatsapp: '9900112266',
+      assignedStaffId: 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22',
+      status: 'lost',
+      quotedAmount: 195000,
+    });
+    todayNoDealLead.status = 'lost';
+    todayNoDealLead.lastUpdated = now.toISOString();
+
+    // During today's active shift: visible with No Deal status
+    const activeToday = store.isLeadActiveForMorningShift(todayNoDealLead, now);
+    assert.strictEqual(activeToday, true);
+
+    // Tomorrow at 6:01 AM: cutoff advances and today's lost deal automatically clears out
+    const tomorrowMorning601 = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 6, 1, 0, 0);
+    const activeTomorrow = store.isLeadActiveForMorningShift(todayNoDealLead, tomorrowMorning601);
+    assert.strictEqual(activeTomorrow, false);
+  });
+
+  runTest('Persistence: Pending status quotes persist indefinitely across shifts and dates until marked sold or no deal', () => {
+    const now = new Date();
+    // Quote created 3 days ago and still pending
+    const threeDaysAgo = new Date(now.getTime() - 72 * 60 * 60 * 1000).toISOString();
+    const oldPendingLead = store.assignFollowUpLead({
+      customerName: 'Persistent Pending Customer',
+      customerWhatsapp: '9900112277',
+      assignedStaffId: 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22',
+      status: 'pending',
+      quotedAmount: 310000,
+    });
+    oldPendingLead.status = 'pending';
+    oldPendingLead.lastUpdated = threeDaysAgo;
+
+    // Must still be active today
+    const activeToday = store.isLeadActiveForMorningShift(oldPendingLead, now);
+    assert.strictEqual(activeToday, true);
+
+    // Must still be active next morning at 6:01 AM
+    const tomorrowMorning601 = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 6, 1, 0, 0);
+    const activeTomorrow = store.isLeadActiveForMorningShift(oldPendingLead, tomorrowMorning601);
+    assert.strictEqual(activeTomorrow, true);
   });
 
   runTest('Mark active follow-up lead closed (Priya Sharma) succeeds and deducts inventory', () => {

@@ -430,7 +430,10 @@ export async function assignQuoteToStaffAction(
   staffName: string,
   customerWhatsapp: string,
   itemsSummary: string,
-  quotedAmount: number
+  quotedAmount: number,
+  customerName?: string,
+  orderNotes?: string,
+  advanceDeposit?: number
 ): Promise<{ success: boolean; error?: string }> {
   try {
     assignQuoteToStaff(
@@ -439,7 +442,10 @@ export async function assignQuoteToStaffAction(
       staffName,
       customerWhatsapp,
       itemsSummary,
-      quotedAmount
+      quotedAmount,
+      customerName,
+      orderNotes,
+      advanceDeposit
     );
 
     if (isSupabaseConfigured()) {

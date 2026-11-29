@@ -1821,11 +1821,11 @@ export function isLeadActiveForMorningShift(
   lead: FollowUpLead,
   referenceDate: Date = new Date()
 ): boolean {
-  if (lead.status === 'deal_closed') {
+  if (lead.status === 'deal_closed' || lead.status === 'lost') {
     const cutoff = getShowroomMorning6amCutoff(referenceDate);
-    const closedAt = lead.lastUpdated ? new Date(lead.lastUpdated).getTime() : 0;
-    // Closed before today's 6:00 AM cutoff -> Disappears completely
-    return closedAt >= cutoff;
+    const updatedTime = lead.lastUpdated ? new Date(lead.lastUpdated).getTime() : 0;
+    // Closed (Sold) or Lost (No Deal) before today's 6:00 AM cutoff -> Disappears completely at 6 AM
+    return updatedTime >= cutoff;
   }
   return true;
 }
@@ -1897,19 +1897,19 @@ export function updateFollowUpStatus(
 
 export function assignFollowUpLead(leadData: Partial<FollowUpLead>): FollowUpLead {
   const newLead: FollowUpLead = {
-    id: 'lead-' + Date.now(),
+    id: leadData.id || ('lead-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7)),
     customerName: leadData.customerName || 'Customer',
     customerWhatsapp: leadData.customerWhatsapp || '9876543210',
     assignedStaffId: leadData.assignedStaffId || 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22',
     assignedStaffName: leadData.assignedStaffName || 'Arjun Verma',
-    quoteId: leadData.quoteId || 'quote-' + Date.now(),
+    quoteId: leadData.quoteId || ('quote-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7)),
     itemsSummary: leadData.itemsSummary || 'Furniture Package',
     quotedAmount: leadData.quotedAmount || 150000,
-    status: 'pending',
+    status: leadData.status || 'pending',
     priority: leadData.priority || 'high',
     managerNote: leadData.managerNote || 'Morning follow-up call assigned by manager.',
     scheduledFor: leadData.scheduledFor || 'Morning 10:30 AM',
-    lastUpdated: new Date().toISOString(),
+    lastUpdated: leadData.lastUpdated || new Date().toISOString(),
   };
 
   const current = global.__ALISHAN_FOLLOWUPS_STORE__ || DEFAULT_FOLLOWUPS;

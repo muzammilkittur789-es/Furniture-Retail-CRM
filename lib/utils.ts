@@ -43,11 +43,11 @@ export function isLeadActiveForMorningShift(
   lead: { status: string; lastUpdated?: string },
   referenceDate: Date = new Date()
 ): boolean {
-  if (lead.status === 'deal_closed') {
+  if (lead.status === 'deal_closed' || lead.status === 'lost') {
     const cutoff = getShowroomMorning6amCutoff(referenceDate);
-    const closedAt = lead.lastUpdated ? new Date(lead.lastUpdated).getTime() : 0;
-    // Closed before today's 6:00 AM cutoff -> Disappears completely
-    return closedAt >= cutoff;
+    const updatedTime = lead.lastUpdated ? new Date(lead.lastUpdated).getTime() : 0;
+    // Closed (Sold) or Lost (No Deal) before today's 6:00 AM cutoff -> Disappears completely at 6 AM
+    return updatedTime >= cutoff;
   }
   return true;
 }

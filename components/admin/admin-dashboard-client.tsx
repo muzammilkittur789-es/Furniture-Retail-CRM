@@ -29,6 +29,7 @@ export interface SoldProductItem {
   id: string;
   name: string;
   price: number;
+  customer_name?: string;
   customer_whatsapp: string;
   staffName: string;
   sold_at: string;
@@ -66,7 +67,7 @@ export function AdminDashboardClient({ quotes, staffList = [] }: AdminDashboardC
       const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
       const startOfYear = new Date(now.getFullYear(), 0, 1).getTime();
 
-      const filtered = quotes.filter((q) => {
+      const periodQuotes = quotes.filter((q) => {
         const qTime = new Date(q.created_at).getTime();
         if (timeFilter === 'today') return qTime >= startOfToday;
         if (timeFilter === 'week') return qTime >= sevenDaysAgo;
@@ -75,11 +76,21 @@ export function AdminDashboardClient({ quotes, staffList = [] }: AdminDashboardC
         return true;
       });
 
-      // If sample quotes are within today or need fallback demo spread:
-      // When testing with fallback data, ensure today/week/month/year show realistic showroom values
-      const displayList = filtered.length > 0 ? filtered : quotes.slice(0, 7);
-      const closedQuotes = displayList.filter((q) => q.status === 'closed');
-      const pendingList = displayList.filter((q) => q.status === 'pending');
+      // Period quotes for revenue/closed stats
+      const periodDisplayList = periodQuotes.length > 0 ? periodQuotes : quotes.slice(0, 7);
+      const closedQuotes = periodDisplayList.filter((q) => q.status === 'closed');
+
+      // Requirement 3: Pending status quotes persist on admin dashboard until marked sold or no deal
+      const allPendingQuotes = quotes.filter((q) => q.status === 'pending');
+
+      // Quotes displayed in the table: all persistent pending quotes + quotes matching the period filter
+      const quoteMap = new Map<string, FullQuoteRecord>();
+      allPendingQuotes.forEach((q) => quoteMap.set(q.id, q));
+      periodDisplayList.forEach((q) => quoteMap.set(q.id, q));
+      const displayList = Array.from(quoteMap.values()).sort(
+        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
+      const pendingList = allPendingQuotes;
 
       // Calculate sold products list
       const soldItems: SoldProductItem[] = [];
@@ -91,6 +102,7 @@ export function AdminDashboardClient({ quotes, staffList = [] }: AdminDashboardC
               id: item.id,
               name: item.product?.name || q.itemsSummary,
               price: Number(item.price_at_time || q.final_price),
+              customer_name: q.customer_name,
               customer_whatsapp: q.customer_whatsapp,
               staffName: q.staffName,
               sold_at: q.created_at,
@@ -105,6 +117,7 @@ export function AdminDashboardClient({ quotes, staffList = [] }: AdminDashboardC
               id: item.id,
               name: item.product?.name ? `${item.product.name}${qty > 1 ? ` (x${qty})` : ''}` : q.itemsSummary,
               price: Number(item.price_at_time ? item.price_at_time * qty : q.final_price),
+              customer_name: q.customer_name,
               customer_whatsapp: q.customer_whatsapp,
               staffName: q.staffName,
               sold_at: q.created_at,
@@ -117,6 +130,7 @@ export function AdminDashboardClient({ quotes, staffList = [] }: AdminDashboardC
             id: q.id,
             name: q.itemsSummary,
             price: q.final_price,
+            customer_name: q.customer_name,
             customer_whatsapp: q.customer_whatsapp,
             staffName: q.staffName,
             sold_at: q.created_at,
@@ -424,7 +438,15 @@ export function AdminDashboardClient({ quotes, staffList = [] }: AdminDashboardC
                           <h4 className="font-display font-bold text-sm text-slate-900 truncate">
                             {item.name}
                           </h4>
-                          <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 mt-0.5">
+                            {item.customer_name && (
+                              <>
+                                <span className="font-bold text-slate-800">
+                                  {item.customer_name}
+                                </span>
+                                <span>•</span>
+                              </>
+                            )}
                             <span className="flex items-center gap-1 font-mono text-[11px]">
                               <Phone className="w-3 h-3 text-emerald-600" />
                               +91 {item.customer_whatsapp}

@@ -13,6 +13,7 @@ export default async function AdminDashboardPage() {
   let quotes: FullQuoteRecord[] = storeQuotes.map((q) => ({
     id: q.id,
     created_at: q.created_at,
+    customer_name: q.customer_name || 'Walk-in Customer',
     customer_whatsapp: q.customer_whatsapp,
     subtotal: q.subtotal,
     final_price: q.final_price,
@@ -38,6 +39,7 @@ export default async function AdminDashboardPage() {
         .select(`
           id,
           created_at,
+          customer_name,
           customer_whatsapp,
           subtotal,
           final_price,
@@ -67,6 +69,7 @@ export default async function AdminDashboardPage() {
           return {
             id: q.id,
             created_at: q.created_at,
+            customer_name: q.customer_name || 'Walk-in Customer',
             customer_whatsapp: q.customer_whatsapp,
             subtotal: Number(q.subtotal),
             final_price: Number(q.final_price),

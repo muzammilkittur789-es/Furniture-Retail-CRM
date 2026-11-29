@@ -216,9 +216,14 @@ export function SalesmanFollowupsView({
                           <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
                           <span className="truncate">Deal Won & Closed!</span>
                         </div>
-                        <span className="text-[10px] text-emerald-800 bg-emerald-200/80 px-2 py-0.5 rounded-md font-semibold shrink-0 ml-1">
-                          Stock Deducted
-                        </span>
+                        <div className="flex items-center gap-1 shrink-0 ml-1">
+                          <span className="text-[10px] text-emerald-800 bg-emerald-200/80 px-1.5 py-0.5 rounded-md font-semibold">
+                            Stock Deducted
+                          </span>
+                          <span className="text-[10px] text-emerald-700 bg-emerald-200/60 px-1.5 py-0.5 rounded-md font-medium" title="Disappears automatically at 6:00 AM">
+                            Clears at 6 AM
+                          </span>
+                        </div>
                       </div>
                       <button
                         type="button"
@@ -234,8 +239,11 @@ export function SalesmanFollowupsView({
                       <div className="w-full py-2 px-3 rounded-xl bg-rose-100 border border-rose-300 text-rose-900 font-bold text-xs flex items-center justify-between shadow-2xs select-none">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <XCircle className="w-4 h-4 text-rose-700 shrink-0" />
-                          <span className="truncate">No Deal (Customer Declined)</span>
+                          <span className="truncate">No Deal</span>
                         </div>
+                        <span className="text-[10px] text-rose-800 bg-rose-200/80 px-2 py-0.5 rounded-md font-semibold shrink-0 ml-1" title="Disappears automatically at 6:00 AM">
+                          Clears at 6 AM
+                        </span>
                       </div>
                       <div className="grid grid-cols-2 gap-1.5">
                         <button

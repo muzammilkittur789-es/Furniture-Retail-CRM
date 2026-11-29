@@ -124,7 +124,10 @@ export function PendingQuotesTable({
         selectedStaff.name,
         quote.customer_whatsapp,
         quote.itemsSummary,
-        quote.final_price
+        quote.final_price,
+        quote.customer_name,
+        quote.orderNotes,
+        quote.advanceDeposit
       );
 
       if (res.success) {
@@ -225,11 +228,9 @@ export function PendingQuotesTable({
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  {q.customer_name && (
-                    <span className="text-xs font-bold text-slate-900 block truncate mb-0.5">
-                      👤 {q.customer_name}
-                    </span>
-                  )}
+                  <span className="text-xs font-bold text-slate-900 block truncate mb-0.5">
+                    👤 {q.customer_name || 'Walk-in Customer'}
+                  </span>
                   <span className="text-lg font-display font-extrabold text-slate-900 block leading-tight">
                     {formatINR(q.final_price)}
                   </span>
@@ -332,7 +333,7 @@ export function PendingQuotesTable({
             <thead className="bg-slate-50 border-b border-slate-100 text-[10px] lg:text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
               <tr>
                 <th className="py-3.5 px-3 lg:px-4">Date &amp; Time</th>
-                <th className="py-3.5 px-3 lg:px-4">Customer WhatsApp</th>
+                <th className="py-3.5 px-3 lg:px-4">Customer Details</th>
                 <th className="py-3.5 px-3 lg:px-4">Items</th>
                 <th className="py-3.5 px-3 lg:px-4 text-right">Quote Price</th>
                 <th className="py-3.5 px-3 lg:px-4 text-center">Assigned Salesperson</th>
@@ -361,11 +362,9 @@ export function PendingQuotesTable({
 
                     <td className="py-3 px-3 lg:px-4 whitespace-nowrap">
                       <div className="flex flex-col gap-0.5 items-start">
-                        {q.customer_name && (
-                          <span className="font-bold text-xs text-slate-900 leading-tight">
-                            {q.customer_name}
-                          </span>
-                        )}
+                        <span className="font-bold text-xs text-slate-900 leading-tight">
+                          {q.customer_name || 'Walk-in Customer'}
+                        </span>
                         <a
                           href={`https://wa.me/91${q.customer_whatsapp}`}
                           target="_blank"
