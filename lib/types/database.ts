@@ -105,5 +105,6 @@ export interface CreateQuotePayload {
     priceAtTime: number;
     name: string;
     quantity?: number;
+    imageUrl?: string;
   }[];
 }

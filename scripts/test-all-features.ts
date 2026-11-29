@@ -490,6 +490,52 @@ async function main() {
     assert.strictEqual(updated?.status, 'deal_closed');
   });
 
+  runTest('Salesperson can update quote status to sold, pending, or no_deal with full admin sync', () => {
+    // 1. Pending status test
+    const q1 = store.saveNewQuote({
+      id: 'test-quote-status-1',
+      created_at: new Date().toISOString(),
+      customer_name: 'Status Test Client',
+      customer_whatsapp: '9888877776',
+      subtotal: 100000,
+      discount_type: 'percentage',
+      discount_value: 0,
+      final_price: 100000,
+      status: 'pending',
+      staffName: 'Arjun Verma',
+      itemsSummary: 'Showroom Table',
+      itemsCount: 1,
+      items: [],
+      quote_items: [],
+    });
+
+    const lead1 = store.assignFollowUpLead({
+      customerName: 'Status Test Client',
+      customerWhatsapp: '9888877776',
+      assignedStaffId: 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22',
+      quoteId: q1.id,
+      status: 'pending',
+      quotedAmount: 100000,
+    });
+
+    // 2. Mark No Deal
+    store.updateQuoteStatusInStore(q1.id, 'no_deal');
+    const quoteAfterNoDeal = store.getQuoteById(q1.id);
+    assert.strictEqual(quoteAfterNoDeal?.status, 'no_deal');
+    const leadAfterNoDeal = store.getAllFollowUps().find((l) => l.id === lead1.id);
+    assert.strictEqual(leadAfterNoDeal?.status, 'lost');
+
+    // 3. Re-mark Pending
+    store.updateQuoteStatusInStore(q1.id, 'pending');
+    assert.strictEqual(store.getQuoteById(q1.id)?.status, 'pending');
+    assert.strictEqual(store.getAllFollowUps().find((l) => l.id === lead1.id)?.status, 'pending');
+
+    // 4. Mark Sold
+    store.updateQuoteStatusInStore(q1.id, 'closed');
+    assert.strictEqual(store.getQuoteById(q1.id)?.status, 'closed');
+    assert.strictEqual(store.getAllFollowUps().find((l) => l.id === lead1.id)?.status, 'deal_closed');
+  });
+
   // -------------------------------------------------------------
   // MODULE 6: PDF GENERATION ENGINE
   // -------------------------------------------------------------

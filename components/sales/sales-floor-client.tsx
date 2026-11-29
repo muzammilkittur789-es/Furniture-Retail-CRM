@@ -409,7 +409,7 @@ export function SalesFloorClient({
 
       {/* 3. Main Floor Layout */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-7">
-        {/* Module Switcher: Catalog vs Morning Follow-Ups */}
+        {/* Module Switcher: Catalog vs Follow-Ups */}
         <div className="flex items-center gap-1.5 sm:gap-2 mb-6 p-1.5 rounded-2xl bg-slate-200/80 w-full sm:w-fit overflow-x-auto">
           <button
             type="button"
@@ -434,7 +434,7 @@ export function SalesFloorClient({
             }`}
           >
             <PhoneCall className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 shrink-0" />
-            <span className="whitespace-nowrap">Morning Follow-Ups</span>
+            <span className="whitespace-nowrap">Follow-Ups</span>
             {pendingCallsCount > 0 && (
               <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold leading-none shrink-0">
                 {pendingCallsCount}

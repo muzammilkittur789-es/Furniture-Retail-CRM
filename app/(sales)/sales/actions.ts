@@ -1,7 +1,7 @@
 'use server';
 
 import { createServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
-import { CreateQuotePayload, StaffSession } from '@/lib/types/database';
+import { CreateQuotePayload, StaffSession, QuoteStatus } from '@/lib/types/database';
 import {
   verifyStaffPin,
   getProductHoldStatus,
@@ -13,6 +13,8 @@ import {
   saveNewQuote,
   closeQuoteAndDeductInventory,
   decrementProductStock,
+  updateQuoteStatusInStore,
+  updateFollowUpStatus,
 } from '@/lib/store/showroom-store';
 import { revalidatePath } from 'next/cache';
 
@@ -208,6 +210,10 @@ export async function createQuote(
         staff: currentStaff ? { id: currentStaff.id, name: currentStaff.name, role: currentStaff.role } : undefined,
         items: items.map((it, idx) => {
           const fullProd = allProducts.find((p) => p.id === it.productId);
+          const resolvedImg =
+            it.imageUrl ||
+            fullProd?.image_url ||
+            'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80';
           return {
             id: `item-${Date.now()}-${idx}`,
             price_at_time: it.priceAtTime,
@@ -218,18 +224,22 @@ export async function createQuote(
               material: fullProd?.material || 'Handcrafted Premium Finish',
               dimensions: fullProd?.dimensions || 'Standard Dimensions',
               more_info: fullProd?.more_info,
-              image_url: fullProd?.image_url,
+              image_url: resolvedImg,
             },
           };
         }),
         quote_items: items.map((it, idx) => {
           const fullProd = allProducts.find((p) => p.id === it.productId);
+          const resolvedImg =
+            it.imageUrl ||
+            fullProd?.image_url ||
+            'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80';
           return {
             id: `item-${Date.now()}-${idx}`,
             price_at_time: it.priceAtTime,
             product: {
               name: it.name,
-              image_url: fullProd?.image_url,
+              image_url: resolvedImg,
             },
           };
         }),
@@ -346,6 +356,103 @@ export async function markQuoteSoldAction(
   } catch (err: any) {
     console.error('Error in markQuoteSoldAction:', err);
     return { success: false, error: err?.message || 'Failed to record deal completion.' };
+  }
+}
+
+/**
+ * Server Action: Update Quote Status by Salesperson (sold, pending, no_deal)
+ * Directly syncs with Showroom In-Memory Store, Supabase DB, and Admin Panel.
+ */
+export async function updateSalesQuoteStatusAction(
+  quoteId: string,
+  status: QuoteStatus,
+  leadId?: string
+): Promise<{
+  success: boolean;
+  status: QuoteStatus;
+  error?: string;
+  affectedProducts?: { id: string; name: string; remainingStock: number; isSoldOut: boolean }[];
+}> {
+  try {
+    if (!quoteId && !leadId) {
+      return { success: false, status, error: 'Quote or lead reference missing.' };
+    }
+
+    let affectedProducts: { id: string; name: string; remainingStock: number; isSoldOut: boolean }[] | undefined;
+
+    if (status === 'closed') {
+      const closeRes = closeQuoteAndDeductInventory(quoteId, leadId);
+      affectedProducts = closeRes.affectedProducts;
+
+      if (isSupabaseConfigured()) {
+        try {
+          const supabase = createServerClient();
+          if (quoteId) {
+            await supabase
+              .from('quotes')
+              .update({ status: 'closed', updated_at: new Date().toISOString() })
+              .eq('id', quoteId);
+          }
+          if (affectedProducts) {
+            for (const aff of affectedProducts) {
+              await supabase
+                .from('products')
+                .update({
+                  stock_quantity: aff.remainingStock,
+                  is_active: !aff.isSoldOut,
+                  updated_at: new Date().toISOString(),
+                })
+                .eq('id', aff.id);
+            }
+          }
+        } catch (e) {
+          console.warn('Supabase sync warning on sold action:', e);
+        }
+      }
+    } else {
+      // Pending or No Deal
+      if (quoteId) {
+        updateQuoteStatusInStore(quoteId, status);
+      }
+      if (leadId) {
+        const followUpStatus = status === 'no_deal' ? 'lost' : 'pending';
+        updateFollowUpStatus(leadId, followUpStatus);
+      }
+
+      if (isSupabaseConfigured() && quoteId) {
+        try {
+          const supabase = createServerClient();
+          await supabase
+            .from('quotes')
+            .update({
+              status,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', quoteId);
+        } catch (e) {
+          console.warn('Supabase sync warning on status change:', e);
+        }
+      }
+    }
+
+    safeRevalidate('/sales');
+    safeRevalidate('/admin');
+    safeRevalidate('/admin/products');
+    safeRevalidate('/admin/analytics');
+    safeRevalidate('/');
+
+    return {
+      success: true,
+      status,
+      affectedProducts,
+    };
+  } catch (err: any) {
+    console.error('Error in updateSalesQuoteStatusAction:', err);
+    return {
+      success: false,
+      status,
+      error: err?.message || 'Failed to update quote status.',
+    };
   }
 }
 

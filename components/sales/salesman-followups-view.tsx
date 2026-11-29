@@ -3,8 +3,8 @@
 import React, { useState, useEffect, useTransition } from 'react';
 import { FollowUpLead, StaffSession } from '@/lib/types/database';
 import { formatINR, isLeadActiveForMorningShift } from '@/lib/utils';
-import { Phone, MessageSquare, CheckCircle2, Check, Search, ShoppingBag } from 'lucide-react';
-import { markFollowUpContactedAction, markQuoteSoldAction } from '@/app/(sales)/sales/actions';
+import { Phone, MessageSquare, CheckCircle2, Search, ShoppingBag, Clock, XCircle } from 'lucide-react';
+import { updateSalesQuoteStatusAction, markQuoteSoldAction } from '@/app/(sales)/sales/actions';
 
 interface SalesmanFollowupsViewProps {
   staff: StaffSession;
@@ -17,7 +17,7 @@ export function SalesmanFollowupsView({
   initialLeads,
   onDealClosed,
 }: SalesmanFollowupsViewProps) {
-  // Only leads active for the current morning shift (deals closed prior to 6:00 AM automatically clear)
+  // Only leads active for current shift
   const [leads, setLeads] = useState<FollowUpLead[]>(() =>
     initialLeads.filter((l) => isLeadActiveForMorningShift(l))
   );
@@ -35,7 +35,7 @@ export function SalesmanFollowupsView({
     setClosingLeadId(lead.id);
     setConfirmLead(null);
     startTransition(async () => {
-      const res = await markQuoteSoldAction(lead.quoteId, lead.id);
+      const res = await updateSalesQuoteStatusAction(lead.quoteId, 'closed', lead.id);
       setClosingLeadId(null);
       if (res.success) {
         const closedTimestamp = new Date().toISOString();
@@ -55,25 +55,35 @@ export function SalesmanFollowupsView({
     setLeads((prev) => prev.filter((l) => l.id !== leadId));
   };
 
-  const handleToggleCalled = (leadId: string) => {
+  const handleUpdateStatus = (lead: FollowUpLead, status: 'closed' | 'pending' | 'no_deal') => {
+    if (status === 'closed') {
+      setConfirmLead(lead);
+      return;
+    }
+
+    const nextLeadStatus: FollowUpLead['status'] = status === 'no_deal' ? 'lost' : 'pending';
+
     // Optimistic update
     setLeads((prev) =>
-      prev.map((l) => {
-        if (l.id !== leadId) return l;
-        const nextStatus = l.status === 'called_interested' ? 'pending' : 'called_interested';
-        return { ...l, status: nextStatus };
-      })
+      prev.map((l) =>
+        l.id === lead.id
+          ? { ...l, status: nextLeadStatus, lastUpdated: new Date().toISOString() }
+          : l
+      )
     );
 
     startTransition(async () => {
-      await markFollowUpContactedAction(leadId);
+      const res = await updateSalesQuoteStatusAction(lead.quoteId, status, lead.id);
+      if (!res.success) {
+        alert(res.error || 'Failed to update quote status.');
+      }
     });
   };
 
-  // Only count actionable leads in queue (exclude closed deals from pending call queues)
-  const pendingCount = leads.filter((l) => l.status === 'pending').length;
-  const calledCount = leads.filter((l) => l.status === 'called_interested').length;
+  // Status counts
+  const pendingCount = leads.filter((l) => l.status === 'pending' || l.status === 'called_interested').length;
   const closedTodayCount = leads.filter((l) => l.status === 'deal_closed').length;
+  const noDealCount = leads.filter((l) => l.status === 'lost').length;
 
   const filteredLeads = leads.filter((l) => {
     if (!searchQuery.trim()) return true;
@@ -90,24 +100,26 @@ export function SalesmanFollowupsView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
         <div>
           <h2 className="text-xl sm:text-2xl font-display font-extrabold text-slate-900">
-            Morning Follow-Up Calls
+            Follow-Up Calls
           </h2>
           <p className="text-xs sm:text-sm text-slate-500">
-            Customers to call today for quotes (clears daily at 6:00 AM):
+            Customers to follow up on quotes:
           </p>
         </div>
 
         {leads.length > 0 && (
           <div className="flex items-center gap-2 text-xs font-semibold flex-wrap">
             <span className="px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-              ⏳ {pendingCount} To Call
-            </span>
-            <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-              ✓ {calledCount} Called
+              ⏳ {pendingCount} Pending
             </span>
             {closedTodayCount > 0 && (
-              <span className="px-3 py-1 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200">
-                🎉 {closedTodayCount} Won Today
+              <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                🎉 {closedTodayCount} Sold
+              </span>
+            )}
+            {noDealCount > 0 && (
+              <span className="px-3 py-1 rounded-full bg-rose-50 text-rose-800 border border-rose-200">
+                ✕ {noDealCount} No Deal
               </span>
             )}
           </div>
@@ -134,13 +146,13 @@ export function SalesmanFollowupsView({
         </div>
       ) : filteredLeads.length === 0 ? (
         <div className="p-8 text-center bg-white rounded-2xl border border-slate-200 text-slate-500 text-sm">
-          No follow-ups match "{searchQuery}".
+          No follow-ups match &ldquo;{searchQuery}&rdquo;.
         </div>
       ) : (
         <div className="space-y-3">
           {filteredLeads.map((lead) => {
-            const isCalled = lead.status === 'called_interested';
             const isClosed = lead.status === 'deal_closed';
+            const isNoDeal = lead.status === 'lost';
             const whatsappMsg = encodeURIComponent(
               `Hello ${lead.customerName}! This is ${staff.name.split(' ')[0]} from Alishan Furnitures.\n\nRegarding your quote for ${lead.itemsSummary} (${formatINR(lead.quotedAmount)}).\n\nPlease let us know if you need any help.\n\nThank you!`
             );
@@ -151,8 +163,8 @@ export function SalesmanFollowupsView({
                 className={`bg-white rounded-2xl border p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all ${
                   isClosed
                     ? 'border-emerald-300 bg-emerald-50/40'
-                    : isCalled
-                    ? 'border-emerald-200/80 bg-emerald-50/20'
+                    : isNoDeal
+                    ? 'border-rose-200 bg-rose-50/30'
                     : 'border-slate-200'
                 }`}
               >
@@ -166,14 +178,18 @@ export function SalesmanFollowupsView({
                       +91 {lead.customerWhatsapp}
                     </span>
                     {isClosed ? (
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-200 text-emerald-900 text-[10px] font-extrabold">
-                        Won & Closed
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-100 border border-emerald-300 text-emerald-900 text-[10px] font-extrabold">
+                        Sold
                       </span>
-                    ) : isCalled ? (
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                        Called
+                    ) : isNoDeal ? (
+                      <span className="px-2 py-0.5 rounded-md bg-rose-100 border border-rose-300 text-rose-900 text-[10px] font-extrabold">
+                        No Deal
                       </span>
-                    ) : null}
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-md bg-amber-100 border border-amber-300 text-amber-900 text-[10px] font-bold">
+                        Pending
+                      </span>
+                    )}
                   </div>
 
                   <p className="text-xs sm:text-sm text-slate-600 font-medium truncate">
@@ -193,7 +209,7 @@ export function SalesmanFollowupsView({
 
                 {/* Actions */}
                 <div className="flex flex-col gap-2 shrink-0 w-full sm:w-64">
-                  {lead.status === 'deal_closed' ? (
+                  {isClosed ? (
                     <div className="space-y-1.5 w-full">
                       <div className="w-full py-2.5 px-3 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-900 font-bold text-xs flex items-center justify-between shadow-2xs select-none">
                         <div className="flex items-center gap-1.5 min-w-0">
@@ -201,17 +217,42 @@ export function SalesmanFollowupsView({
                           <span className="truncate">Deal Won & Closed!</span>
                         </div>
                         <span className="text-[10px] text-emerald-800 bg-emerald-200/80 px-2 py-0.5 rounded-md font-semibold shrink-0 ml-1">
-                          Clears at 6 AM
+                          Stock Deducted
                         </span>
                       </div>
                       <button
                         type="button"
                         onClick={() => handleDismissClosedLead(lead.id)}
                         className="w-full text-center py-1 text-[11px] text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg border border-dashed border-slate-200 transition"
-                        title="Dismiss card now from morning view"
+                        title="Dismiss card now from view"
                       >
                         Clear card from screen
                       </button>
+                    </div>
+                  ) : isNoDeal ? (
+                    <div className="space-y-1.5 w-full">
+                      <div className="w-full py-2 px-3 rounded-xl bg-rose-100 border border-rose-300 text-rose-900 font-bold text-xs flex items-center justify-between shadow-2xs select-none">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <XCircle className="w-4 h-4 text-rose-700 shrink-0" />
+                          <span className="truncate">No Deal (Customer Declined)</span>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateStatus(lead, 'pending')}
+                          className="text-center py-1.5 text-[11px] font-semibold text-amber-700 hover:bg-amber-50 rounded-lg border border-amber-200 transition"
+                        >
+                          Reopen Pending
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDismissClosedLead(lead.id)}
+                          className="text-center py-1.5 text-[11px] text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg border border-dashed border-slate-200 transition"
+                        >
+                          Clear
+                        </button>
+                      </div>
                     </div>
                   ) : (
                     <>
@@ -219,7 +260,7 @@ export function SalesmanFollowupsView({
                       <div className="grid grid-cols-2 gap-2 w-full">
                         <a
                           href={`tel:+91${lead.customerWhatsapp}`}
-                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm active:scale-95 transition shadow-2xs whitespace-nowrap"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm active:scale-95 transition shadow-2xs whitespace-nowrap"
                         >
                           <Phone className="w-3.5 h-3.5 shrink-0" />
                           <span>Call</span>
@@ -229,48 +270,56 @@ export function SalesmanFollowupsView({
                           href={`https://wa.me/91${lead.customerWhatsapp}?text=${whatsappMsg}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm active:scale-95 transition shadow-2xs whitespace-nowrap"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm active:scale-95 transition shadow-2xs whitespace-nowrap"
                         >
                           <MessageSquare className="w-3.5 h-3.5 shrink-0" />
                           <span>WhatsApp</span>
                         </a>
                       </div>
 
-                      {/* Row 2: Mark as Called */}
-                      <button
-                        type="button"
-                        onClick={() => handleToggleCalled(lead.id)}
-                        className={`w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap ${
-                          isCalled
-                            ? 'bg-emerald-100 border-emerald-300 text-emerald-900 shadow-2xs'
-                            : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700 shadow-2xs'
-                        }`}
-                        title={isCalled ? 'Click to unmark' : 'Mark customer as called'}
-                      >
-                        {isCalled ? (
-                          <>
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                            <span className="whitespace-nowrap">Called</span>
-                          </>
-                        ) : (
-                          <>
-                            <Check className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span className="whitespace-nowrap">Mark Called</span>
-                          </>
-                        )}
-                      </button>
+                      {/* Row 2: Status Decision Toolbar (Sold / Pending / No Deal) */}
+                      <div className="w-full pt-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                          Call Outcome
+                        </span>
+                        <div className="grid grid-cols-3 gap-1.5 w-full">
+                          {/* Sold */}
+                          <button
+                            type="button"
+                            disabled={closingLeadId === lead.id || isPending}
+                            onClick={() => setConfirmLead(lead)}
+                            className="py-1.5 px-2 rounded-xl font-bold text-[11px] bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white transition shadow-2xs flex items-center justify-center gap-1"
+                            title="Customer bought - deduct showroom stock and mark closed"
+                          >
+                            <ShoppingBag className="w-3 h-3 shrink-0" />
+                            <span>Sold</span>
+                          </button>
 
-                      {/* Row 3: Mark Deal Closed (Customer Bought) */}
-                      <button
-                        type="button"
-                        disabled={closingLeadId === lead.id || isPending}
-                        onClick={() => setConfirmLead(lead)}
-                        className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs active:scale-95 transition disabled:opacity-50 whitespace-nowrap"
-                        title="Customer bought items on call - deduct showroom inventory"
-                      >
-                        <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
-                        <span>{closingLeadId === lead.id ? 'Updating Stock...' : 'Mark Deal Closed (Bought)'}</span>
-                      </button>
+                          {/* Pending */}
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => handleUpdateStatus(lead, 'pending')}
+                            className="py-1.5 px-2 rounded-xl font-bold text-[11px] bg-amber-50 hover:bg-amber-100 active:scale-95 text-amber-800 border border-amber-300 transition shadow-2xs flex items-center justify-center gap-1"
+                            title="Customer thinking - keep in follow-up queue"
+                          >
+                            <Clock className="w-3 h-3 shrink-0" />
+                            <span>Pending</span>
+                          </button>
+
+                          {/* No Deal */}
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => handleUpdateStatus(lead, 'no_deal')}
+                            className="py-1.5 px-2 rounded-xl font-bold text-[11px] bg-rose-50 hover:bg-rose-100 active:scale-95 text-rose-800 border border-rose-300 transition shadow-2xs flex items-center justify-center gap-1"
+                            title="Customer declined - mark as lost deal"
+                          >
+                            <XCircle className="w-3 h-3 shrink-0" />
+                            <span>No Deal</span>
+                          </button>
+                        </div>
+                      </div>
                     </>
                   )}
                 </div>
@@ -309,7 +358,7 @@ export function SalesmanFollowupsView({
                 type="button"
                 disabled={isPending}
                 onClick={() => setConfirmLead(null)}
-                className="flex-1 py-2.5 px-3 sm:px-4 rounded-xl sm:rounded-2xl border border-slate-200 text-slate-700 font-semibold text-xs hover:bg-slate-100 transition whitespace-nowrap text-center"
+                className="flex-1 py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm transition"
               >
                 Cancel
               </button>
@@ -317,10 +366,9 @@ export function SalesmanFollowupsView({
                 type="button"
                 disabled={isPending}
                 onClick={() => handleExecuteCloseDeal(confirmLead)}
-                className="flex-1 py-2.5 px-3 sm:px-4 rounded-xl sm:rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 active:scale-95 transition flex items-center justify-center gap-1.5 whitespace-nowrap"
+                className="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm transition shadow-md shadow-emerald-600/20"
               >
-                <Check className="w-3.5 h-3.5 shrink-0" />
-                <span>Yes, Deal Closed</span>
+                {isPending ? 'Closing...' : 'Yes, Confirm Sale'}
               </button>
             </div>
           </div>

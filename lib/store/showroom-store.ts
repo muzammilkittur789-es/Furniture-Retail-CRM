@@ -1869,11 +1869,29 @@ export function updateFollowUpStatus(
   const index = global.__ALISHAN_FOLLOWUPS_STORE__.findIndex((l) => l.id === leadId);
   if (index === -1) return false;
 
-  global.__ALISHAN_FOLLOWUPS_STORE__[index].status = newStatus;
-  global.__ALISHAN_FOLLOWUPS_STORE__[index].lastUpdated = new Date().toISOString();
+  const lead = global.__ALISHAN_FOLLOWUPS_STORE__[index];
+  lead.status = newStatus;
+  lead.lastUpdated = new Date().toISOString();
   if (notes) {
-    global.__ALISHAN_FOLLOWUPS_STORE__[index].managerNote += ` | Note: ${notes}`;
+    lead.managerNote += ` | Note: ${notes}`;
   }
+
+  // Also sync associated quote status in __ALISHAN_QUOTES_STORE__
+  if (global.__ALISHAN_QUOTES_STORE__ && lead.quoteId) {
+    const qIdx = global.__ALISHAN_QUOTES_STORE__.findIndex(
+      (q) => q.id === lead.quoteId || (lead.id && q.id === lead.id)
+    );
+    if (qIdx !== -1) {
+      if (newStatus === 'deal_closed') {
+        global.__ALISHAN_QUOTES_STORE__[qIdx].status = 'closed';
+      } else if (newStatus === 'lost') {
+        global.__ALISHAN_QUOTES_STORE__[qIdx].status = 'no_deal';
+      } else if (newStatus === 'pending') {
+        global.__ALISHAN_QUOTES_STORE__[qIdx].status = 'pending';
+      }
+    }
+  }
+
   return true;
 }
 
@@ -2019,6 +2037,24 @@ export function updateQuoteStatusInStore(quoteId: string, newStatus: QuoteStatus
   const index = global.__ALISHAN_QUOTES_STORE__.findIndex((q) => q.id === quoteId);
   if (index === -1) return false;
   global.__ALISHAN_QUOTES_STORE__[index].status = newStatus;
+
+  // Also sync associated follow-up lead in __ALISHAN_FOLLOWUPS_STORE__
+  if (global.__ALISHAN_FOLLOWUPS_STORE__) {
+    const fIdx = global.__ALISHAN_FOLLOWUPS_STORE__.findIndex(
+      (f) => f.quoteId === quoteId || f.id === quoteId
+    );
+    if (fIdx !== -1) {
+      if (newStatus === 'closed') {
+        global.__ALISHAN_FOLLOWUPS_STORE__[fIdx].status = 'deal_closed';
+      } else if (newStatus === 'no_deal') {
+        global.__ALISHAN_FOLLOWUPS_STORE__[fIdx].status = 'lost';
+      } else if (newStatus === 'pending') {
+        global.__ALISHAN_FOLLOWUPS_STORE__[fIdx].status = 'pending';
+      }
+      global.__ALISHAN_FOLLOWUPS_STORE__[fIdx].lastUpdated = new Date().toISOString();
+    }
+  }
+
   return true;
 }
 

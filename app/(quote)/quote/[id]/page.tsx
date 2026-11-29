@@ -128,11 +128,24 @@ export default async function CustomerQuotePage({ params }: QuotePageProps) {
           status: rawQuote.status,
           created_at: rawQuote.created_at,
           staff: Array.isArray(rawQuote.staff) ? rawQuote.staff[0] : rawQuote.staff,
-          items: (rawQuote.quote_items || []).map((item: any) => ({
-            id: item.id,
-            price_at_time: Number(item.price_at_time),
-            product: Array.isArray(item.product) ? item.product[0] : item.product,
-          })),
+          items: (rawQuote.quote_items || []).map((item: any) => {
+            const rawProd = Array.isArray(item.product) ? item.product[0] : item.product;
+            return {
+              id: item.id,
+              price_at_time: Number(item.price_at_time),
+              quantity: item.quantity || 1,
+              product: {
+                id: rawProd?.id || item.product_id || item.id,
+                name: rawProd?.name || 'Showroom Furniture Piece',
+                material: rawProd?.material || 'Handcrafted Solid Teak & Premium Finish',
+                dimensions: rawProd?.dimensions || 'Standard Showroom Dimensions',
+                more_info: rawProd?.more_info,
+                image_url:
+                  rawProd?.image_url ||
+                  'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80',
+              },
+            };
+          }),
         };
       }
     } catch (e) {

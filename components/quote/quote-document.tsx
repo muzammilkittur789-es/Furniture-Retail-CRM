@@ -1,8 +1,10 @@
 import React from 'react';
-import Image from 'next/image';
 import { formatINR } from '@/lib/utils';
 import { PrintButton } from './print-button';
 import { Sparkles, UserCheck, Clock, MessageCircle, Phone, Truck, ShieldCheck, CheckCircle2 } from 'lucide-react';
+
+const DEFAULT_QUOTE_IMAGE =
+  'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80';
 
 export interface PopulatedQuoteItem {
   id: string;
@@ -169,13 +171,18 @@ export function QuoteDocument({ quote }: QuoteDocumentProps) {
               >
                 <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
                   {/* Thumbnail */}
-                  <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200 shadow-xs">
-                    <Image
-                      src={item.product.image_url}
-                      alt={item.product.name}
-                      fill
-                      sizes="80px"
-                      className="object-cover"
+                  <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200 shadow-xs flex items-center justify-center">
+                    <img
+                      src={item.product?.image_url || DEFAULT_QUOTE_IMAGE}
+                      alt={item.product?.name || 'Furniture piece'}
+                      className="w-full h-full object-cover"
+                      loading="lazy"
+                      onError={(e) => {
+                        const target = e.currentTarget as HTMLImageElement;
+                        if (target.src !== DEFAULT_QUOTE_IMAGE) {
+                          target.src = DEFAULT_QUOTE_IMAGE;
+                        }
+                      }}
                     />
                   </div>
 

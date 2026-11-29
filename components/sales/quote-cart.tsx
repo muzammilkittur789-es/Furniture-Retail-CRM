@@ -2,9 +2,9 @@
 
 import React, { useState, useMemo, useTransition } from 'react';
 import Image from 'next/image';
-import { Product, StaffSession, DiscountType } from '@/lib/types/database';
+import { Product, StaffSession, DiscountType, QuoteStatus } from '@/lib/types/database';
 import { formatINR } from '@/lib/utils';
-import { createQuote, markQuoteSoldAction } from '@/app/(sales)/sales/actions';
+import { createQuote, markQuoteSoldAction, updateSalesQuoteStatusAction } from '@/app/(sales)/sales/actions';
 import {
   Trash2,
   Send,
@@ -18,6 +18,8 @@ import {
   X,
   FileText,
   Download,
+  Clock,
+  XCircle,
 } from 'lucide-react';
 import { generateQuotePdfBlob } from '@/lib/pdf/quote-pdf';
 
@@ -49,8 +51,8 @@ export function QuoteCart({
   const [orderNotes, setOrderNotes] = useState<string>('');
   const [advanceDepositInput, setAdvanceDepositInput] = useState<string>('');
   const [formError, setFormError] = useState<string | null>(null);
-  const [isDealClosed, setIsDealClosed] = useState<boolean>(false);
-  const [isMarkingSold, setIsMarkingSold] = useState<boolean>(false);
+  const [quoteDecisionStatus, setQuoteDecisionStatus] = useState<QuoteStatus>('pending');
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState<boolean>(false);
   const [generatedQuote, setGeneratedQuote] = useState<{
     id: string;
     url: string;
@@ -150,6 +152,7 @@ export function QuoteCart({
           name: p.name,
           priceAtTime: Number(p.price),
           quantity: getItemQty(p.id),
+          imageUrl: p.image_url,
         })),
       };
 
@@ -289,25 +292,27 @@ Alishan Furnitures`;
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleMarkDealClosed = () => {
-    if (!generatedQuote?.id || isMarkingSold) return;
-    setIsMarkingSold(true);
+  const handleUpdateQuoteStatus = (status: QuoteStatus) => {
+    if (!generatedQuote?.id || isUpdatingStatus) return;
+    setIsUpdatingStatus(true);
     startTransition(async () => {
-      const res = await markQuoteSoldAction(generatedQuote.id);
-      setIsMarkingSold(false);
+      const res = await updateSalesQuoteStatusAction(generatedQuote.id, status);
+      setIsUpdatingStatus(false);
       if (res.success) {
-        setIsDealClosed(true);
-        onDealClosed?.(res.affectedProducts);
+        setQuoteDecisionStatus(status);
+        if (status === 'closed') {
+          onDealClosed?.(res.affectedProducts);
+        }
       } else {
-        alert(res.error || 'Failed to update deal status.');
+        alert(res.error || 'Failed to update quote status.');
       }
     });
   };
 
   const handleResetForNewQuote = () => {
     setGeneratedQuote(null);
-    setIsDealClosed(false);
-    setIsMarkingSold(false);
+    setQuoteDecisionStatus('pending');
+    setIsUpdatingStatus(false);
     setCustomerName('');
     setWhatsappNumber('');
     setOrderNotes('');
@@ -401,31 +406,94 @@ Alishan Furnitures`;
             </a>
           </div>
 
-          {/* Post-Quote Customer Decision & Inventory Stock Action */}
+          {/* Post-Quote Customer Decision & Status (Sold, Pending, No Deal) */}
           <div className="w-full mt-4 p-3.5 sm:p-4 rounded-2xl border border-slate-200 bg-slate-50/70 text-left">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-2">
-              Customer Decision / Inventory Status
-            </span>
-            {isDealClosed ? (
-              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-bold flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Deal Closed! Inventory stock deducted in showroom store.</span>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  disabled={isMarkingSold || isPending}
-                  onClick={handleMarkDealClosed}
-                  className="w-full py-2.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs flex items-center justify-center gap-2 transition shadow-xs disabled:opacity-50"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>{isMarkingSold ? 'Updating Stock...' : 'Mark Deal Closed (Customer Bought)'}</span>
-                </button>
-                <p className="text-[10px] text-slate-500 text-center leading-relaxed">
-                  Tap if customer pays advance token or purchases now. Otherwise, pieces remain available for other floor customers.
-                </p>
-              </div>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Call Outcome / Quote Status
+              </span>
+              <span
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                  quoteDecisionStatus === 'closed'
+                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                    : quoteDecisionStatus === 'no_deal'
+                    ? 'bg-rose-100 text-rose-800 border border-rose-300'
+                    : 'bg-amber-100 text-amber-800 border border-amber-300'
+                }`}
+              >
+                {quoteDecisionStatus === 'closed'
+                  ? 'Sold'
+                  : quoteDecisionStatus === 'no_deal'
+                  ? 'No Deal'
+                  : 'Pending'}
+              </span>
+            </div>
+
+            <p className="text-[11px] text-slate-600 mb-2.5">
+              Mark call outcome below (updates Admin Panel in real time):
+            </p>
+
+            <div className="grid grid-cols-3 gap-2">
+              {/* Sold */}
+              <button
+                type="button"
+                disabled={isUpdatingStatus || isPending}
+                onClick={() => handleUpdateQuoteStatus('closed')}
+                className={`py-2 px-2 rounded-xl font-bold text-xs flex flex-col items-center justify-center gap-1 transition shadow-xs active:scale-95 border ${
+                  quoteDecisionStatus === 'closed'
+                    ? 'bg-emerald-600 text-white border-emerald-600 ring-2 ring-emerald-400/40'
+                    : 'bg-white hover:bg-emerald-50 text-emerald-700 border-emerald-200'
+                }`}
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Sold</span>
+              </button>
+
+              {/* Pending */}
+              <button
+                type="button"
+                disabled={isUpdatingStatus || isPending}
+                onClick={() => handleUpdateQuoteStatus('pending')}
+                className={`py-2 px-2 rounded-xl font-bold text-xs flex flex-col items-center justify-center gap-1 transition shadow-xs active:scale-95 border ${
+                  quoteDecisionStatus === 'pending'
+                    ? 'bg-amber-500 text-white border-amber-500 ring-2 ring-amber-400/40'
+                    : 'bg-white hover:bg-amber-50 text-amber-700 border-amber-200'
+                }`}
+              >
+                <Clock className="w-4 h-4" />
+                <span>Pending</span>
+              </button>
+
+              {/* No Deal */}
+              <button
+                type="button"
+                disabled={isUpdatingStatus || isPending}
+                onClick={() => handleUpdateQuoteStatus('no_deal')}
+                className={`py-2 px-2 rounded-xl font-bold text-xs flex flex-col items-center justify-center gap-1 transition shadow-xs active:scale-95 border ${
+                  quoteDecisionStatus === 'no_deal'
+                    ? 'bg-rose-600 text-white border-rose-600 ring-2 ring-rose-400/40'
+                    : 'bg-white hover:bg-rose-50 text-rose-700 border-rose-200'
+                }`}
+              >
+                <XCircle className="w-4 h-4" />
+                <span>No Deal</span>
+              </button>
+            </div>
+
+            {quoteDecisionStatus === 'closed' && (
+              <p className="text-[10px] text-emerald-700 font-semibold mt-2 text-center">
+                ✓ Deal won! Showroom inventory stock deducted.
+              </p>
+            )}
+            {quoteDecisionStatus === 'no_deal' && (
+              <p className="text-[10px] text-rose-700 font-semibold mt-2 text-center">
+                Quote marked as No Deal in Admin and Follow-Ups.
+              </p>
+            )}
+            {quoteDecisionStatus === 'pending' && (
+              <p className="text-[10px] text-amber-700 font-semibold mt-2 text-center">
+                Pending: customer is reviewing; listed in your Follow-Up queue.
+              </p>
             )}
           </div>
 

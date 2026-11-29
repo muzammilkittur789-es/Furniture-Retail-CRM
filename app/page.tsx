@@ -53,7 +53,7 @@ export default function RootHomePage() {
                 Sales Floor
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 leading-relaxed font-normal">
-                Browse showroom furniture, generate fast WhatsApp quotes with custom discounts, and manage morning customer follow-ups.
+                Browse showroom furniture, generate fast WhatsApp quotes with custom discounts, and manage customer follow-ups.
               </p>
             </div>
 
