@@ -68,7 +68,7 @@ export function ExportReportModal({
   onClose,
   quotes,
   staffList = [],
-  ownerName = 'Vikram Mehta (Owner)',
+  ownerName = 'Muzammil (Owner)',
 }: ExportReportModalProps) {
   // Helpers to get YYYY-MM-DD
   const formatDateToInput = (d: Date) => {

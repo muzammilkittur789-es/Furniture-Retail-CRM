@@ -47,7 +47,7 @@ const DEFAULT_STAFF_OPTIONS: StaffMember[] = [
   },
   {
     id: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33',
-    name: 'Sneha Kapoor',
+    name: 'Karan Kapoor',
     pin: '2222',
     role: 'sales',
     is_active: true,
@@ -55,7 +55,7 @@ const DEFAULT_STAFF_OPTIONS: StaffMember[] = [
   },
   {
     id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
-    name: 'Vikram Mehta (Owner)',
+    name: 'Muzammil (Owner)',
     pin: '1234',
     role: 'admin',
     is_active: true,

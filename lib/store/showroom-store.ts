@@ -82,7 +82,7 @@ declare global {
 const DEFAULT_STAFF: StaffMember[] = [
   {
     id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
-    name: 'Vikram Mehta (Owner)',
+    name: 'Muzammil (Owner)',
     pin: '1234',
     role: 'admin',
     is_active: true,
@@ -98,7 +98,7 @@ const DEFAULT_STAFF: StaffMember[] = [
   },
   {
     id: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33',
-    name: 'Sneha Kapoor',
+    name: 'Karan Kapoor',
     pin: '2222',
     role: 'sales',
     is_active: true,
@@ -277,8 +277,8 @@ export const DEFAULT_FOLLOWUPS: FollowUpLead[] = [
     id: 'lead-4',
     customerName: 'Kavita Singhania',
     customerWhatsapp: '9988776655',
-    assignedStaffId: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', // Sneha Kapoor
-    assignedStaffName: 'Sneha Kapoor',
+    assignedStaffId: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', // Karan Kapoor
+    assignedStaffName: 'Karan Kapoor',
     quoteId: 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44',
     itemsSummary: 'Aurelia Cognac Leather Lounge Chair',
     quotedAmount: 205000,
@@ -413,12 +413,12 @@ export const DEFAULT_QUOTES: StoredQuote[] = [
     final_price: 220500,
     advance_deposit: 35000,
     status: 'pending',
-    staffName: 'Sneha Kapoor',
+    staffName: 'Karan Kapoor',
     itemsSummary: 'Verona Carrara Marble Dining Table',
     itemsCount: 1,
     staff: {
       id: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33',
-      name: 'Sneha Kapoor',
+      name: 'Karan Kapoor',
       role: 'sales',
     },
     items: [
@@ -522,12 +522,12 @@ export const DEFAULT_QUOTES: StoredQuote[] = [
     subtotal: 213000,
     final_price: 205000,
     status: 'closed',
-    staffName: 'Sneha Kapoor',
+    staffName: 'Karan Kapoor',
     itemsSummary: 'Aurelia Cognac Leather Lounge Chair',
     itemsCount: 1,
     staff: {
       id: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33',
-      name: 'Sneha Kapoor',
+      name: 'Karan Kapoor',
       role: 'sales',
     },
     items: [
@@ -732,10 +732,10 @@ export const DEFAULT_QUOTES: StoredQuote[] = [
     subtotal: 245000,
     final_price: 220500,
     status: 'pending',
-    staffName: 'Sneha Kapoor',
+    staffName: 'Karan Kapoor',
     itemsSummary: 'Verona Carrara Marble Dining Table',
     itemsCount: 1,
-    staff: { id: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', name: 'Sneha Kapoor', role: 'sales' },
+    staff: { id: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', name: 'Karan Kapoor', role: 'sales' },
     items: [
       {
         id: 'item-w2',
@@ -825,10 +825,10 @@ export const DEFAULT_QUOTES: StoredQuote[] = [
     subtotal: 265000,
     final_price: 240000,
     status: 'closed',
-    staffName: 'Sneha Kapoor',
+    staffName: 'Karan Kapoor',
     itemsSummary: 'Aurelia Cognac Leather Lounge Chair (x2)',
     itemsCount: 2,
-    staff: { id: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', name: 'Sneha Kapoor', role: 'sales' },
+    staff: { id: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', name: 'Karan Kapoor', role: 'sales' },
     items: [
       {
         id: 'item-w4',
@@ -899,10 +899,10 @@ export const DEFAULT_QUOTES: StoredQuote[] = [
     subtotal: 420000,
     final_price: 385000,
     status: 'closed',
-    staffName: 'Sneha Kapoor',
+    staffName: 'Karan Kapoor',
     itemsSummary: 'The Florence Bouclé Sectional',
     itemsCount: 1,
-    staff: { id: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', name: 'Sneha Kapoor', role: 'sales' },
+    staff: { id: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', name: 'Karan Kapoor', role: 'sales' },
     items: [
       {
         id: 'item-m1',
@@ -971,10 +971,10 @@ export const DEFAULT_QUOTES: StoredQuote[] = [
     subtotal: 580000,
     final_price: 520000,
     status: 'closed',
-    staffName: 'Sneha Kapoor',
+    staffName: 'Karan Kapoor',
     itemsSummary: 'Kyoto Bedstead + 2 Aurelia Chairs',
     itemsCount: 3,
-    staff: { id: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', name: 'Sneha Kapoor', role: 'sales' },
+    staff: { id: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', name: 'Karan Kapoor', role: 'sales' },
     items: [
       {
         id: 'item-m3-1',
@@ -1064,10 +1064,10 @@ export const DEFAULT_QUOTES: StoredQuote[] = [
     subtotal: 480000,
     final_price: 440000,
     status: 'closed',
-    staffName: 'Sneha Kapoor',
+    staffName: 'Karan Kapoor',
     itemsSummary: 'Verona Dining Table + Tivoli Table',
     itemsCount: 2,
-    staff: { id: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', name: 'Sneha Kapoor', role: 'sales' },
+    staff: { id: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', name: 'Karan Kapoor', role: 'sales' },
     items: [
       {
         id: 'item-m5-1',
@@ -1215,10 +1215,10 @@ export const DEFAULT_QUOTES: StoredQuote[] = [
     subtotal: 385000,
     final_price: 365000,
     status: 'closed',
-    staffName: 'Sneha Kapoor',
+    staffName: 'Karan Kapoor',
     itemsSummary: 'The Florence Bouclé Sectional',
     itemsCount: 1,
-    staff: { id: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', name: 'Sneha Kapoor', role: 'sales' },
+    staff: { id: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', name: 'Karan Kapoor', role: 'sales' },
     items: [
       {
         id: 'item-y2',
@@ -1308,10 +1308,10 @@ export const DEFAULT_QUOTES: StoredQuote[] = [
     subtotal: 620000,
     final_price: 580000,
     status: 'closed',
-    staffName: 'Sneha Kapoor',
+    staffName: 'Karan Kapoor',
     itemsSummary: 'The Florence Bouclé Sectional + 2 Chairs',
     itemsCount: 3,
-    staff: { id: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', name: 'Sneha Kapoor', role: 'sales' },
+    staff: { id: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', name: 'Karan Kapoor', role: 'sales' },
     items: [
       {
         id: 'item-y4-1',

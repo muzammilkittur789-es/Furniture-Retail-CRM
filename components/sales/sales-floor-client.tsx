@@ -68,7 +68,7 @@ export function SalesFloorClient({
         // Direct auto-login for Owner when navigated from inside the admin panel
         const ownerSession: StaffSession = adminObj || {
           id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
-          name: 'Vikram Mehta (Owner)',
+          name: 'Muzammil (Owner)',
           role: 'admin',
         };
         setActiveStaff(ownerSession);

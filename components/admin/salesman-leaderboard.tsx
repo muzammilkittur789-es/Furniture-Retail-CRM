@@ -18,7 +18,7 @@ interface SalesmanLeaderboardProps {
 
 function getAvatarColor(name: string) {
   if (name.includes('Arjun')) return 'bg-indigo-100 text-indigo-700 border-indigo-200';
-  if (name.includes('Sneha')) return 'bg-purple-100 text-purple-700 border-purple-200';
+  if (name.includes('Karan')) return 'bg-purple-100 text-purple-700 border-purple-200';
   return 'bg-emerald-100 text-emerald-700 border-emerald-200';
 }
 

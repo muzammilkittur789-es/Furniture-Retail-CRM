@@ -32,7 +32,7 @@ import { checkRateLimit, recordFailedAttempt, resetRateLimit } from '@/lib/secur
 const ADMIN_SEED_PIN = '1234';
 const ADMIN_SEED_STAFF: StaffSession = {
   id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
-  name: 'Vikram Mehta (Owner)',
+  name: 'Muzammil (Owner)',
   role: 'admin',
 };
 

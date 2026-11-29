@@ -53,7 +53,7 @@ export function Daily10pmReportModal({
 
 *STAFF QUOTES TODAY:*
 1. Arjun Verma: 3 quotes (${formatINR(630000)})
-2. Sneha Kapoor: 2 quotes (${formatINR(364500)})
+2. Karan Kapoor: 2 quotes (${formatINR(364500)})
 
 *TOP CUSTOMERS TO CALL TOMORROW:*
 • +91 9876543210: ${formatINR(567000)} (Bouclé Sofa)
@@ -149,7 +149,7 @@ ${typeof window !== 'undefined' ? window.location.origin : 'http://localhost:300
                       Staff Performance Today:
                     </div>
                     <div>1. Arjun Verma: 3 quotes ({formatINR(630000)})</div>
-                    <div>2. Sneha Kapoor: 2 quotes ({formatINR(364500)})</div>
+                    <div>2. Karan Kapoor: 2 quotes ({formatINR(364500)})</div>
                   </div>
 
                   <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 space-y-1">

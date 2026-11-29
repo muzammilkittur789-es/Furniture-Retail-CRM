@@ -442,7 +442,7 @@ export async function generateExecutiveReportPdfBlob(
         font: fontRegular,
         color: cMuted,
       });
-      page.drawText(payload.ownerName || 'Vikram Mehta (Owner)', {
+      page.drawText(payload.ownerName || 'Muzammil (Owner)', {
         x: cardX + 68,
         y: cardY + 7,
         size: 6.5,

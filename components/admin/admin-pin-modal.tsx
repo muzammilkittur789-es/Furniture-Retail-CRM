@@ -165,7 +165,7 @@ export function AdminPinModal({ isOpen, onSuccess }: AdminPinModalProps) {
             className="text-xs px-4 py-2 rounded-xl bg-slate-50 border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50 text-slate-800 hover:text-indigo-700 transition shadow-2xs font-bold flex items-center justify-center gap-2 mx-auto"
           >
             <ShieldCheck className="w-4 h-4 text-indigo-600" />
-            <span>Vikram Mehta (PIN: 1234)</span>
+            <span>Muzammil (PIN: 1234)</span>
           </button>
         </div>
       </div>

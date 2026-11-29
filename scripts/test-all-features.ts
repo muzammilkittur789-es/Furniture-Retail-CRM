@@ -52,7 +52,7 @@ async function main() {
     const res = store.verifyStaffPin('1234');
     assert.strictEqual(res.success, true);
     assert.strictEqual(res.staff?.role, 'admin');
-    assert.match(res.staff?.name || '', /Vikram Mehta/);
+    assert.match(res.staff?.name || '', /Muzammil/);
   });
 
   runTest('Salesperson Arjun Verma PIN 1111 verifies as Sales staff', () => {
@@ -62,11 +62,11 @@ async function main() {
     assert.strictEqual(res.staff?.name, 'Arjun Verma');
   });
 
-  runTest('Salesperson Sneha Kapoor PIN 2222 verifies as Sales staff', () => {
+  runTest('Salesperson Karan Kapoor PIN 2222 verifies as Sales staff', () => {
     const res = store.verifyStaffPin('2222');
     assert.strictEqual(res.success, true);
     assert.strictEqual(res.staff?.role, 'sales');
-    assert.strictEqual(res.staff?.name, 'Sneha Kapoor');
+    assert.strictEqual(res.staff?.name, 'Karan Kapoor');
   });
 
   runTest('Invalid 4-digit PIN 9999 fails with clean error message', () => {
@@ -654,7 +654,7 @@ async function main() {
       fromDateFormatted: '01 Nov 2026',
       toDateFormatted: '26 Nov 2026',
       generatedAtFormatted: '26 Nov 2026, 06:30 PM',
-      ownerName: 'Vikram Mehta (Owner)',
+      ownerName: 'Muzammil (Owner)',
       totalRevenue: 450000,
       totalVisitors: 8,
       quotesCount: 6,
@@ -669,7 +669,7 @@ async function main() {
           revenue: 300000,
         },
         {
-          staffName: 'Sneha Kapoor',
+          staffName: 'Karan Kapoor',
           quotesCount: 2,
           closedDealsCount: 1,
           revenue: 150000,
@@ -694,7 +694,7 @@ async function main() {
           customerWhatsapp: '+91 9123456789',
           productName: 'Verona Carrara Marble Dining Table',
           quantity: 1,
-          staffName: 'Sneha Kapoor',
+          staffName: 'Karan Kapoor',
           status: 'pending',
           amount: 245000,
         },
@@ -887,7 +887,7 @@ async function main() {
     const verifyRes = await salesActions.verifyPin('1234');
     assert.strictEqual(verifyRes.success, true);
     assert.strictEqual(verifyRes.staff?.role, 'admin');
-    assert.match(verifyRes.staff?.name || '', /Vikram Mehta/);
+    assert.match(verifyRes.staff?.name || '', /Muzammil/);
   });
 
   await runAsyncTest('Staff isolation: Salesperson only sees assigned leads, Owner sees all showroom leads', async () => {
