@@ -171,15 +171,15 @@ export default async function CustomerQuotePage({ params }: QuotePageProps) {
         final_price: stored.final_price,
         status: stored.status,
         created_at: stored.created_at,
-        staff: stored.staff || null,
-        items: stored.items.map((item, idx) => ({
+        staff: stored.staff || (stored.staffName ? { id: 'staff-id', name: stored.staffName, role: 'sales' } : null),
+        items: (stored.items && stored.items.length > 0 ? stored.items : (stored.quote_items || [])).map((item: any, idx: number) => ({
           id: item.id || `item-${idx}`,
-          price_at_time: item.price_at_time,
-          quantity: item.quantity,
+          price_at_time: Number(item.price_at_time || 0),
+          quantity: item.quantity || 1,
           product: {
             id: item.product?.id || `prod-${idx}`,
             name: item.product?.name || 'Furniture Item',
-            material: item.product?.material || 'Premium Material',
+            material: item.product?.material || 'Premium Solid Wood & Luxury Finish',
             dimensions: item.product?.dimensions || 'Standard Dimensions',
             more_info: item.product?.more_info,
             image_url:

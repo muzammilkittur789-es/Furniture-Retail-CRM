@@ -1,3 +1,5 @@
+'use client';
+
 import React from 'react';
 import { formatINR } from '@/lib/utils';
 import { PrintButton } from './print-button';
