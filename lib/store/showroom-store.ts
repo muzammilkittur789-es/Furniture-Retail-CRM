@@ -1634,6 +1634,10 @@ export function getAllProducts(): Product[] {
   return global.__ALISHAN_PRODUCTS_STORE__ || DEFAULT_PRODUCTS;
 }
 
+export function getProductById(id: string): Product | undefined {
+  return getAllProducts().find((p) => p.id === id);
+}
+
 export function addNewProduct(productData: {
   name: string;
   price: number;
@@ -1647,7 +1651,7 @@ export function addNewProduct(productData: {
 }): Product {
   const stockQty = productData.stock_quantity !== undefined ? Math.max(0, Number(productData.stock_quantity)) : 1;
   const newProduct: Product = {
-    id: 'prod-' + Date.now(),
+    id: 'prod-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
     name: productData.name.trim(),
     price: Number(productData.price),
     material: productData.material.trim(),
@@ -1714,7 +1718,12 @@ export function decrementProductStock(
   if (!global.__ALISHAN_PRODUCTS_STORE__) {
     global.__ALISHAN_PRODUCTS_STORE__ = [...DEFAULT_PRODUCTS];
   }
-  const index = global.__ALISHAN_PRODUCTS_STORE__.findIndex((p) => p.id === productId);
+  let index = global.__ALISHAN_PRODUCTS_STORE__.findIndex((p) => p.id === productId);
+  if (index === -1) {
+    index = global.__ALISHAN_PRODUCTS_STORE__.findIndex(
+      (p) => p.name.toLowerCase() === productId.toLowerCase()
+    );
+  }
   if (index === -1) return { success: false, remainingStock: 0, isSoldOut: true };
 
   const current = global.__ALISHAN_PRODUCTS_STORE__[index];
@@ -2018,8 +2027,20 @@ export function getAllQuotes(): StoredQuote[] {
 }
 
 export function getQuoteById(id: string): StoredQuote | null {
+  if (!id) return null;
+  const legacyQuoteMap: Record<string, string> = {
+    'quote-101': 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+    'quote-102': 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22',
+    'quote-103': 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33',
+    'quote-104': 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44',
+  };
+  const resolvedId = legacyQuoteMap[id] || id;
   const quotes = getAllQuotes();
-  return quotes.find((q) => q.id === id) || null;
+  return (
+    quotes.find((q) => q.id === resolvedId || q.id === id) ||
+    quotes.find((q) => q.customer_whatsapp === id) ||
+    null
+  );
 }
 
 export function saveNewQuote(quote: StoredQuote): StoredQuote {
@@ -2121,13 +2142,23 @@ export function closeQuoteAndDeductInventory(
 
   // 3. Deduct stock for each item in the quote
   const affected: { id: string; name: string; remainingStock: number; isSoldOut: boolean }[] = [];
-  const items = quote?.items || [];
+  const allProds = getAllProducts();
+  const items = (quote?.items && quote.items.length > 0 ? quote.items : quote?.quote_items) || [];
+
   if (items.length > 0) {
     for (const it of items) {
-      const pId = it.product?.id || it.id;
-      const qty = it.quantity && it.quantity > 0 ? it.quantity : 1;
-      if (pId) {
-        const decRes = decrementProductStock(pId, qty);
+      const pId = (it as any).product?.id || (it as any).product_id || (it as any).id;
+      const pName = (it as any).product?.name;
+      const qty = (it as any).quantity && (it as any).quantity > 0 ? (it as any).quantity : 1;
+
+      // Find matching product in stock by exact ID or name
+      const matchedProd = allProds.find(
+        (p) => p.id === pId || (pName && p.name.toLowerCase() === pName.toLowerCase())
+      );
+
+      const targetId = matchedProd?.id || pId;
+      if (targetId) {
+        const decRes = decrementProductStock(targetId, qty);
         if (decRes.success && decRes.product) {
           affected.push({
             id: decRes.product.id,
@@ -2138,9 +2169,10 @@ export function closeQuoteAndDeductInventory(
         }
       }
     }
-  } else if (targetLead) {
-    // Fallback if quote record is missing: Deduct product by matching product name from follow-up lead itemsSummary
-    const allProds = getAllProducts();
+  }
+
+  // Fallback if no products were decremented yet but targetLead is present
+  if (affected.length === 0 && targetLead) {
     const summaryLower = targetLead.itemsSummary.toLowerCase();
     for (const prod of allProds) {
       if (summaryLower.includes(prod.name.toLowerCase()) || prod.name.toLowerCase().includes(summaryLower)) {
@@ -2153,10 +2185,13 @@ export function closeQuoteAndDeductInventory(
             isSoldOut: decRes.isSoldOut,
           });
         }
-        break;
       }
     }
   }
+
+  // 4. Release any active 24h product holds for this quote
+  releaseProductHoldByQuoteId(resolvedQuoteId);
+  if (quote?.id) releaseProductHoldByQuoteId(quote.id);
 
   return { success: true, affectedProducts: affected };
 }

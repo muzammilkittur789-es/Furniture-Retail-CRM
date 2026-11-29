@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useRef, useTransition } from 'react';
+import React, { useState, useRef, useTransition, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { formatINR } from '@/lib/utils';
 import {
@@ -40,7 +41,21 @@ const CATEGORIES = [
 ];
 
 export function ProductStockTable({ initialProducts }: ProductStockTableProps) {
+  const router = useRouter();
   const [products, setProducts] = useState<Product[]>(initialProducts);
+
+  // Synchronize state whenever server revalidates or passes updated inventory
+  useEffect(() => {
+    setProducts(initialProducts);
+  }, [initialProducts]);
+
+  // Periodic background check to keep stock in sync across multiple devices
+  useEffect(() => {
+    const timer = setInterval(() => {
+      router.refresh();
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [router]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -318,13 +333,31 @@ export function ProductStockTable({ initialProducts }: ProductStockTableProps) {
           />
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsAddModalOpen(true)}
-          className="inline-flex items-center justify-center px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-md shadow-indigo-600/20 active:scale-95 transition"
-        >
-          <span>+ Add New Furniture Stock</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              startTransition(() => {
+                router.refresh();
+                showFeedback('Inventory synced with showroom floor', 'success');
+              });
+            }}
+            disabled={isPending}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm active:scale-95 transition"
+            title="Sync stock with live showroom sales"
+          >
+            <RotateCcw className={`w-3.5 h-3.5 ${isPending ? 'animate-spin text-indigo-600' : 'text-slate-500'}`} />
+            <span className="hidden sm:inline">Sync Stock</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsAddModalOpen(true)}
+            className="inline-flex items-center justify-center px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-md shadow-indigo-600/20 active:scale-95 transition"
+          >
+            <span>+ Add New Furniture Stock</span>
+          </button>
+        </div>
       </div>
 
       {/* Category Filter Pills */}

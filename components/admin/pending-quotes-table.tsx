@@ -7,7 +7,8 @@ import { updateQuoteStatus, assignQuoteToStaffAction } from '@/app/(admin)/admin
 import { QuoteStatus } from '@/lib/types/database';
 import { StaffMember } from '@/lib/store/showroom-store';
 import {
-  MessageSquare,
+  Phone,
+  FileText,
   ExternalLink,
   ArrowUpRight,
   Check,
@@ -245,27 +246,32 @@ export function PendingQuotesTable({
                 </span>
               </div>
 
-              {/* Items summary with link */}
-              <div className="bg-slate-50/80 p-2.5 rounded-xl border border-slate-100 flex flex-col gap-1">
+              {/* Full Touchable Quote Button (opens quote when tapped anywhere on this button) */}
+              <Link
+                href={`/quote/${q.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block w-full bg-slate-50/90 hover:bg-indigo-50/80 active:scale-[0.98] p-3 rounded-xl border border-slate-200/90 hover:border-indigo-300 transition group shadow-2xs cursor-pointer select-none"
+                title="Tap anywhere to view digital quote"
+              >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-slate-700 font-medium truncate">
-                    {q.itemsSummary}
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <FileText className="w-4 h-4 text-indigo-600 shrink-0 group-hover:scale-110 transition" />
+                    <span className="text-xs text-slate-800 font-bold truncate group-hover:text-indigo-700">
+                      {q.itemsSummary}
+                    </span>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 bg-indigo-100/70 group-hover:bg-indigo-600 group-hover:text-white px-2 py-0.5 rounded-lg transition shrink-0">
+                    <span>Open Quote</span>
+                    <ExternalLink className="w-3 h-3" />
                   </span>
-                  <Link
-                    href={`/quote/${q.id}`}
-                    target="_blank"
-                    className="text-indigo-600 hover:text-indigo-800 p-1 hover:bg-indigo-50 rounded-lg shrink-0 transition"
-                    title="View Quote"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </Link>
                 </div>
                 {q.orderNotes && (
-                  <span className="text-[10px] text-indigo-700 font-medium italic bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200/50">
+                  <div className="mt-1.5 text-[10px] text-indigo-700 font-medium italic bg-indigo-50/80 px-2 py-0.5 rounded-md border border-indigo-200/50 truncate">
                     Customization: &ldquo;{q.orderNotes}&rdquo;
-                  </span>
+                  </div>
                 )}
-              </div>
+              </Link>
 
               {/* Assign Follow-Up Salesperson Dropdown on Mobile */}
               <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
@@ -288,17 +294,15 @@ export function PendingQuotesTable({
                 </select>
               </div>
 
-              {/* Action Buttons: WhatsApp & Status Selector */}
+              {/* Action Buttons: Direct Call to Customer & Status Selector */}
               <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
                 <a
-                  href={`https://wa.me/91${q.customer_whatsapp}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl border border-emerald-200 transition shadow-2xs shrink-0"
+                  href={`tel:+91${q.customer_whatsapp.replace(/\D/g, '')}`}
+                  className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-indigo-800 bg-indigo-50 hover:bg-indigo-100 active:scale-95 px-3 py-1.5 rounded-xl border border-indigo-200 transition shadow-2xs shrink-0"
+                  title={`Call +91 ${q.customer_whatsapp}`}
                 >
-                  <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>+91 {q.customer_whatsapp.slice(-4)}</span>
-                  <ArrowUpRight className="w-3 h-3 opacity-60" />
+                  <Phone className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>Call +91 {q.customer_whatsapp.slice(-4)}</span>
                 </a>
 
                 <select
@@ -361,45 +365,44 @@ export function PendingQuotesTable({
                     </td>
 
                     <td className="py-3 px-3 lg:px-4 whitespace-nowrap">
-                      <div className="flex flex-col gap-0.5 items-start">
+                      <div className="flex flex-col gap-1 items-start">
                         <span className="font-bold text-xs text-slate-900 leading-tight">
                           {q.customer_name || 'Walk-in Customer'}
                         </span>
                         <a
-                          href={`https://wa.me/91${q.customer_whatsapp}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-lg border border-emerald-200/80 transition shadow-2xs"
-                          title="Open WhatsApp chat with client"
+                          href={`tel:+91${q.customer_whatsapp.replace(/\D/g, '')}`}
+                          className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-2 py-0.5 rounded-lg border border-indigo-200/80 transition shadow-2xs"
+                          title={`Call customer directly at +91 ${q.customer_whatsapp}`}
                         >
-                          <MessageSquare className="w-3 h-3 text-emerald-600 shrink-0" />
+                          <Phone className="w-3 h-3 text-indigo-600 shrink-0" />
                           <span>+91 {q.customer_whatsapp}</span>
-                          <ArrowUpRight className="w-2.5 h-2.5 opacity-60 shrink-0" />
                         </a>
                       </div>
                     </td>
 
                     <td className="py-3 px-3 lg:px-4">
-                      <div className="flex flex-col gap-0.5 max-w-[170px] lg:max-w-[220px]">
-                        <div className="flex items-center gap-1.5">
-                          <span className="truncate text-xs text-slate-700 font-medium" title={q.itemsSummary}>
-                            {q.itemsSummary}
-                          </span>
-                          <Link
-                            href={`/quote/${q.id}`}
-                            target="_blank"
-                            className="text-indigo-600 hover:text-indigo-800 transition p-0.5 hover:bg-indigo-50 rounded shrink-0"
-                            title="View digital customer quote"
-                          >
-                            <ExternalLink className="w-3 h-3" />
-                          </Link>
+                      <Link
+                        href={`/quote/${q.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group flex flex-col gap-1 max-w-[200px] lg:max-w-[260px] p-2 rounded-xl bg-slate-50/70 hover:bg-indigo-50/80 border border-slate-100 hover:border-indigo-200 transition cursor-pointer"
+                        title="Click anywhere to view full digital quote"
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <FileText className="w-3.5 h-3.5 text-indigo-600 shrink-0 group-hover:scale-105 transition" />
+                            <span className="truncate text-xs text-slate-800 font-bold group-hover:text-indigo-700" title={q.itemsSummary}>
+                              {q.itemsSummary}
+                            </span>
+                          </div>
+                          <ExternalLink className="w-3 h-3 text-indigo-400 group-hover:text-indigo-600 shrink-0 transition" />
                         </div>
                         {q.orderNotes && (
                           <span className="text-[10px] text-indigo-700 font-medium italic bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200/50 truncate block">
                             Customization: &ldquo;{q.orderNotes}&rdquo;
                           </span>
                         )}
-                      </div>
+                      </Link>
                     </td>
 
                     <td className="py-3 px-3 lg:px-4 text-right font-display text-sm lg:text-base font-extrabold text-slate-900 whitespace-nowrap">

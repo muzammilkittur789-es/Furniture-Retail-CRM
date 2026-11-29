@@ -288,6 +288,60 @@ export async function createQuote(
 
     await supabase.from('quote_items').insert(quoteItemsData);
 
+    // Keep in-memory quotes store synchronized with Supabase
+    saveNewQuote({
+      id: quote.id,
+      created_at: new Date().toISOString(),
+      customer_name: sanitizedCustomerName,
+      customer_whatsapp: cleanWhatsapp,
+      subtotal: verifiedSubtotal,
+      discount_type: discountType,
+      discount_value: verifiedDiscountValue,
+      final_price: verifiedFinalPrice,
+      advance_deposit: verifiedAdvance > 0 ? verifiedAdvance : undefined,
+      order_notes: sanitizedOrderNotes,
+      status: 'pending',
+      staffName: dynamicStaffName,
+      itemsSummary,
+      itemsCount: items.length,
+      staff: currentStaff ? { id: currentStaff.id, name: currentStaff.name, role: currentStaff.role } : undefined,
+      items: items.map((it, idx) => {
+        const fullProd = allProducts.find((p) => p.id === it.productId);
+        const resolvedImg =
+          it.imageUrl ||
+          fullProd?.image_url ||
+          'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80';
+        return {
+          id: `item-${Date.now()}-${idx}`,
+          price_at_time: it.priceAtTime,
+          quantity: it.quantity,
+          product: {
+            id: it.productId,
+            name: it.name,
+            material: fullProd?.material || 'Handcrafted Premium Finish',
+            dimensions: fullProd?.dimensions || 'Standard Dimensions',
+            more_info: fullProd?.more_info,
+            image_url: resolvedImg,
+          },
+        };
+      }),
+      quote_items: items.map((it, idx) => {
+        const fullProd = allProducts.find((p) => p.id === it.productId);
+        const resolvedImg =
+          it.imageUrl ||
+          fullProd?.image_url ||
+          'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80';
+        return {
+          id: `item-${Date.now()}-${idx}`,
+          price_at_time: it.priceAtTime,
+          product: {
+            name: it.name,
+            image_url: resolvedImg,
+          },
+        };
+      }),
+    });
+
     // Sync in-memory follow-up store under logged-in salesman
     assignQuoteToStaff(
       quote.id,
@@ -303,6 +357,9 @@ export async function createQuote(
 
     safeRevalidate('/sales');
     safeRevalidate('/admin');
+    safeRevalidate('/admin/products');
+    safeRevalidate('/admin/analytics');
+    safeRevalidate('/');
 
     return {
       success: true,

@@ -4,6 +4,9 @@ import { QuoteDocument, PopulatedQuote } from '@/components/quote/quote-document
 import { Metadata } from 'next';
 import { getQuoteById } from '@/lib/store/showroom-store';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 interface QuotePageProps {
   params: {
     id: string;

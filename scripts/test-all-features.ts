@@ -606,6 +606,53 @@ async function main() {
     assert.strictEqual(store.getAllFollowUps().find((l) => l.id === lead1.id)?.status, 'deal_closed');
   });
 
+  runTest('Closing quote automatically updates and synchronizes furniture stock in admin panel', () => {
+    // Pick an active product with stock >= 1
+    const allProds = store.getAllProducts();
+    const targetProd = allProds.find((p) => (p.stock_quantity ?? 0) > 0);
+    assert.ok(targetProd);
+    const initialStock = targetProd.stock_quantity ?? 1;
+
+    // Create a quote for this product
+    const testQuote = store.saveNewQuote({
+      id: 'test-sync-stock-quote',
+      created_at: new Date().toISOString(),
+      customer_name: 'Sync Verification Client',
+      customer_whatsapp: '9877700000',
+      subtotal: targetProd.price,
+      final_price: targetProd.price,
+      status: 'pending',
+      staffName: 'Arjun Verma',
+      itemsSummary: targetProd.name,
+      itemsCount: 1,
+      items: [
+        {
+          id: 'test-sync-item-1',
+          price_at_time: targetProd.price,
+          quantity: 1,
+          product: {
+            id: targetProd.id,
+            name: targetProd.name,
+            material: targetProd.material,
+            dimensions: targetProd.dimensions,
+            image_url: targetProd.image_url,
+          },
+        },
+      ],
+    });
+
+    // Mark quote as sold (closed)
+    const closeRes = store.closeQuoteAndDeductInventory(testQuote.id);
+    assert.strictEqual(closeRes.success, true);
+    assert.ok(closeRes.affectedProducts.length > 0);
+    assert.strictEqual(closeRes.affectedProducts[0].id, targetProd.id);
+    assert.strictEqual(closeRes.affectedProducts[0].remainingStock, initialStock - 1);
+
+    // Verify stock is updated in store
+    const updatedProd = store.getProductById(targetProd.id);
+    assert.strictEqual(updatedProd?.stock_quantity, initialStock - 1);
+  });
+
   // -------------------------------------------------------------
   // MODULE 6: PDF GENERATION ENGINE
   // -------------------------------------------------------------

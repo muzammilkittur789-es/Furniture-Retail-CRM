@@ -48,6 +48,10 @@ export function SalesFloorClient({
   const [isAdmin, setIsAdmin] = useState(false);
 
   React.useEffect(() => {
+    setProducts(initialProducts);
+  }, [initialProducts]);
+
+  React.useEffect(() => {
     setIsClientMounted(true);
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
