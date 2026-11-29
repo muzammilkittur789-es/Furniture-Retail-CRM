@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bgGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4F46E5" />
+      <stop offset="50%" stop-color="#4338CA" />
+      <stop offset="100%" stop-color="#312E81" />
+    </linearGradient>
+    <linearGradient id="goldGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE68A" />
+      <stop offset="50%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#D97706" />
+    </linearGradient>
+    <linearGradient id="cushionGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#EEF2FF" />
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#000000" flood-opacity="0.25" />
+    </filter>
+  </defs>
+
+  <!-- Luxury Container Badge with Golden Border -->
+  <rect width="64" height="64" rx="16" fill="url(#bgGradient)" />
+  <rect x="1.5" y="1.5" width="61" height="61" rx="14.5" fill="none" stroke="url(#goldGradient)" stroke-width="1.5" stroke-opacity="0.6" />
+
+  <!-- Stylized Luxury Armchair Silhouette -->
+  <g filter="url(#shadow)">
+    <!-- Backrest: Tufted Arch -->
+    <path d="M20 18 C20 14, 44 14, 44 18 L44 34 C44 36, 20 36, 20 34 Z" fill="#FFFFFF" fill-opacity="0.95" />
+    <path d="M26 18 L26 33 M32 17 L32 33 M38 18 L38 33" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="2 1" />
+
+    <!-- Left Curved Armrest -->
+    <rect x="14" y="25" width="8" height="15" rx="4" fill="url(#goldGradient)" />
+    <!-- Right Curved Armrest -->
+    <rect x="42" y="25" width="8" height="15" rx="4" fill="url(#goldGradient)" />
+
+    <!-- Plush Seat Cushion -->
+    <rect x="19" y="30" width="26" height="10" rx="4" fill="url(#cushionGradient)" stroke="#E2E8F0" stroke-width="0.75" />
+
+    <!-- Base Frame Plinth -->
+    <rect x="18" y="38" width="28" height="3" rx="1.5" fill="url(#goldGradient)" />
+
+    <!-- Tapered Brass Legs -->
+    <path d="M20 41 L17 50 M44 41 L47 50" stroke="url(#goldGradient)" stroke-width="2.5" stroke-linecap="round" />
+  </g>
+</svg>

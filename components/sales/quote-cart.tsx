@@ -176,6 +176,9 @@ export function QuoteCart({
 
 Please find attached your official furniture quotation (Quote #${shortRef}) for ${formattedPrice}.${advanceLine}${notesLine}
 
+📄 View & Download Official Quote PDF with Photos:
+${quoteUrl}
+
 Note: Prices are valid for 7 days, subject to showroom stock availability.
 
 Thank you,
@@ -233,38 +236,38 @@ Alishan Furnitures`;
         message,
       });
 
-      // 2. Native Web Share with actual PDF file on Mobile/iPad
-      if (
-        typeof navigator !== 'undefined' &&
-        navigator.canShare &&
-        navigator.canShare({ files: [pdfFile] })
-      ) {
-        try {
-          await navigator.share({
-            files: [pdfFile],
-            title: `Alishan Furnitures Quote #${shortRef}`,
-            text: message,
-          });
-          return;
-        } catch (shareErr: any) {
-          if (shareErr.name === 'AbortError') return;
-          console.warn('Native share sheet cancelled/unsupported:', shareErr);
-        }
+      // 2. Auto-download official PDF to local device
+      try {
+        const downloadLink = document.createElement('a');
+        downloadLink.href = pdfBlobUrl;
+        downloadLink.download = pdfFileName;
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+        downloadLink.remove();
+      } catch (dlErr) {
+        console.warn('PDF auto-download note:', dlErr);
       }
 
-      // 3. Desktop / Fallback: Auto-download the PDF document and open WhatsApp
-      const downloadLink = document.createElement('a');
-      downloadLink.href = pdfBlobUrl;
-      downloadLink.download = pdfFileName;
-      document.body.appendChild(downloadLink);
-      downloadLink.click();
-      document.body.removeChild(downloadLink);
+      // 3. Direct Redirect to the customer's WhatsApp number via wa.me
+      const isMobileDevice =
+        typeof navigator !== 'undefined' &&
+        /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
-      window.open(whatsappUrl, '_blank');
+      if (isMobileDevice) {
+        window.location.href = whatsappUrl;
+      } else {
+        const waAnchor = document.createElement('a');
+        waAnchor.href = whatsappUrl;
+        waAnchor.target = '_blank';
+        waAnchor.rel = 'noopener noreferrer';
+        document.body.appendChild(waAnchor);
+        waAnchor.click();
+        waAnchor.remove();
+      }
     });
   };
 
-  const handleShareAgain = async () => {
+  const handleSharePdfFile = async () => {
     if (!generatedQuote) return;
     if (
       typeof navigator !== 'undefined' &&
@@ -277,12 +280,11 @@ Alishan Furnitures`;
           title: generatedQuote.pdfFileName,
           text: generatedQuote.message,
         });
-        return;
       } catch (err: any) {
         if (err.name === 'AbortError') return;
+        console.warn('Share sheet cancelled:', err);
       }
     }
-    window.open(generatedQuote.whatsappUrl, '_blank');
   };
 
   const handleCopyLink = () => {
@@ -498,14 +500,26 @@ Alishan Furnitures`;
           </div>
 
           <div className="w-full grid grid-cols-1 gap-2.5 sm:gap-3 mt-4">
-            <button
-              type="button"
-              onClick={handleShareAgain}
-              className="w-full py-3.5 sm:py-4 px-5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-sm flex items-center justify-center gap-2.5 transition shadow-lg shadow-emerald-600/25 active:scale-[0.98]"
+            <a
+              href={generatedQuote.whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-3.5 sm:py-4 px-5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-sm flex items-center justify-center gap-2.5 transition shadow-lg shadow-emerald-600/25 active:scale-[0.98] text-center"
             >
-              <Send className="w-4 h-4" />
-              <span>Share Quote on WhatsApp Again</span>
-            </button>
+              <Send className="w-4 h-4 shrink-0" />
+              <span>Open WhatsApp Chat (+91 {cleanWhatsappNumber})</span>
+            </a>
+
+            {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
+              <button
+                type="button"
+                onClick={handleSharePdfFile}
+                className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-semibold text-xs flex items-center justify-center gap-2 transition shadow-2xs"
+              >
+                <FileText className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                <span>Share PDF Document File Directly to WhatsApp / Contacts</span>
+              </button>
+            )}
 
             <button
               type="button"

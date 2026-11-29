@@ -267,7 +267,7 @@ export function SalesmanFollowupsView({
                         </a>
 
                         <a
-                          href={`https://wa.me/91${lead.customerWhatsapp}?text=${whatsappMsg}`}
+                          href={`https://wa.me/91${lead.customerWhatsapp.replace(/\D/g, '')}?text=${whatsappMsg}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm active:scale-95 transition shadow-2xs whitespace-nowrap"
