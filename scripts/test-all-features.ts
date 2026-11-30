@@ -976,6 +976,78 @@ async function main() {
     assert.strictEqual(saved.advance_deposit, 90000);
   });
 
+  /* =====================================================================
+   * MODULE 10: DISK PERSISTENCE & SALESPERSON ATTRIBUTION ENGINE
+   * ===================================================================== */
+  console.log('\n📦 MODULE 10: DISK PERSISTENCE & SALESPERSON ATTRIBUTION ENGINE');
+
+  await runAsyncTest('Admin can assign quote to different salesperson and both quote and follow-up reflect the change', async () => {
+    const targetQuoteId = 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
+    const assignRes = await adminActions.assignQuoteToStaffAction(
+      targetQuoteId,
+      'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', // Karan Kapoor
+      'Karan Kapoor',
+      '9876543210',
+      'The Florence Bouclé Sectional',
+      567000
+    );
+    assert.strictEqual(assignRes.success, true);
+
+    const updatedQuote = store.getQuoteById(targetQuoteId);
+    assert.ok(updatedQuote);
+    assert.strictEqual(updatedQuote.staffName, 'Karan Kapoor');
+    assert.strictEqual(updatedQuote.staff?.name, 'Karan Kapoor');
+
+    const updatedLead = store.getAllFollowUps().find((f) => f.quoteId === targetQuoteId);
+    assert.ok(updatedLead);
+    assert.strictEqual(updatedLead.assignedStaffName, 'Karan Kapoor');
+  });
+
+  await runAsyncTest('Disk persistence: App close/reopen simulation preserves all updates from data/alishan-database.json', async () => {
+    // 1. Add a bespoke luxury item
+    const customProd = store.addNewProduct({
+      name: 'Bespoke Royal Velvet Chaise',
+      price: 185000,
+      material: 'Royal Velvet & Teak',
+      dimensions: '200cm x 90cm x 80cm',
+      category: 'Living Room',
+      stock_quantity: 2,
+    });
+    assert.ok(customProd);
+
+    // 2. Simulate closing and reopening the app (wipe RAM variables)
+    (global as any).__ALISHAN_PRODUCTS_STORE__ = undefined;
+    (global as any).__ALISHAN_QUOTES_STORE__ = undefined;
+    (global as any).__ALISHAN_STAFF_STORE__ = undefined;
+    (global as any).__ALISHAN_FOLLOWUPS_STORE__ = undefined;
+
+    // 3. Re-initialize / load from disk
+    const loadSuccess = store.loadDatabaseFromDisk();
+    assert.strictEqual(loadSuccess, true);
+
+    // 4. Verify custom product persisted on disk
+    const reloadedProd = store.getProductById(customProd.id);
+    assert.ok(reloadedProd, 'Custom product must persist across app restart');
+    assert.strictEqual(reloadedProd.name, 'Bespoke Royal Velvet Chaise');
+    assert.strictEqual(reloadedProd.stock_quantity, 2);
+
+    // 5. Verify Karan Kapoor assignment persisted on disk
+    const reloadedQuote = store.getQuoteById('e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');
+    assert.ok(reloadedQuote);
+    assert.strictEqual(reloadedQuote.staffName, 'Karan Kapoor');
+  });
+
+  await runAsyncTest('Quote status update keeps cards active and records updated_at timestamp', async () => {
+    const qId = 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33';
+    const res = await adminActions.updateQuoteStatus(qId, 'closed');
+    assert.strictEqual(res.success, true);
+
+    const q = store.getQuoteById(qId);
+    assert.ok(q);
+    assert.strictEqual(q.status, 'closed');
+    assert.ok(q.updated_at);
+  });
+
   console.log('\n===============================================================');
   console.log(`🎉 ALL ${passedTests} OF ${totalTests} COMPREHENSIVE TESTS PASSED WITH 100% SUCCESS!`);
   console.log('===============================================================\n');

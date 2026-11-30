@@ -68,7 +68,9 @@ export function AdminDashboardClient({ quotes, staffList = [] }: AdminDashboardC
       const startOfYear = new Date(now.getFullYear(), 0, 1).getTime();
 
       const periodQuotes = quotes.filter((q) => {
-        const qTime = new Date(q.created_at).getTime();
+        const cTime = new Date(q.created_at).getTime();
+        const uTime = q.updated_at ? new Date(q.updated_at).getTime() : 0;
+        const qTime = Math.max(cTime, uTime);
         if (timeFilter === 'today') return qTime >= startOfToday;
         if (timeFilter === 'week') return qTime >= sevenDaysAgo;
         if (timeFilter === 'month') return qTime >= startOfMonth;
@@ -87,6 +89,13 @@ export function AdminDashboardClient({ quotes, staffList = [] }: AdminDashboardC
       const quoteMap = new Map<string, FullQuoteRecord>();
       allPendingQuotes.forEach((q) => quoteMap.set(q.id, q));
       periodDisplayList.forEach((q) => quoteMap.set(q.id, q));
+      // Ensure any quote touched/updated during today's shift remains visible on the dashboard
+      quotes.forEach((q) => {
+        const uTime = q.updated_at ? new Date(q.updated_at).getTime() : 0;
+        if (uTime >= startOfToday) {
+          quoteMap.set(q.id, q);
+        }
+      });
       const displayList = Array.from(quoteMap.values()).sort(
         (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
       );

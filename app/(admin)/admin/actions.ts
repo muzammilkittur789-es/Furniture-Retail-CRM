@@ -3,6 +3,14 @@
 import { createServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
 import { StaffSession, QuoteStatus, StaffRole, Product, FollowUpLead, FollowUpStatus } from '@/lib/types/database';
 import { revalidatePath } from 'next/cache';
+
+function safeRevalidatePath(path: string) {
+  try {
+    revalidatePath(path);
+  } catch {
+    // Gracefully bypass if called outside of active Next.js HTTP request cycle (e.g. in test runner)
+  }
+}
 import {
   getAllStaffMembers,
   addStaffMember,
@@ -163,10 +171,10 @@ export async function updateQuoteStatus(
       }
     }
 
-    revalidatePath('/admin');
-    revalidatePath('/admin/products');
-    revalidatePath('/admin/analytics');
-    revalidatePath('/sales');
+    safeRevalidatePath('/admin');
+    safeRevalidatePath('/admin/products');
+    safeRevalidatePath('/admin/analytics');
+    safeRevalidatePath('/sales');
 
     return { success: true };
   } catch (err) {
@@ -197,8 +205,8 @@ export async function toggleProductStockStatus(
         .eq('id', productId);
     }
 
-    revalidatePath('/admin/products');
-    revalidatePath('/sales');
+    safeRevalidatePath('/admin/products');
+    safeRevalidatePath('/sales');
 
     return { success: true };
   } catch (err) {
@@ -254,8 +262,8 @@ export async function addProductStockAction(productData: {
       }
     }
 
-    revalidatePath('/admin/products');
-    revalidatePath('/sales');
+    safeRevalidatePath('/admin/products');
+    safeRevalidatePath('/sales');
 
     return { success: true, product: newProd };
   } catch (err) {
@@ -310,8 +318,8 @@ export async function updateProductStockAction(
       }
     }
 
-    revalidatePath('/admin/products');
-    revalidatePath('/sales');
+    safeRevalidatePath('/admin/products');
+    safeRevalidatePath('/sales');
 
     return { success: true, product: updated };
   } catch (err) {
@@ -339,8 +347,8 @@ export async function deleteProductStockAction(
       }
     }
 
-    revalidatePath('/admin/products');
-    revalidatePath('/sales');
+    safeRevalidatePath('/admin/products');
+    safeRevalidatePath('/sales');
 
     return { success: true };
   } catch (err) {
@@ -360,9 +368,9 @@ export async function restockProductStockAction(
 
     const cleanQty = Math.max(1, Math.min(500, Math.floor(quantityToAdd) || 1));
     const res = restockProduct(productId, cleanQty);
-    revalidatePath('/admin/products');
-    revalidatePath('/sales');
-    revalidatePath('/');
+    safeRevalidatePath('/admin/products');
+    safeRevalidatePath('/sales');
+    safeRevalidatePath('/');
 
     return { success: res.success, newStock: res.newStock };
   } catch (err) {
@@ -400,8 +408,8 @@ export async function updateFollowUpStatusAction(
       return { success: false, error: 'Follow-up lead not found.' };
     }
 
-    revalidatePath('/sales');
-    revalidatePath('/admin');
+    safeRevalidatePath('/sales');
+    safeRevalidatePath('/admin');
 
     return { success: true };
   } catch (err) {
@@ -415,8 +423,8 @@ export async function assignFollowUpLeadAction(
 ): Promise<{ success: boolean; lead?: FollowUpLead; error?: string }> {
   try {
     const lead = assignFollowUpLead(leadData);
-    revalidatePath('/sales');
-    revalidatePath('/admin');
+    safeRevalidatePath('/sales');
+    safeRevalidatePath('/admin');
     return { success: true, lead };
   } catch (err) {
     console.error('Error assigning lead:', err);
@@ -463,8 +471,8 @@ export async function assignQuoteToStaffAction(
       }
     }
 
-    revalidatePath('/admin');
-    revalidatePath('/sales');
+    safeRevalidatePath('/admin');
+    safeRevalidatePath('/sales');
 
     return { success: true };
   } catch (err) {
@@ -516,8 +524,8 @@ export async function createStaffAction(
 
     const newStaff = addStaffMember(name.trim().slice(0, 80), cleanPin, role);
 
-    revalidatePath('/admin/staff');
-    revalidatePath('/sales');
+    safeRevalidatePath('/admin/staff');
+    safeRevalidatePath('/sales');
 
     return { success: true, staff: newStaff };
   } catch (err) {
@@ -549,8 +557,8 @@ export async function updateStaffPinAction(
       return { success: false, error: 'Staff member not found.' };
     }
 
-    revalidatePath('/admin/staff');
-    revalidatePath('/sales');
+    safeRevalidatePath('/admin/staff');
+    safeRevalidatePath('/sales');
 
     return { success: true };
   } catch (err) {
@@ -570,8 +578,8 @@ export async function updateStaffDetailsAction(
       return res;
     }
 
-    revalidatePath('/admin/staff');
-    revalidatePath('/sales');
+    safeRevalidatePath('/admin/staff');
+    safeRevalidatePath('/sales');
 
     return res;
   } catch (err: any) {
@@ -595,8 +603,8 @@ export async function toggleStaffStatusAction(
       return { success: false, error: 'Staff member not found.' };
     }
 
-    revalidatePath('/admin/staff');
-    revalidatePath('/sales');
+    safeRevalidatePath('/admin/staff');
+    safeRevalidatePath('/sales');
 
     return { success: true };
   } catch (err) {
@@ -619,8 +627,8 @@ export async function deleteStaffAction(
       return { success: false, error: 'Staff member not found or cannot be deleted.' };
     }
 
-    revalidatePath('/admin/staff');
-    revalidatePath('/sales');
+    safeRevalidatePath('/admin/staff');
+    safeRevalidatePath('/sales');
 
     return { success: true };
   } catch (err) {

@@ -1,0 +1,1584 @@
+{
+  "version": 1,
+  "products": [
+    {
+      "id": "prod-1796034118954-24nq5",
+      "name": "Bespoke Royal Velvet Chaise",
+      "price": 185000,
+      "material": "Royal Velvet & Teak",
+      "dimensions": "200cm x 90cm x 80cm",
+      "category": "Living Room",
+      "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80",
+      "stock_quantity": 2,
+      "is_active": true,
+      "created_at": "2026-11-30T10:21:58.954Z"
+    },
+    {
+      "id": "prod-1796034118508-rysgk",
+      "name": "Artisan Solid Teak Accent Stool",
+      "price": 32000,
+      "material": "Reclaimed Teakwood",
+      "dimensions": "45cm x 45cm x 45cm",
+      "category": "Living Room",
+      "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80",
+      "stock_quantity": 0,
+      "is_active": false,
+      "created_at": "2026-11-30T10:21:58.508Z",
+      "updated_at": "2026-11-30T10:21:58.509Z"
+    },
+    {
+      "id": "prod-1796034118506-58ec4",
+      "name": "Bespoke Royal Onyx Console Table",
+      "price": 210000,
+      "material": "Onyx & Brass",
+      "dimensions": "140cm x 40cm x 85cm",
+      "category": "Living Room",
+      "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80",
+      "stock_quantity": 1,
+      "is_active": true,
+      "created_at": "2026-11-30T10:21:58.506Z",
+      "updated_at": "2026-11-30T10:21:58.530Z"
+    },
+    {
+      "id": "prod-1796034118504-ftvq5",
+      "name": "Verona Dining Chair (Set of 6)",
+      "price": 90000,
+      "material": "Velvet & Walnut",
+      "dimensions": "55cm x 60cm x 90cm",
+      "category": "Living Room",
+      "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80",
+      "stock_quantity": 2,
+      "is_active": true,
+      "created_at": "2026-11-30T10:21:58.504Z",
+      "updated_at": "2026-11-30T10:21:58.505Z"
+    },
+    {
+      "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44",
+      "name": "The Florence Bouclé Sectional",
+      "price": 385000,
+      "material": "Italian Bouclé & Smoked Oak Plinth",
+      "dimensions": "340cm x 180cm x 78cm",
+      "more_info": "3-Seater L-Shape with Left Chaise",
+      "category": "Living Room",
+      "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80",
+      "is_active": true,
+      "stock_quantity": 1
+    },
+    {
+      "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a55",
+      "name": "Verona Carrara Marble Dining Table",
+      "price": 245000,
+      "material": "Honed Carrara Marble & Brushed Brass Trestle",
+      "dimensions": "240cm x 110cm x 76cm",
+      "more_info": "6-Seater Solid Marble Top",
+      "category": "Dining Room",
+      "image_url": "https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=1200&q=80",
+      "is_active": true,
+      "stock_quantity": 1,
+      "updated_at": "2026-11-30T10:21:58.524Z"
+    },
+    {
+      "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a66",
+      "name": "Aurelia Cognac Leather Lounge Chair",
+      "price": 115000,
+      "material": "Full-Grain Tuscan Leather & American Walnut",
+      "dimensions": "88cm x 92cm x 82cm",
+      "more_info": "Single Seater Accent Armchair",
+      "category": "Living Room",
+      "image_url": "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=1200&q=80",
+      "is_active": true,
+      "stock_quantity": 3,
+      "updated_at": "2026-11-30T10:21:58.958Z"
+    },
+    {
+      "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a77",
+      "name": "Kyoto Low-Profile King Bedstead",
+      "price": 290000,
+      "material": "Solid White American Ash & Belgian Linen",
+      "dimensions": "215cm x 205cm x 95cm",
+      "more_info": "King Size (Fits 72\" x 78\" Mattress)",
+      "category": "Bedroom",
+      "image_url": "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=80",
+      "is_active": true,
+      "stock_quantity": 1,
+      "updated_at": "2026-11-30T10:21:58.959Z"
+    },
+    {
+      "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a88",
+      "name": "Tivoli Roman Travertine Coffee Table",
+      "price": 98000,
+      "material": "Honed Natural Travertine Slab",
+      "dimensions": "130cm x 80cm x 36cm",
+      "more_info": "Natural Stone Top",
+      "category": "Coffee Tables & Storage",
+      "image_url": "https://images.unsplash.com/photo-1533090161767-e6ffed986c88?auto=format&fit=crop&w=1200&q=80",
+      "is_active": true,
+      "stock_quantity": 3
+    },
+    {
+      "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a99",
+      "name": "Monolith Fluted Oak Credenza",
+      "price": 175000,
+      "material": "Fumed Oak Veneer & Ribbed Cast Glass",
+      "dimensions": "200cm x 50cm x 75cm",
+      "more_info": "4-Door Storage Cabinet",
+      "category": "Coffee Tables & Storage",
+      "image_url": "https://images.unsplash.com/photo-1595428774223-ef52624120d2?auto=format&fit=crop&w=1200&q=80",
+      "is_active": true,
+      "stock_quantity": 1
+    },
+    {
+      "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380baa",
+      "name": "Sorrento Velvet Accent Chaise",
+      "price": 145000,
+      "material": "Deep Emerald Velvet & Brushed Gold Steel",
+      "dimensions": "175cm x 85cm x 80cm",
+      "more_info": "Luxury Reading Lounge Chaise",
+      "category": "Living Room",
+      "image_url": "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=1200&q=80",
+      "is_active": true,
+      "stock_quantity": 2
+    },
+    {
+      "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380cbb",
+      "name": "Royal Teak Master Wardrobe",
+      "price": 320000,
+      "material": "Grade-A Burma Teak & Hand-Finished Hardware",
+      "dimensions": "220cm x 65cm x 210cm",
+      "more_info": "3-Bay Handcrafted Master Closet",
+      "category": "Bedroom",
+      "image_url": "https://images.unsplash.com/photo-1558997519-83ea9252def8?auto=format&fit=crop&w=1200&q=80",
+      "is_active": true,
+      "stock_quantity": 1
+    }
+  ],
+  "staff": [
+    {
+      "id": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+      "name": "Muzammil (Owner)",
+      "pin": "1234",
+      "role": "admin",
+      "is_active": true,
+      "created_at": "2026-11-01T10:00:00.000Z"
+    },
+    {
+      "id": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+      "name": "Arjun Verma",
+      "pin": "1111",
+      "role": "sales",
+      "is_active": true,
+      "created_at": "2026-11-05T10:00:00.000Z"
+    },
+    {
+      "id": "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33",
+      "name": "Karan Kapoor",
+      "pin": "2222",
+      "role": "sales",
+      "is_active": true,
+      "created_at": "2026-11-08T10:00:00.000Z"
+    },
+    {
+      "id": "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44",
+      "name": "Rahul Sharma",
+      "pin": "3333",
+      "role": "sales",
+      "is_active": true,
+      "created_at": "2026-11-10T10:00:00.000Z"
+    }
+  ],
+  "quotes": [
+    {
+      "id": "e0eebc99-9c0b-4ef8-bb6d-796034118949",
+      "created_at": "2026-11-30T10:21:58.950Z",
+      "customer_name": "Test Integrity Customer",
+      "customer_whatsapp": "9988776655",
+      "subtotal": 100000,
+      "discount_type": "percentage",
+      "discount_value": 10,
+      "final_price": 90000,
+      "advance_deposit": 90000,
+      "status": "pending",
+      "staffName": "Arjun Verma",
+      "itemsSummary": "The Florence Bouclé Sectional",
+      "itemsCount": 1,
+      "staff": {
+        "id": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+        "name": "Arjun Verma",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-1796034118951-0",
+          "price_at_time": 100000,
+          "quantity": 1,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44",
+            "name": "The Florence Bouclé Sectional",
+            "material": "Italian Bouclé & Smoked Oak Plinth",
+            "dimensions": "340cm x 180cm x 78cm",
+            "more_info": "3-Seater L-Shape with Left Chaise",
+            "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-1796034118951-0",
+          "price_at_time": 100000,
+          "product": {
+            "name": "The Florence Bouclé Sectional",
+            "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ]
+    },
+    {
+      "id": "test-sync-stock-quote",
+      "created_at": "2026-11-30T10:21:58.529Z",
+      "customer_name": "Sync Verification Client",
+      "customer_whatsapp": "9877700000",
+      "subtotal": 210000,
+      "final_price": 210000,
+      "status": "closed",
+      "staffName": "Arjun Verma",
+      "itemsSummary": "Bespoke Royal Onyx Console Table",
+      "itemsCount": 1,
+      "items": [
+        {
+          "id": "test-sync-item-1",
+          "price_at_time": 210000,
+          "quantity": 1,
+          "product": {
+            "id": "prod-1796034118506-58ec4",
+            "name": "Bespoke Royal Onyx Console Table",
+            "material": "Onyx & Brass",
+            "dimensions": "140cm x 40cm x 85cm",
+            "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "updated_at": "2026-11-30T10:21:58.530Z"
+    },
+    {
+      "id": "test-quote-status-1",
+      "created_at": "2026-11-30T10:21:58.525Z",
+      "customer_name": "Status Test Client",
+      "customer_whatsapp": "9888877776",
+      "subtotal": 100000,
+      "discount_type": "percentage",
+      "discount_value": 0,
+      "final_price": 100000,
+      "status": "closed",
+      "staffName": "Arjun Verma",
+      "itemsSummary": "Showroom Table",
+      "itemsCount": 1,
+      "items": [],
+      "quote_items": [],
+      "updated_at": "2026-11-30T10:21:58.528Z"
+    },
+    {
+      "id": "test-q-1796034118510",
+      "created_at": "2026-11-30T10:21:58.510Z",
+      "customer_name": "Farhan Akhtar",
+      "customer_whatsapp": "9876543210",
+      "subtotal": 195000,
+      "discount_type": "percentage",
+      "discount_value": 10,
+      "final_price": 175500,
+      "advance_deposit": 25000,
+      "order_notes": "Urgent delivery required by Saturday morning.",
+      "status": "closed",
+      "staffName": "Arjun Verma",
+      "itemsSummary": "Milanese Emerald Velvet Chaise",
+      "itemsCount": 1,
+      "staff": {
+        "id": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+        "name": "Arjun Verma",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-101",
+          "price_at_time": 195000,
+          "quantity": 1,
+          "product": {
+            "id": "prod-1796034118498-y7o7z",
+            "name": "Milanese Emerald Velvet Chaise",
+            "material": "Italian Emerald Velvet & Brushed Brass",
+            "dimensions": "190cm x 85cm x 75cm"
+          }
+        }
+      ],
+      "updated_at": "2026-11-30T10:21:58.515Z"
+    },
+    {
+      "id": "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+      "created_at": "2026-11-30T11:45:00.000Z",
+      "customer_name": "Rajesh Khanna",
+      "customer_whatsapp": "9876543210",
+      "subtotal": 630000,
+      "final_price": 567000,
+      "status": "pending",
+      "advance_deposit": 100000,
+      "staffName": "Karan Kapoor",
+      "itemsSummary": "The Florence Bouclé Sectional + 1 more",
+      "itemsCount": 2,
+      "staff": {
+        "id": "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33",
+        "name": "Karan Kapoor",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-1",
+          "price_at_time": 385000,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44",
+            "name": "The Florence Bouclé Sectional",
+            "material": "Italian Bouclé & Smoked Oak Plinth",
+            "dimensions": "340cm x 180cm x 78cm",
+            "more_info": "3-Seater L-Shape with Left Chaise",
+            "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80"
+          }
+        },
+        {
+          "id": "item-2",
+          "price_at_time": 245000,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a55",
+            "name": "Verona Carrara Marble Dining Table",
+            "material": "Honed Carrara Marble & Brushed Brass Trestle",
+            "dimensions": "240cm x 110cm x 76cm",
+            "more_info": "6-Seater Solid Marble Top",
+            "image_url": "https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-1",
+          "price_at_time": 385000,
+          "product": {
+            "name": "The Florence Bouclé Sectional",
+            "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=400&q=80"
+          }
+        },
+        {
+          "id": "item-2",
+          "price_at_time": 245000,
+          "product": {
+            "name": "Verona Carrara Marble Dining Table",
+            "image_url": "https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ],
+      "updated_at": "2026-11-30T10:21:58.953Z"
+    },
+    {
+      "id": "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+      "created_at": "2026-11-30T12:30:00.000Z",
+      "customer_name": "Priya Sharma",
+      "customer_whatsapp": "9123456789",
+      "subtotal": 245000,
+      "final_price": 220500,
+      "advance_deposit": 35000,
+      "status": "closed",
+      "staffName": "Karan Kapoor",
+      "itemsSummary": "Verona Carrara Marble Dining Table",
+      "itemsCount": 1,
+      "staff": {
+        "id": "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33",
+        "name": "Karan Kapoor",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-3",
+          "price_at_time": 245000,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a55",
+            "name": "Verona Carrara Marble Dining Table",
+            "material": "Honed Carrara Marble & Brushed Brass Trestle",
+            "dimensions": "240cm x 110cm x 76cm",
+            "more_info": "6-Seater Solid Marble Top",
+            "image_url": "https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-3",
+          "price_at_time": 245000,
+          "product": {
+            "name": "Verona Carrara Marble Dining Table",
+            "image_url": "https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ],
+      "updated_at": "2026-11-30T10:21:58.523Z"
+    },
+    {
+      "id": "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33",
+      "created_at": "2026-11-30T13:50:00.000Z",
+      "customer_name": "Amit Patel",
+      "customer_whatsapp": "9845012345",
+      "subtotal": 405000,
+      "final_price": 364500,
+      "advance_deposit": 50000,
+      "status": "closed",
+      "staffName": "Arjun Verma",
+      "itemsSummary": "Aurelia Cognac Leather Lounge Chair + 1 more",
+      "itemsCount": 2,
+      "staff": {
+        "id": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+        "name": "Arjun Verma",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-4",
+          "price_at_time": 115000,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a66",
+            "name": "Aurelia Cognac Leather Lounge Chair",
+            "material": "Full-Grain Tuscan Leather & American Walnut",
+            "dimensions": "88cm x 92cm x 82cm",
+            "more_info": "Single Seater Accent Armchair",
+            "image_url": "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=1200&q=80"
+          }
+        },
+        {
+          "id": "item-5",
+          "price_at_time": 290000,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a77",
+            "name": "Kyoto Low-Profile King Bedstead",
+            "material": "Solid White American Ash & Belgian Linen",
+            "dimensions": "215cm x 205cm x 95cm",
+            "more_info": "King Size (Fits 72\" x 78\" Mattress)",
+            "image_url": "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-4",
+          "price_at_time": 115000,
+          "product": {
+            "name": "Aurelia Cognac Leather Lounge Chair",
+            "image_url": "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=400&q=80"
+          }
+        },
+        {
+          "id": "item-5",
+          "price_at_time": 290000,
+          "product": {
+            "name": "Kyoto Low-Profile King Bedstead",
+            "image_url": "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ],
+      "updated_at": "2026-11-30T10:21:58.958Z"
+    },
+    {
+      "id": "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44",
+      "created_at": "2026-11-30T08:45:00.000Z",
+      "customer_name": "Kavita Singhania",
+      "customer_whatsapp": "9988776655",
+      "subtotal": 213000,
+      "final_price": 205000,
+      "status": "closed",
+      "staffName": "Arjun Verma",
+      "itemsSummary": "Aurelia Cognac Leather Lounge Chair",
+      "itemsCount": 1,
+      "staff": {
+        "id": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+        "name": "Arjun Verma",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-7",
+          "price_at_time": 205000,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a66",
+            "name": "Aurelia Cognac Leather Lounge Chair",
+            "material": "Full-Grain Tuscan Leather & American Walnut",
+            "dimensions": "88cm x 92cm x 82cm",
+            "more_info": "Single Seater Accent Armchair",
+            "image_url": "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-7",
+          "price_at_time": 205000,
+          "product": {
+            "name": "Aurelia Cognac Leather Lounge Chair",
+            "image_url": "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ],
+      "updated_at": "2026-11-30T10:21:58.949Z"
+    },
+    {
+      "id": "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a55",
+      "created_at": "2026-11-30T06:00:00.000Z",
+      "customer_name": "Rohit Oberoi",
+      "customer_whatsapp": "9820556677",
+      "subtotal": 245000,
+      "final_price": 245000,
+      "status": "closed",
+      "staffName": "Arjun Verma",
+      "itemsSummary": "Verona Carrara Marble Dining Table",
+      "itemsCount": 1,
+      "staff": {
+        "id": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+        "name": "Arjun Verma",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-8",
+          "price_at_time": 245000,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a55",
+            "name": "Verona Carrara Marble Dining Table",
+            "material": "Honed Carrara Marble & Brushed Brass Trestle",
+            "dimensions": "240cm x 110cm x 76cm",
+            "more_info": "6-Seater Solid Marble Top",
+            "image_url": "https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-8",
+          "price_at_time": 245000,
+          "product": {
+            "name": "Verona Carrara Marble Dining Table",
+            "image_url": "https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ]
+    },
+    {
+      "id": "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a66",
+      "created_at": "2026-11-30T11:00:00.000Z",
+      "customer_name": "Ananya Deshmukh",
+      "customer_whatsapp": "9820123456",
+      "subtotal": 145000,
+      "final_price": 145000,
+      "status": "closed",
+      "staffName": "Rahul Sharma",
+      "itemsSummary": "Sorrento Velvet Accent Chaise",
+      "itemsCount": 1,
+      "staff": {
+        "id": "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44",
+        "name": "Rahul Sharma",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-9",
+          "price_at_time": 145000,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380baa",
+            "name": "Sorrento Velvet Accent Chaise",
+            "material": "Deep Emerald Velvet & Brushed Gold Steel",
+            "dimensions": "175cm x 85cm x 80cm",
+            "more_info": "Luxury Reading Lounge Chaise",
+            "image_url": "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-9",
+          "price_at_time": 145000,
+          "product": {
+            "name": "Sorrento Velvet Accent Chaise",
+            "image_url": "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ]
+    },
+    {
+      "id": "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a77",
+      "created_at": "2026-11-30T15:15:00.000Z",
+      "customer_name": "Zoya Akhtar",
+      "customer_whatsapp": "9811223344",
+      "subtotal": 320000,
+      "final_price": 320000,
+      "advance_deposit": 60000,
+      "status": "pending",
+      "staffName": "Rahul Sharma",
+      "itemsSummary": "Royal Teak Master Wardrobe",
+      "itemsCount": 1,
+      "staff": {
+        "id": "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44",
+        "name": "Rahul Sharma",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-10",
+          "price_at_time": 320000,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380cbb",
+            "name": "Royal Teak Master Wardrobe",
+            "material": "Grade-A Burma Teak & Hand-Finished Hardware",
+            "dimensions": "220cm x 65cm x 210cm",
+            "more_info": "3-Bay Handcrafted Master Closet",
+            "image_url": "https://images.unsplash.com/photo-1558997519-83ea9252def8?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-10",
+          "price_at_time": 320000,
+          "product": {
+            "name": "Royal Teak Master Wardrobe",
+            "image_url": "https://images.unsplash.com/photo-1558997519-83ea9252def8?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ]
+    },
+    {
+      "id": "quote-w-1",
+      "created_at": "2026-11-28T10:21:57.875Z",
+      "customer_name": "Vikram Malhotra",
+      "customer_whatsapp": "9820123456",
+      "subtotal": 385000,
+      "final_price": 350000,
+      "status": "closed",
+      "staffName": "Arjun Verma",
+      "itemsSummary": "The Florence Bouclé Sectional",
+      "itemsCount": 1,
+      "staff": {
+        "id": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+        "name": "Arjun Verma",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-w1",
+          "price_at_time": 350000,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44",
+            "name": "The Florence Bouclé Sectional",
+            "material": "Italian Bouclé & Smoked Oak Plinth",
+            "dimensions": "340cm x 180cm x 78cm",
+            "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-w1",
+          "price_at_time": 350000,
+          "product": {
+            "name": "The Florence Bouclé Sectional",
+            "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ]
+    },
+    {
+      "id": "quote-w-2",
+      "created_at": "2026-11-27T10:21:57.875Z",
+      "customer_name": "Sunita Rao",
+      "customer_whatsapp": "9811223344",
+      "subtotal": 245000,
+      "final_price": 220500,
+      "status": "pending",
+      "staffName": "Karan Kapoor",
+      "itemsSummary": "Verona Carrara Marble Dining Table",
+      "itemsCount": 1,
+      "staff": {
+        "id": "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33",
+        "name": "Karan Kapoor",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-w2",
+          "price_at_time": 220500,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a55",
+            "name": "Verona Carrara Marble Dining Table",
+            "material": "Honed Carrara Marble & Brushed Brass Trestle",
+            "dimensions": "240cm x 110cm x 76cm",
+            "image_url": "https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-w2",
+          "price_at_time": 220500,
+          "product": {
+            "name": "Verona Carrara Marble Dining Table",
+            "image_url": "https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ]
+    },
+    {
+      "id": "quote-w-3",
+      "created_at": "2026-11-26T10:21:57.875Z",
+      "customer_name": "Rahul Deshmukh",
+      "customer_whatsapp": "9766554433",
+      "subtotal": 580000,
+      "final_price": 520000,
+      "status": "closed",
+      "staffName": "Arjun Verma",
+      "itemsSummary": "Verona Dining Table + Kyoto Bedstead",
+      "itemsCount": 2,
+      "staff": {
+        "id": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+        "name": "Arjun Verma",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-w3-1",
+          "price_at_time": 245000,
+          "quantity": 1,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a55",
+            "name": "Verona Carrara Marble Dining Table",
+            "material": "Honed Carrara Marble",
+            "dimensions": "240cm x 110cm x 76cm",
+            "image_url": "https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=1200&q=80"
+          }
+        },
+        {
+          "id": "item-w3-2",
+          "price_at_time": 275000,
+          "quantity": 1,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a77",
+            "name": "Kyoto Low-Profile King Bedstead",
+            "material": "Solid White American Ash",
+            "dimensions": "215cm x 205cm x 95cm",
+            "image_url": "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-w3-1",
+          "price_at_time": 245000,
+          "product": {
+            "name": "Verona Carrara Marble Dining Table",
+            "image_url": "https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=400&q=80"
+          }
+        },
+        {
+          "id": "item-w3-2",
+          "price_at_time": 275000,
+          "product": {
+            "name": "Kyoto Low-Profile King Bedstead",
+            "image_url": "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ]
+    },
+    {
+      "id": "quote-w-4",
+      "created_at": "2026-11-25T10:21:57.875Z",
+      "customer_name": "Ananya Roy",
+      "customer_whatsapp": "9833445566",
+      "subtotal": 265000,
+      "final_price": 240000,
+      "status": "closed",
+      "staffName": "Karan Kapoor",
+      "itemsSummary": "Aurelia Cognac Leather Lounge Chair (x2)",
+      "itemsCount": 2,
+      "staff": {
+        "id": "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33",
+        "name": "Karan Kapoor",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-w4",
+          "price_at_time": 120000,
+          "quantity": 2,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a66",
+            "name": "Aurelia Cognac Leather Lounge Chair",
+            "material": "Full-Grain Tuscan Leather",
+            "dimensions": "88cm x 92cm x 82cm",
+            "image_url": "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-w4",
+          "price_at_time": 120000,
+          "product": {
+            "name": "Aurelia Cognac Leather Lounge Chair",
+            "image_url": "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ]
+    },
+    {
+      "id": "quote-w-5",
+      "created_at": "2026-11-24T10:21:57.875Z",
+      "customer_name": "Farhan Merchant",
+      "customer_whatsapp": "9899887766",
+      "subtotal": 290000,
+      "final_price": 275000,
+      "status": "pending",
+      "staffName": "Arjun Verma",
+      "itemsSummary": "Kyoto Low-Profile King Bedstead",
+      "itemsCount": 1,
+      "staff": {
+        "id": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+        "name": "Arjun Verma",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-w5",
+          "price_at_time": 275000,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a77",
+            "name": "Kyoto Low-Profile King Bedstead",
+            "material": "Solid White American Ash",
+            "dimensions": "215cm x 205cm x 95cm",
+            "image_url": "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-w5",
+          "price_at_time": 275000,
+          "product": {
+            "name": "Kyoto Low-Profile King Bedstead",
+            "image_url": "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ]
+    },
+    {
+      "id": "quote-m-1",
+      "created_at": "2026-11-20T10:21:57.875Z",
+      "customer_name": "Deepak Mehra",
+      "customer_whatsapp": "9822334455",
+      "subtotal": 420000,
+      "final_price": 385000,
+      "status": "closed",
+      "staffName": "Karan Kapoor",
+      "itemsSummary": "The Florence Bouclé Sectional",
+      "itemsCount": 1,
+      "staff": {
+        "id": "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33",
+        "name": "Karan Kapoor",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-m1",
+          "price_at_time": 385000,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44",
+            "name": "The Florence Bouclé Sectional",
+            "material": "Italian Bouclé & Smoked Oak",
+            "dimensions": "340cm x 180cm x 78cm",
+            "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-m1",
+          "price_at_time": 385000,
+          "product": {
+            "name": "The Florence Bouclé Sectional",
+            "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ]
+    },
+    {
+      "id": "quote-m-2",
+      "created_at": "2026-11-17T10:21:57.875Z",
+      "customer_name": "Shalini Kapoor",
+      "customer_whatsapp": "9844556677",
+      "subtotal": 245000,
+      "final_price": 245000,
+      "status": "closed",
+      "staffName": "Arjun Verma",
+      "itemsSummary": "Verona Carrara Marble Dining Table",
+      "itemsCount": 1,
+      "staff": {
+        "id": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+        "name": "Arjun Verma",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-m2",
+          "price_at_time": 245000,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a55",
+            "name": "Verona Carrara Marble Dining Table",
+            "material": "Honed Carrara Marble",
+            "dimensions": "240cm x 110cm x 76cm",
+            "image_url": "https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-m2",
+          "price_at_time": 245000,
+          "product": {
+            "name": "Verona Carrara Marble Dining Table",
+            "image_url": "https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ]
+    },
+    {
+      "id": "quote-m-3",
+      "created_at": "2026-11-14T10:21:57.875Z",
+      "customer_name": "Gaurav Bansal",
+      "customer_whatsapp": "9819876543",
+      "subtotal": 580000,
+      "final_price": 520000,
+      "status": "closed",
+      "staffName": "Karan Kapoor",
+      "itemsSummary": "Kyoto Bedstead + 2 Aurelia Chairs",
+      "itemsCount": 3,
+      "staff": {
+        "id": "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33",
+        "name": "Karan Kapoor",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-m3-1",
+          "price_at_time": 280000,
+          "quantity": 1,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a77",
+            "name": "Kyoto Low-Profile King Bedstead",
+            "material": "Solid White American Ash",
+            "dimensions": "215cm x 205cm x 95cm",
+            "image_url": "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=80"
+          }
+        },
+        {
+          "id": "item-m3-2",
+          "price_at_time": 120000,
+          "quantity": 2,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a66",
+            "name": "Aurelia Cognac Leather Lounge Chair",
+            "material": "Full-Grain Tuscan Leather",
+            "dimensions": "88cm x 92cm x 82cm",
+            "image_url": "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-m3-1",
+          "price_at_time": 280000,
+          "product": {
+            "name": "Kyoto Low-Profile King Bedstead",
+            "image_url": "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=400&q=80"
+          }
+        },
+        {
+          "id": "item-m3-2",
+          "price_at_time": 120000,
+          "product": {
+            "name": "Aurelia Cognac Leather Lounge Chair",
+            "image_url": "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ]
+    },
+    {
+      "id": "quote-m-4",
+      "created_at": "2026-11-11T10:21:57.875Z",
+      "customer_name": "Meera Nair",
+      "customer_whatsapp": "9871234567",
+      "subtotal": 385000,
+      "final_price": 350000,
+      "status": "pending",
+      "staffName": "Arjun Verma",
+      "itemsSummary": "The Florence Bouclé Sectional",
+      "itemsCount": 1,
+      "staff": {
+        "id": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+        "name": "Arjun Verma",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-m4",
+          "price_at_time": 350000,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44",
+            "name": "The Florence Bouclé Sectional",
+            "material": "Italian Bouclé & Smoked Oak",
+            "dimensions": "340cm x 180cm x 78cm",
+            "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-m4",
+          "price_at_time": 350000,
+          "product": {
+            "name": "The Florence Bouclé Sectional",
+            "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ]
+    },
+    {
+      "id": "quote-m-5",
+      "created_at": "2026-11-08T10:21:57.875Z",
+      "customer_name": "Sanjay Singhal",
+      "customer_whatsapp": "9823456789",
+      "subtotal": 480000,
+      "final_price": 440000,
+      "status": "closed",
+      "staffName": "Karan Kapoor",
+      "itemsSummary": "Verona Dining Table + Tivoli Table",
+      "itemsCount": 2,
+      "staff": {
+        "id": "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33",
+        "name": "Karan Kapoor",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-m5-1",
+          "price_at_time": 245000,
+          "quantity": 1,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a55",
+            "name": "Verona Carrara Marble Dining Table",
+            "material": "Honed Carrara Marble",
+            "dimensions": "240cm x 110cm x 76cm",
+            "image_url": "https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=1200&q=80"
+          }
+        },
+        {
+          "id": "item-m5-2",
+          "price_at_time": 195000,
+          "quantity": 1,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a88",
+            "name": "Tivoli Roman Travertine Coffee Table",
+            "material": "Italian Travertine Stone",
+            "dimensions": "130cm x 70cm x 38cm",
+            "image_url": "https://images.unsplash.com/photo-1533090161767-e6ffed986c88?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-m5-1",
+          "price_at_time": 245000,
+          "product": {
+            "name": "Verona Carrara Marble Dining Table",
+            "image_url": "https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=400&q=80"
+          }
+        },
+        {
+          "id": "item-m5-2",
+          "price_at_time": 195000,
+          "product": {
+            "name": "Tivoli Roman Travertine Coffee Table",
+            "image_url": "https://images.unsplash.com/photo-1533090161767-e6ffed986c88?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ]
+    },
+    {
+      "id": "quote-m-6",
+      "created_at": "2026-11-06T10:21:57.875Z",
+      "customer_name": "Aditya Chopra",
+      "customer_whatsapp": "9833221100",
+      "subtotal": 290000,
+      "final_price": 260000,
+      "status": "closed",
+      "staffName": "Arjun Verma",
+      "itemsSummary": "Kyoto Low-Profile King Bedstead",
+      "itemsCount": 1,
+      "staff": {
+        "id": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+        "name": "Arjun Verma",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-m6",
+          "price_at_time": 260000,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a77",
+            "name": "Kyoto Low-Profile King Bedstead",
+            "material": "Solid White American Ash",
+            "dimensions": "215cm x 205cm x 95cm",
+            "image_url": "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-m6",
+          "price_at_time": 260000,
+          "product": {
+            "name": "Kyoto Low-Profile King Bedstead",
+            "image_url": "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ]
+    },
+    {
+      "id": "quote-y-1",
+      "created_at": "2026-10-26T10:21:57.875Z",
+      "customer_name": "Tarun Batra",
+      "customer_whatsapp": "9810101010",
+      "subtotal": 580000,
+      "final_price": 520000,
+      "status": "closed",
+      "staffName": "Arjun Verma",
+      "itemsSummary": "Kyoto Bedstead + Aurelia Chair",
+      "itemsCount": 2,
+      "staff": {
+        "id": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+        "name": "Arjun Verma",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-y1-1",
+          "price_at_time": 280000,
+          "quantity": 1,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a77",
+            "name": "Kyoto Low-Profile King Bedstead",
+            "material": "Solid White American Ash",
+            "dimensions": "215cm x 205cm x 95cm",
+            "image_url": "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=80"
+          }
+        },
+        {
+          "id": "item-y1-2",
+          "price_at_time": 240000,
+          "quantity": 1,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a66",
+            "name": "Aurelia Cognac Leather Lounge Chair",
+            "material": "Full-Grain Tuscan Leather",
+            "dimensions": "88cm x 92cm x 82cm",
+            "image_url": "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-y1-1",
+          "price_at_time": 280000,
+          "product": {
+            "name": "Kyoto Low-Profile King Bedstead",
+            "image_url": "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=400&q=80"
+          }
+        },
+        {
+          "id": "item-y1-2",
+          "price_at_time": 240000,
+          "product": {
+            "name": "Aurelia Cognac Leather Lounge Chair",
+            "image_url": "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ]
+    },
+    {
+      "id": "quote-y-2",
+      "created_at": "2026-09-26T10:21:57.875Z",
+      "customer_name": "Ritu Agarwal",
+      "customer_whatsapp": "9812312312",
+      "subtotal": 385000,
+      "final_price": 365000,
+      "status": "closed",
+      "staffName": "Karan Kapoor",
+      "itemsSummary": "The Florence Bouclé Sectional",
+      "itemsCount": 1,
+      "staff": {
+        "id": "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33",
+        "name": "Karan Kapoor",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-y2",
+          "price_at_time": 365000,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44",
+            "name": "The Florence Bouclé Sectional",
+            "material": "Italian Bouclé & Smoked Oak",
+            "dimensions": "340cm x 180cm x 78cm",
+            "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-y2",
+          "price_at_time": 365000,
+          "product": {
+            "name": "The Florence Bouclé Sectional",
+            "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ]
+    },
+    {
+      "id": "quote-y-3",
+      "created_at": "2026-08-27T10:21:57.875Z",
+      "customer_name": "Manish Joshi",
+      "customer_whatsapp": "9898989898",
+      "subtotal": 490000,
+      "final_price": 450000,
+      "status": "closed",
+      "staffName": "Arjun Verma",
+      "itemsSummary": "Verona Dining Table + Tivoli Table",
+      "itemsCount": 2,
+      "staff": {
+        "id": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+        "name": "Arjun Verma",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-y3-1",
+          "price_at_time": 245000,
+          "quantity": 1,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a55",
+            "name": "Verona Carrara Marble Dining Table",
+            "material": "Honed Carrara Marble",
+            "dimensions": "240cm x 110cm x 76cm",
+            "image_url": "https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=1200&q=80"
+          }
+        },
+        {
+          "id": "item-y3-2",
+          "price_at_time": 205000,
+          "quantity": 1,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a88",
+            "name": "Tivoli Roman Travertine Coffee Table",
+            "material": "Italian Travertine Stone",
+            "dimensions": "130cm x 70cm x 38cm",
+            "image_url": "https://images.unsplash.com/photo-1533090161767-e6ffed986c88?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-y3-1",
+          "price_at_time": 245000,
+          "product": {
+            "name": "Verona Carrara Marble Dining Table",
+            "image_url": "https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=400&q=80"
+          }
+        },
+        {
+          "id": "item-y3-2",
+          "price_at_time": 205000,
+          "product": {
+            "name": "Tivoli Roman Travertine Coffee Table",
+            "image_url": "https://images.unsplash.com/photo-1533090161767-e6ffed986c88?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ]
+    },
+    {
+      "id": "quote-y-4",
+      "created_at": "2026-07-23T10:21:57.875Z",
+      "customer_name": "Neha Chawla",
+      "customer_whatsapp": "9876501234",
+      "subtotal": 620000,
+      "final_price": 580000,
+      "status": "closed",
+      "staffName": "Karan Kapoor",
+      "itemsSummary": "The Florence Bouclé Sectional + 2 Chairs",
+      "itemsCount": 3,
+      "staff": {
+        "id": "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33",
+        "name": "Karan Kapoor",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-y4-1",
+          "price_at_time": 350000,
+          "quantity": 1,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44",
+            "name": "The Florence Bouclé Sectional",
+            "material": "Italian Bouclé & Smoked Oak",
+            "dimensions": "340cm x 180cm x 78cm",
+            "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80"
+          }
+        },
+        {
+          "id": "item-y4-2",
+          "price_at_time": 115000,
+          "quantity": 2,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a66",
+            "name": "Aurelia Cognac Leather Lounge Chair",
+            "material": "Full-Grain Tuscan Leather",
+            "dimensions": "88cm x 92cm x 82cm",
+            "image_url": "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-y4-1",
+          "price_at_time": 350000,
+          "product": {
+            "name": "The Florence Bouclé Sectional",
+            "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=400&q=80"
+          }
+        },
+        {
+          "id": "item-y4-2",
+          "price_at_time": 115000,
+          "product": {
+            "name": "Aurelia Cognac Leather Lounge Chair",
+            "image_url": "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ]
+    },
+    {
+      "id": "quote-y-5",
+      "created_at": "2026-06-23T10:21:57.875Z",
+      "customer_name": "Karthik Raman",
+      "customer_whatsapp": "9845112233",
+      "subtotal": 385000,
+      "final_price": 350000,
+      "status": "closed",
+      "staffName": "Arjun Verma",
+      "itemsSummary": "The Florence Bouclé Sectional",
+      "itemsCount": 1,
+      "staff": {
+        "id": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+        "name": "Arjun Verma",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-y5",
+          "price_at_time": 350000,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44",
+            "name": "The Florence Bouclé Sectional",
+            "material": "Italian Bouclé & Smoked Oak",
+            "dimensions": "340cm x 180cm x 78cm",
+            "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-y5",
+          "price_at_time": 350000,
+          "product": {
+            "name": "The Florence Bouclé Sectional",
+            "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=400&q=80"
+          }
+        }
+      ]
+    }
+  ],
+  "followups": [
+    {
+      "id": "lead-1796034118526-20ohy",
+      "customerName": "Status Test Client",
+      "customerWhatsapp": "9888877776",
+      "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+      "assignedStaffName": "Arjun Verma",
+      "quoteId": "test-quote-status-1",
+      "itemsSummary": "Furniture Package",
+      "quotedAmount": 100000,
+      "status": "deal_closed",
+      "priority": "high",
+      "managerNote": "Morning follow-up call assigned by manager.",
+      "scheduledFor": "Morning 10:30 AM",
+      "lastUpdated": "2026-11-30T10:21:58.528Z"
+    },
+    {
+      "id": "lead-1796034118523-xabw7",
+      "customerName": "Persistent Pending Customer",
+      "customerWhatsapp": "9900112277",
+      "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+      "assignedStaffName": "Arjun Verma",
+      "quoteId": "quote-1796034118523-h6hde",
+      "itemsSummary": "Furniture Package",
+      "quotedAmount": 310000,
+      "status": "pending",
+      "priority": "high",
+      "managerNote": "Morning follow-up call assigned by manager.",
+      "scheduledFor": "Morning 10:30 AM",
+      "lastUpdated": "2026-11-27T10:21:58.523Z"
+    },
+    {
+      "id": "lead-1796034118522-3p8vi",
+      "customerName": "Today Active Lost Customer",
+      "customerWhatsapp": "9900112266",
+      "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+      "assignedStaffName": "Arjun Verma",
+      "quoteId": "quote-1796034118522-61c4s",
+      "itemsSummary": "Furniture Package",
+      "quotedAmount": 195000,
+      "status": "lost",
+      "priority": "high",
+      "managerNote": "Morning follow-up call assigned by manager.",
+      "scheduledFor": "Morning 10:30 AM",
+      "lastUpdated": "2026-11-30T10:21:58.522Z"
+    },
+    {
+      "id": "lead-1796034118520-wu8hm",
+      "customerName": "Stale Lost Customer",
+      "customerWhatsapp": "9900112255",
+      "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+      "assignedStaffName": "Arjun Verma",
+      "quoteId": "quote-1796034118520-a419o",
+      "itemsSummary": "Furniture Package",
+      "quotedAmount": 140000,
+      "status": "lost",
+      "priority": "high",
+      "managerNote": "Morning follow-up call assigned by manager.",
+      "scheduledFor": "Morning 10:30 AM",
+      "lastUpdated": "2026-11-29T14:21:58.520Z"
+    },
+    {
+      "id": "lead-1796034118519-8t5x2",
+      "customerName": "Today Active Closed Customer",
+      "customerWhatsapp": "9900112244",
+      "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+      "assignedStaffName": "Arjun Verma",
+      "quoteId": "quote-1796034118519-g3kws",
+      "itemsSummary": "Furniture Package",
+      "quotedAmount": 220000,
+      "status": "deal_closed",
+      "priority": "high",
+      "managerNote": "Morning follow-up call assigned by manager.",
+      "scheduledFor": "Morning 10:30 AM",
+      "lastUpdated": "2026-11-30T10:21:58.519Z"
+    },
+    {
+      "id": "lead-1796034118517-b4cmc",
+      "customerName": "Stale Yesterday Customer",
+      "customerWhatsapp": "9900112233",
+      "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+      "assignedStaffName": "Arjun Verma",
+      "quoteId": "quote-1796034118517-b8vze",
+      "itemsSummary": "Furniture Package",
+      "quotedAmount": 180000,
+      "status": "deal_closed",
+      "priority": "high",
+      "managerNote": "Morning follow-up call assigned by manager.",
+      "scheduledFor": "Morning 10:30 AM",
+      "lastUpdated": "2026-11-29T14:21:58.517Z"
+    },
+    {
+      "id": "lead-1",
+      "customerName": "Farhan Akhtar",
+      "customerWhatsapp": "9876543210",
+      "assignedStaffId": "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33",
+      "assignedStaffName": "Karan Kapoor",
+      "quoteId": "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+      "itemsSummary": "The Florence Bouclé Sectional",
+      "quotedAmount": 567000,
+      "advanceDeposit": 25000,
+      "status": "deal_closed",
+      "priority": "high",
+      "managerNote": "Customer loved the white bouclé fabric. Call at 10:30 AM to confirm delivery date and offer free cushion pairing.",
+      "scheduledFor": "Morning 10:30 AM",
+      "lastUpdated": "2026-11-30T10:21:58.953Z",
+      "orderNotes": "Urgent delivery required by Saturday morning."
+    },
+    {
+      "id": "lead-2",
+      "customerName": "Priya Sharma",
+      "customerWhatsapp": "9123456789",
+      "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+      "assignedStaffName": "Arjun Verma",
+      "quoteId": "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+      "itemsSummary": "Verona Carrara Marble Dining Table",
+      "quotedAmount": 220500,
+      "advanceDeposit": 35000,
+      "status": "deal_closed",
+      "priority": "high",
+      "managerNote": "Wife wanted to check with interior designer. Call this morning with special 5% package discount.",
+      "scheduledFor": "Morning 11:15 AM",
+      "lastUpdated": "2026-11-30T10:21:58.524Z"
+    },
+    {
+      "id": "lead-3",
+      "customerName": "Amit Patel",
+      "customerWhatsapp": "9845012345",
+      "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+      "assignedStaffName": "Arjun Verma",
+      "quoteId": "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33",
+      "itemsSummary": "Aurelia Cognac Leather Lounge Chair + 1 more",
+      "quotedAmount": 364500,
+      "advanceDeposit": 50000,
+      "status": "deal_closed",
+      "priority": "medium",
+      "managerNote": "Urgent bedroom makeover for new flat. Call to confirm room measurement visit.",
+      "scheduledFor": "Morning 10:45 AM",
+      "lastUpdated": "2026-11-30T10:21:58.958Z"
+    },
+    {
+      "id": "lead-4",
+      "customerName": "Test Integrity Customer",
+      "customerWhatsapp": "9988776655",
+      "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+      "assignedStaffName": "Arjun Verma",
+      "quoteId": "e0eebc99-9c0b-4ef8-bb6d-796034118949",
+      "itemsSummary": "The Florence Bouclé Sectional",
+      "quotedAmount": 90000,
+      "advanceDeposit": 90000,
+      "status": "called_interested",
+      "priority": "high",
+      "managerNote": "Spoke yesterday. Re-confirm payment token today morning before 12 PM.",
+      "scheduledFor": "Morning 11:45 AM",
+      "lastUpdated": "2026-11-30T10:21:58.949Z"
+    }
+  ],
+  "holds": [
+    {
+      "productId": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a88",
+      "productName": "Tivoli Roman Travertine Coffee Table",
+      "quoteId": "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+      "lockedAt": 1796019717875,
+      "expiresAt": 1796106117875
+    }
+  ],
+  "lastSavedAt": "2026-11-30T10:21:58.961Z"
+}

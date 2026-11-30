@@ -20,6 +20,7 @@ import {
 export interface PendingQuoteRow {
   id: string;
   created_at: string;
+  updated_at?: string;
   customer_name?: string;
   customer_whatsapp: string;
   subtotal: number;
@@ -85,8 +86,11 @@ export function PendingQuotesTable({
   const closedCount = quotes.filter((q) => q.status === 'closed').length;
   const noDealCount = quotes.filter((q) => q.status === 'no_deal').length;
 
+  // Keep currently updating quote visible in the active tab so card doesn't abruptly vanish
   const displayedQuotes =
-    statusFilter === 'all' ? quotes : quotes.filter((q) => q.status === statusFilter);
+    statusFilter === 'all'
+      ? quotes
+      : quotes.filter((q) => q.status === statusFilter || q.id === updatingId);
 
   // 1. Change Quote Status
   const handleStatusChange = (quoteId: string, newStatus: QuoteStatus) => {
@@ -94,7 +98,7 @@ export function PendingQuotesTable({
 
     // Optimistic update in place
     setQuotes((prev) =>
-      prev.map((q) => (q.id === quoteId ? { ...q, status: newStatus } : q))
+      prev.map((q) => (q.id === quoteId ? { ...q, status: newStatus, updated_at: new Date().toISOString() } : q))
     );
 
     startTransition(async () => {
@@ -301,8 +305,8 @@ export function PendingQuotesTable({
                   className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-indigo-800 bg-indigo-50 hover:bg-indigo-100 active:scale-95 px-3 py-1.5 rounded-xl border border-indigo-200 transition shadow-2xs shrink-0"
                   title={`Call +91 ${q.customer_whatsapp}`}
                 >
-                  <Phone className="w-3.5 h-3.5 text-indigo-600" />
-                  <span>Call +91 {q.customer_whatsapp.slice(-4)}</span>
+                  <Phone className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                  <span>Call +91 {q.customer_whatsapp}</span>
                 </a>
 
                 <select

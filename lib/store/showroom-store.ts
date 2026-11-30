@@ -42,6 +42,7 @@ export interface StoredQuoteItem {
 export interface StoredQuote {
   id: string;
   created_at: string;
+  updated_at?: string;
   customer_name?: string;
   customer_whatsapp: string;
   subtotal: number;
@@ -77,6 +78,135 @@ declare global {
   var __ALISHAN_PRODUCTS_STORE__: Product[] | undefined;
   var __ALISHAN_FOLLOWUPS_STORE__: FollowUpLead[] | undefined;
   var __ALISHAN_QUOTES_STORE__: StoredQuote[] | undefined;
+}
+
+export interface ShowroomDatabaseSchema {
+  version: number;
+  products: Product[];
+  staff: StaffMember[];
+  quotes: StoredQuote[];
+  followups: FollowUpLead[];
+  holds: ProductHold[];
+  lastSavedAt: string;
+}
+
+function getNodeFs(): typeof import('fs') | null {
+  if (typeof window === 'undefined') {
+    try {
+      return require('fs');
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function getNodePath(): typeof import('path') | null {
+  if (typeof window === 'undefined') {
+    try {
+      return require('path');
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function getDatabaseFilePath(): string | null {
+  const p = getNodePath();
+  if (!p) return null;
+  return p.join(process.cwd(), 'data', 'alishan-database.json');
+}
+
+export function saveDatabaseToDisk(): boolean {
+  const fs = getNodeFs();
+  const filePath = getDatabaseFilePath();
+  const p = getNodePath();
+  if (!fs || !filePath || !p) return false;
+
+  try {
+    const dataDir = p.join(process.cwd(), 'data');
+    if (!fs.existsSync(dataDir)) {
+      fs.mkdirSync(dataDir, { recursive: true });
+    }
+    const payload: ShowroomDatabaseSchema = {
+      version: 1,
+      products: global.__ALISHAN_PRODUCTS_STORE__ || DEFAULT_PRODUCTS,
+      staff: global.__ALISHAN_STAFF_STORE__ || DEFAULT_STAFF,
+      quotes: global.__ALISHAN_QUOTES_STORE__ || DEFAULT_QUOTES,
+      followups: global.__ALISHAN_FOLLOWUPS_STORE__ || DEFAULT_FOLLOWUPS,
+      holds: global.__ALISHAN_PRODUCT_HOLDS__ || [],
+      lastSavedAt: new Date().toISOString(),
+    };
+    fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf-8');
+    return true;
+  } catch (err) {
+    console.warn('Failed to save showroom database to disk:', err);
+    return false;
+  }
+}
+
+export function loadDatabaseFromDisk(): boolean {
+  const fs = getNodeFs();
+  const filePath = getDatabaseFilePath();
+  if (!fs || !filePath) return false;
+
+  try {
+    if (!fs.existsSync(filePath)) {
+      saveDatabaseToDisk();
+      return false;
+    }
+    const content = fs.readFileSync(filePath, 'utf-8');
+    if (!content || !content.trim()) return false;
+    const parsed = JSON.parse(content) as Partial<ShowroomDatabaseSchema>;
+    if (parsed) {
+      if (Array.isArray(parsed.products) && parsed.products.length > 0) {
+        global.__ALISHAN_PRODUCTS_STORE__ = parsed.products;
+      }
+      if (Array.isArray(parsed.staff) && parsed.staff.length > 0) {
+        global.__ALISHAN_STAFF_STORE__ = parsed.staff;
+      }
+      if (Array.isArray(parsed.quotes) && parsed.quotes.length > 0) {
+        global.__ALISHAN_QUOTES_STORE__ = parsed.quotes;
+      }
+      if (Array.isArray(parsed.followups) && parsed.followups.length > 0) {
+        global.__ALISHAN_FOLLOWUPS_STORE__ = parsed.followups;
+      }
+      if (Array.isArray(parsed.holds)) {
+        global.__ALISHAN_PRODUCT_HOLDS__ = parsed.holds;
+      }
+      return true;
+    }
+  } catch (err) {
+    console.warn('Failed to load showroom database from disk:', err);
+  }
+  return false;
+}
+
+export function initStoresIfNeeded(): void {
+  if (
+    !global.__ALISHAN_PRODUCTS_STORE__ ||
+    !global.__ALISHAN_STAFF_STORE__ ||
+    !global.__ALISHAN_QUOTES_STORE__ ||
+    !global.__ALISHAN_FOLLOWUPS_STORE__
+  ) {
+    loadDatabaseFromDisk();
+    if (!global.__ALISHAN_STAFF_STORE__ || global.__ALISHAN_STAFF_STORE__.length === 0) {
+      global.__ALISHAN_STAFF_STORE__ = [...DEFAULT_STAFF];
+    }
+    if (!global.__ALISHAN_PRODUCTS_STORE__ || global.__ALISHAN_PRODUCTS_STORE__.length === 0) {
+      global.__ALISHAN_PRODUCTS_STORE__ = [...DEFAULT_PRODUCTS];
+    }
+    if (!global.__ALISHAN_QUOTES_STORE__ || global.__ALISHAN_QUOTES_STORE__.length === 0) {
+      global.__ALISHAN_QUOTES_STORE__ = [...DEFAULT_QUOTES];
+    }
+    if (!global.__ALISHAN_FOLLOWUPS_STORE__ || global.__ALISHAN_FOLLOWUPS_STORE__.length === 0) {
+      global.__ALISHAN_FOLLOWUPS_STORE__ = [...DEFAULT_FOLLOWUPS];
+    }
+    if (!global.__ALISHAN_PRODUCT_HOLDS__) {
+      global.__ALISHAN_PRODUCT_HOLDS__ = [];
+    }
+  }
 }
 
 const DEFAULT_STAFF: StaffMember[] = [
@@ -1431,10 +1561,12 @@ if (!global.__ALISHAN_PRODUCT_HOLDS__) {
  * ===================================================================== */
 
 export function getAllStaffMembers(): StaffMember[] {
+  initStoresIfNeeded();
   return global.__ALISHAN_STAFF_STORE__ || DEFAULT_STAFF;
 }
 
 export function addStaffMember(name: string, pin: string, role: StaffRole = 'sales'): StaffMember {
+  initStoresIfNeeded();
   const cleanPin = pin.trim();
   const newStaff: StaffMember = {
     id: 'staff-' + Date.now(),
@@ -1446,15 +1578,18 @@ export function addStaffMember(name: string, pin: string, role: StaffRole = 'sal
   };
 
   global.__ALISHAN_STAFF_STORE__ = [...(global.__ALISHAN_STAFF_STORE__ || []), newStaff];
+  saveDatabaseToDisk();
   return newStaff;
 }
 
 export function updateStaffPin(id: string, newPin: string): boolean {
+  initStoresIfNeeded();
   if (!global.__ALISHAN_STAFF_STORE__) return false;
   const index = global.__ALISHAN_STAFF_STORE__.findIndex((s) => s.id === id);
   if (index === -1) return false;
 
   global.__ALISHAN_STAFF_STORE__[index].pin = newPin.trim();
+  saveDatabaseToDisk();
   return true;
 }
 
@@ -1463,6 +1598,7 @@ export function updateStaffMember(
   name: string,
   pin: string
 ): { success: boolean; staff?: StaffMember; error?: string } {
+  initStoresIfNeeded();
   if (!global.__ALISHAN_STAFF_STORE__) {
     return { success: false, error: 'Staff store not initialized.' };
   }
@@ -1494,6 +1630,7 @@ export function updateStaffMember(
 
   global.__ALISHAN_STAFF_STORE__[index].name = cleanName;
   global.__ALISHAN_STAFF_STORE__[index].pin = cleanPin;
+  saveDatabaseToDisk();
 
   return {
     success: true,
@@ -1502,19 +1639,26 @@ export function updateStaffMember(
 }
 
 export function toggleStaffActiveStatus(id: string, isActive: boolean): boolean {
+  initStoresIfNeeded();
   if (!global.__ALISHAN_STAFF_STORE__) return false;
   const index = global.__ALISHAN_STAFF_STORE__.findIndex((s) => s.id === id);
   if (index === -1) return false;
 
   global.__ALISHAN_STAFF_STORE__[index].is_active = isActive;
+  saveDatabaseToDisk();
   return true;
 }
 
 export function deleteStaffMember(id: string): boolean {
+  initStoresIfNeeded();
   if (!global.__ALISHAN_STAFF_STORE__) return false;
   const initialLength = global.__ALISHAN_STAFF_STORE__.length;
   global.__ALISHAN_STAFF_STORE__ = global.__ALISHAN_STAFF_STORE__.filter((s) => s.id !== id);
-  return global.__ALISHAN_STAFF_STORE__.length < initialLength;
+  const deleted = global.__ALISHAN_STAFF_STORE__.length < initialLength;
+  if (deleted) {
+    saveDatabaseToDisk();
+  }
+  return deleted;
 }
 
 export function verifyStaffPin(pin: string): { success: boolean; staff?: StaffSession; error?: string } {
@@ -1631,6 +1775,7 @@ export function releaseProductHoldByQuoteId(quoteId: string): void {
  * ===================================================================== */
 
 export function getAllProducts(): Product[] {
+  initStoresIfNeeded();
   return global.__ALISHAN_PRODUCTS_STORE__ || DEFAULT_PRODUCTS;
 }
 
@@ -1649,6 +1794,7 @@ export function addNewProduct(productData: {
   is_active?: boolean;
   stock_quantity?: number;
 }): Product {
+  initStoresIfNeeded();
   const stockQty = productData.stock_quantity !== undefined ? Math.max(0, Number(productData.stock_quantity)) : 1;
   const newProduct: Product = {
     id: 'prod-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
@@ -1668,6 +1814,7 @@ export function addNewProduct(productData: {
 
   const current = global.__ALISHAN_PRODUCTS_STORE__ || DEFAULT_PRODUCTS;
   global.__ALISHAN_PRODUCTS_STORE__ = [newProduct, ...current];
+  saveDatabaseToDisk();
   return newProduct;
 }
 
@@ -1685,6 +1832,7 @@ export function updateProduct(
     stock_quantity?: number;
   }
 ): Product | null {
+  initStoresIfNeeded();
   if (!global.__ALISHAN_PRODUCTS_STORE__) {
     global.__ALISHAN_PRODUCTS_STORE__ = [...DEFAULT_PRODUCTS];
   }
@@ -1708,6 +1856,7 @@ export function updateProduct(
   };
 
   global.__ALISHAN_PRODUCTS_STORE__[index] = updated;
+  saveDatabaseToDisk();
   return updated;
 }
 
@@ -1715,6 +1864,7 @@ export function decrementProductStock(
   productId: string,
   quantityToDeduct: number = 1
 ): { success: boolean; remainingStock: number; isSoldOut: boolean; product?: Product } {
+  initStoresIfNeeded();
   if (!global.__ALISHAN_PRODUCTS_STORE__) {
     global.__ALISHAN_PRODUCTS_STORE__ = [...DEFAULT_PRODUCTS];
   }
@@ -1738,6 +1888,8 @@ export function decrementProductStock(
     updated_at: new Date().toISOString(),
   };
 
+  saveDatabaseToDisk();
+
   return {
     success: true,
     remainingStock: nextStock,
@@ -1750,6 +1902,7 @@ export function restockProduct(
   productId: string,
   quantityToAdd: number
 ): { success: boolean; newStock: number; product?: Product } {
+  initStoresIfNeeded();
   if (!global.__ALISHAN_PRODUCTS_STORE__) {
     global.__ALISHAN_PRODUCTS_STORE__ = [...DEFAULT_PRODUCTS];
   }
@@ -1767,6 +1920,8 @@ export function restockProduct(
     updated_at: new Date().toISOString(),
   };
 
+  saveDatabaseToDisk();
+
   return {
     success: true,
     newStock: nextStock,
@@ -1775,6 +1930,7 @@ export function restockProduct(
 }
 
 export function deleteProduct(productId: string): boolean {
+  initStoresIfNeeded();
   if (!global.__ALISHAN_PRODUCTS_STORE__) {
     global.__ALISHAN_PRODUCTS_STORE__ = [...DEFAULT_PRODUCTS];
   }
@@ -1782,10 +1938,15 @@ export function deleteProduct(productId: string): boolean {
   global.__ALISHAN_PRODUCTS_STORE__ = global.__ALISHAN_PRODUCTS_STORE__.filter(
     (p) => p.id !== productId
   );
-  return global.__ALISHAN_PRODUCTS_STORE__.length < initialLength;
+  const deleted = global.__ALISHAN_PRODUCTS_STORE__.length < initialLength;
+  if (deleted) {
+    saveDatabaseToDisk();
+  }
+  return deleted;
 }
 
 export function toggleProductActive(productId: string, isActive: boolean): boolean {
+  initStoresIfNeeded();
   if (!global.__ALISHAN_PRODUCTS_STORE__) {
     global.__ALISHAN_PRODUCTS_STORE__ = [...DEFAULT_PRODUCTS];
   }
@@ -1793,6 +1954,7 @@ export function toggleProductActive(productId: string, isActive: boolean): boole
   if (index === -1) return false;
 
   global.__ALISHAN_PRODUCTS_STORE__[index].is_active = isActive;
+  saveDatabaseToDisk();
   return true;
 }
 
@@ -1872,6 +2034,7 @@ export function updateFollowUpStatus(
   newStatus: FollowUpStatus,
   notes?: string
 ): boolean {
+  initStoresIfNeeded();
   if (!global.__ALISHAN_FOLLOWUPS_STORE__) {
     global.__ALISHAN_FOLLOWUPS_STORE__ = [...DEFAULT_FOLLOWUPS];
   }
@@ -1898,13 +2061,16 @@ export function updateFollowUpStatus(
       } else if (newStatus === 'pending') {
         global.__ALISHAN_QUOTES_STORE__[qIdx].status = 'pending';
       }
+      global.__ALISHAN_QUOTES_STORE__[qIdx].updated_at = new Date().toISOString();
     }
   }
 
+  saveDatabaseToDisk();
   return true;
 }
 
 export function assignFollowUpLead(leadData: Partial<FollowUpLead>): FollowUpLead {
+  initStoresIfNeeded();
   const newLead: FollowUpLead = {
     id: leadData.id || ('lead-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7)),
     customerName: leadData.customerName || 'Customer',
@@ -1923,6 +2089,7 @@ export function assignFollowUpLead(leadData: Partial<FollowUpLead>): FollowUpLea
 
   const current = global.__ALISHAN_FOLLOWUPS_STORE__ || DEFAULT_FOLLOWUPS;
   global.__ALISHAN_FOLLOWUPS_STORE__ = [newLead, ...current];
+  saveDatabaseToDisk();
   return newLead;
 }
 
@@ -1937,16 +2104,30 @@ export function assignQuoteToStaff(
   orderNotes?: string,
   advanceDeposit?: number
 ): boolean {
+  initStoresIfNeeded();
   if (!global.__ALISHAN_FOLLOWUPS_STORE__) {
     global.__ALISHAN_FOLLOWUPS_STORE__ = [...DEFAULT_FOLLOWUPS];
   }
 
-  const existingIndex = global.__ALISHAN_FOLLOWUPS_STORE__.findIndex(
-    (l) => l.quoteId === quoteId || l.customerWhatsapp === customerWhatsapp
-  );
+  const legacyMap: Record<string, string> = {
+    'quote-101': 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+    'quote-102': 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22',
+    'quote-103': 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33',
+    'quote-104': 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44',
+  };
+  const resolvedId = legacyMap[quoteId] || quoteId;
 
-  if (existingIndex !== -1) {
-    global.__ALISHAN_FOLLOWUPS_STORE__[existingIndex].quoteId = quoteId;
+  let existingIndex = (global.__ALISHAN_FOLLOWUPS_STORE__ || []).findIndex(
+    (l) => l.quoteId === resolvedId || l.quoteId === quoteId
+  );
+  if (existingIndex === -1 && customerWhatsapp) {
+    existingIndex = (global.__ALISHAN_FOLLOWUPS_STORE__ || []).findIndex(
+      (l) => l.customerWhatsapp === customerWhatsapp
+    );
+  }
+
+  if (existingIndex !== -1 && global.__ALISHAN_FOLLOWUPS_STORE__) {
+    global.__ALISHAN_FOLLOWUPS_STORE__[existingIndex].quoteId = resolvedId;
     global.__ALISHAN_FOLLOWUPS_STORE__[existingIndex].quotedAmount = quotedAmount;
     global.__ALISHAN_FOLLOWUPS_STORE__[existingIndex].itemsSummary = itemsSummary;
     global.__ALISHAN_FOLLOWUPS_STORE__[existingIndex].assignedStaffId = staffId;
@@ -1961,14 +2142,14 @@ export function assignQuoteToStaff(
       global.__ALISHAN_FOLLOWUPS_STORE__[existingIndex].advanceDeposit = advanceDeposit;
     }
     global.__ALISHAN_FOLLOWUPS_STORE__[existingIndex].lastUpdated = new Date().toISOString();
-  } else {
+  } else if (global.__ALISHAN_FOLLOWUPS_STORE__) {
     const newLead: FollowUpLead = {
-      id: 'lead-' + Date.now(),
+      id: 'lead-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
       customerName: customerName || 'Customer',
       customerWhatsapp,
       assignedStaffId: staffId,
       assignedStaffName: staffName,
-      quoteId,
+      quoteId: resolvedId,
       itemsSummary: itemsSummary || 'Furniture Piece',
       quotedAmount: quotedAmount || 0,
       status: 'pending',
@@ -1982,10 +2163,29 @@ export function assignQuoteToStaff(
     global.__ALISHAN_FOLLOWUPS_STORE__ = [newLead, ...global.__ALISHAN_FOLLOWUPS_STORE__];
   }
 
+  // CRITICAL FIX #1: Also update the salesperson on the quote in __ALISHAN_QUOTES_STORE__
+  const quotes = getAllQuotes();
+  let qIdx = quotes.findIndex((q) => q.id === resolvedId || q.id === quoteId);
+  if (qIdx === -1 && customerWhatsapp) {
+    qIdx = quotes.findIndex((q) => q.customer_whatsapp === customerWhatsapp);
+  }
+
+  if (qIdx !== -1) {
+    quotes[qIdx].staffName = staffName;
+    quotes[qIdx].staff = {
+      id: staffId,
+      name: staffName,
+      role: 'sales',
+    };
+    quotes[qIdx].updated_at = new Date().toISOString();
+  }
+
+  saveDatabaseToDisk();
   return true;
 }
 
 export function markFollowUpContacted(leadId: string): boolean {
+  initStoresIfNeeded();
   if (!global.__ALISHAN_FOLLOWUPS_STORE__) {
     global.__ALISHAN_FOLLOWUPS_STORE__ = [...DEFAULT_FOLLOWUPS];
   }
@@ -1995,6 +2195,7 @@ export function markFollowUpContacted(leadId: string): boolean {
   const current = global.__ALISHAN_FOLLOWUPS_STORE__[index];
   current.status = current.status === 'called_interested' ? 'pending' : 'called_interested';
   current.lastUpdated = new Date().toISOString();
+  saveDatabaseToDisk();
   return true;
 }
 
@@ -2003,30 +2204,17 @@ export function markFollowUpContacted(leadId: string): boolean {
  * ===================================================================== */
 
 export function getAllQuotes(): StoredQuote[] {
-  if (!global.__ALISHAN_QUOTES_STORE__ || global.__ALISHAN_QUOTES_STORE__.length < DEFAULT_QUOTES.length) {
+  initStoresIfNeeded();
+  if (!global.__ALISHAN_QUOTES_STORE__ || global.__ALISHAN_QUOTES_STORE__.length === 0) {
     global.__ALISHAN_QUOTES_STORE__ = [...DEFAULT_QUOTES];
-  }
-
-  // Ensure seed demo quotes stay fresh and anchored to current calendar day for presentations
-  const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const sampleTodayQuote = global.__ALISHAN_QUOTES_STORE__.find(
-    (q) => q.id === 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a55'
-  );
-
-  if (!sampleTodayQuote || new Date(sampleTodayQuote.created_at).getTime() < startOfToday) {
-    for (const q of global.__ALISHAN_QUOTES_STORE__) {
-      const cfg = SEED_QUOTE_OFFSETS[q.id];
-      if (cfg) {
-        q.created_at = getRelativeShowroomDate(cfg.daysAgo, cfg.hours, cfg.minutes);
-      }
-    }
+    saveDatabaseToDisk();
   }
 
   return global.__ALISHAN_QUOTES_STORE__;
 }
 
 export function getQuoteById(id: string): StoredQuote | null {
+  initStoresIfNeeded();
   if (!id) return null;
   const legacyQuoteMap: Record<string, string> = {
     'quote-101': 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
@@ -2044,25 +2232,39 @@ export function getQuoteById(id: string): StoredQuote | null {
 }
 
 export function saveNewQuote(quote: StoredQuote): StoredQuote {
+  initStoresIfNeeded();
   if (!global.__ALISHAN_QUOTES_STORE__) {
     global.__ALISHAN_QUOTES_STORE__ = [...DEFAULT_QUOTES];
   }
   global.__ALISHAN_QUOTES_STORE__ = [quote, ...global.__ALISHAN_QUOTES_STORE__];
+  saveDatabaseToDisk();
   return quote;
 }
 
 export function updateQuoteStatusInStore(quoteId: string, newStatus: QuoteStatus): boolean {
+  initStoresIfNeeded();
   if (!global.__ALISHAN_QUOTES_STORE__) {
     global.__ALISHAN_QUOTES_STORE__ = [...DEFAULT_QUOTES];
   }
-  const index = global.__ALISHAN_QUOTES_STORE__.findIndex((q) => q.id === quoteId);
+  const legacyQuoteMap: Record<string, string> = {
+    'quote-101': 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+    'quote-102': 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22',
+    'quote-103': 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33',
+    'quote-104': 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44',
+  };
+  const resolvedId = legacyQuoteMap[quoteId] || quoteId;
+  const index = global.__ALISHAN_QUOTES_STORE__.findIndex(
+    (q) => q.id === resolvedId || q.id === quoteId
+  );
   if (index === -1) return false;
+
   global.__ALISHAN_QUOTES_STORE__[index].status = newStatus;
+  global.__ALISHAN_QUOTES_STORE__[index].updated_at = new Date().toISOString();
 
   // Also sync associated follow-up lead in __ALISHAN_FOLLOWUPS_STORE__
   if (global.__ALISHAN_FOLLOWUPS_STORE__) {
     const fIdx = global.__ALISHAN_FOLLOWUPS_STORE__.findIndex(
-      (f) => f.quoteId === quoteId || f.id === quoteId
+      (f) => f.quoteId === quoteId || f.quoteId === resolvedId || f.id === quoteId
     );
     if (fIdx !== -1) {
       if (newStatus === 'closed') {
@@ -2071,11 +2273,14 @@ export function updateQuoteStatusInStore(quoteId: string, newStatus: QuoteStatus
         global.__ALISHAN_FOLLOWUPS_STORE__[fIdx].status = 'lost';
       } else if (newStatus === 'pending') {
         global.__ALISHAN_FOLLOWUPS_STORE__[fIdx].status = 'pending';
+      } else if (newStatus === 'contacted') {
+        global.__ALISHAN_FOLLOWUPS_STORE__[fIdx].status = 'called_interested';
       }
       global.__ALISHAN_FOLLOWUPS_STORE__[fIdx].lastUpdated = new Date().toISOString();
     }
   }
 
+  saveDatabaseToDisk();
   return true;
 }
 
@@ -2192,6 +2397,8 @@ export function closeQuoteAndDeductInventory(
   // 4. Release any active 24h product holds for this quote
   releaseProductHoldByQuoteId(resolvedQuoteId);
   if (quote?.id) releaseProductHoldByQuoteId(quote.id);
+
+  saveDatabaseToDisk();
 
   return { success: true, affectedProducts: affected };
 }

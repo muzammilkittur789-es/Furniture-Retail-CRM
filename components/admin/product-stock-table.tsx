@@ -26,7 +26,9 @@ import {
   Camera,
   Upload,
   RotateCcw,
+  Crop,
 } from 'lucide-react';
+import { ImageCropModal } from '@/components/common/image-crop-modal';
 
 interface ProductStockTableProps {
   initialProducts: Product[];
@@ -89,7 +91,24 @@ export function ProductStockTable({ initialProducts }: ProductStockTableProps) {
   const [editStockQuantity, setEditStockQuantity] = useState('1');
   const editFileInputRef = useRef<HTMLInputElement>(null);
 
+  // Image Crop with Appearing Grid states
+  const [cropModalOpen, setCropModalOpen] = useState(false);
+  const [cropRawImage, setCropRawImage] = useState<string>('');
+  const [cropTarget, setCropTarget] = useState<'new' | 'edit'>('new');
+
   const [isPending, startTransition] = useTransition();
+
+  const handleCropComplete = (croppedDataUrl: string) => {
+    if (cropTarget === 'new') {
+      setNewImageUrl(croppedDataUrl);
+      showFeedback('Photo cropped & composed with showroom grid!', 'success');
+    } else {
+      setEditImageUrl(croppedDataUrl);
+      showFeedback('Photo cropped & updated!', 'success');
+    }
+    setCropModalOpen(false);
+    setCropRawImage('');
+  };
 
   const handleOpenEdit = (p: Product) => {
     setEditingProduct(p);
@@ -123,18 +142,21 @@ export function ProductStockTable({ initialProducts }: ProductStockTableProps) {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 12 * 1024 * 1024) {
-      showFeedback('Photo is too large. Please select an image under 12MB.', 'error');
+    if (file.size > 15 * 1024 * 1024) {
+      showFeedback('Photo is too large. Please select an image under 15MB.', 'error');
       return;
     }
 
     const reader = new FileReader();
     reader.onload = (event) => {
       if (typeof event.target?.result === 'string') {
-        setEditImageUrl(event.target.result);
+        setCropRawImage(event.target.result);
+        setCropTarget('edit');
+        setCropModalOpen(true);
       }
     };
     reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   const handleEditProductSubmit = (e: React.FormEvent) => {
@@ -177,18 +199,21 @@ export function ProductStockTable({ initialProducts }: ProductStockTableProps) {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 12 * 1024 * 1024) {
-      showFeedback('Photo is too large. Please select an image under 12MB.', 'error');
+    if (file.size > 15 * 1024 * 1024) {
+      showFeedback('Photo is too large. Please select an image under 15MB.', 'error');
       return;
     }
 
     const reader = new FileReader();
     reader.onload = (event) => {
       if (typeof event.target?.result === 'string') {
-        setNewImageUrl(event.target.result);
+        setCropRawImage(event.target.result);
+        setCropTarget('new');
+        setCropModalOpen(true);
       }
     };
     reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   const filteredProducts = products.filter((p) => {
@@ -755,21 +780,49 @@ export function ProductStockTable({ initialProducts }: ProductStockTableProps) {
                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
                       <button
                         type="button"
+                        onClick={() => {
+                          setCropRawImage(newImageUrl);
+                          setCropTarget('new');
+                          setCropModalOpen(true);
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md active:scale-95 transition flex items-center gap-1.5"
+                        title="Open Appearing Grid to Crop"
+                      >
+                        <Crop className="w-4 h-4" />
+                        <span>Crop with Grid</span>
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="px-4 py-2 rounded-xl bg-white text-slate-900 font-bold text-xs shadow-md active:scale-95 transition flex items-center gap-1.5"
+                        className="px-3.5 py-2 rounded-xl bg-white text-slate-900 font-bold text-xs shadow-md active:scale-95 transition flex items-center gap-1.5"
                       >
                         <Camera className="w-4 h-4 text-indigo-600" />
                         <span>Change Photo</span>
                       </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="absolute bottom-3 right-3 px-3 py-1.5 rounded-xl bg-slate-900/80 backdrop-blur-sm text-white font-bold text-xs shadow-md active:scale-95 transition flex items-center gap-1.5"
-                    >
-                      <Camera className="w-3.5 h-3.5" />
-                      <span>Change</span>
-                    </button>
+                    <div className="absolute bottom-3 right-3 flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCropRawImage(newImageUrl);
+                          setCropTarget('new');
+                          setCropModalOpen(true);
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl bg-indigo-600/90 hover:bg-indigo-700 text-white font-bold text-xs shadow-md active:scale-95 transition flex items-center gap-1"
+                        title="Crop with Grid"
+                      >
+                        <Crop className="w-3.5 h-3.5" />
+                        <span>Crop</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="px-2.5 py-1.5 rounded-xl bg-slate-900/80 backdrop-blur-sm text-white font-bold text-xs shadow-md active:scale-95 transition flex items-center gap-1"
+                      >
+                        <Camera className="w-3.5 h-3.5" />
+                        <span>Change</span>
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <div
@@ -962,14 +1015,52 @@ export function ProductStockTable({ initialProducts }: ProductStockTableProps) {
                       className="object-cover"
                       unoptimized
                     />
-                    <button
-                      type="button"
-                      onClick={() => editFileInputRef.current?.click()}
-                      className="absolute bottom-3 right-3 px-3 py-1.5 rounded-xl bg-slate-900/80 backdrop-blur-sm text-white font-bold text-xs shadow-md active:scale-95 transition flex items-center gap-1.5"
-                    >
-                      <Camera className="w-3.5 h-3.5" />
-                      <span>Change Photo</span>
-                    </button>
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCropRawImage(editImageUrl);
+                          setCropTarget('edit');
+                          setCropModalOpen(true);
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md active:scale-95 transition flex items-center gap-1.5"
+                        title="Open Appearing Grid to Crop"
+                      >
+                        <Crop className="w-4 h-4" />
+                        <span>Crop with Grid</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => editFileInputRef.current?.click()}
+                        className="px-3.5 py-2 rounded-xl bg-white text-slate-900 font-bold text-xs shadow-md active:scale-95 transition flex items-center gap-1.5"
+                      >
+                        <Camera className="w-4 h-4 text-indigo-600" />
+                        <span>Change Photo</span>
+                      </button>
+                    </div>
+                    <div className="absolute bottom-3 right-3 flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCropRawImage(editImageUrl);
+                          setCropTarget('edit');
+                          setCropModalOpen(true);
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl bg-indigo-600/90 hover:bg-indigo-700 text-white font-bold text-xs shadow-md active:scale-95 transition flex items-center gap-1"
+                        title="Crop with Grid"
+                      >
+                        <Crop className="w-3.5 h-3.5" />
+                        <span>Crop</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => editFileInputRef.current?.click()}
+                        className="px-2.5 py-1.5 rounded-xl bg-slate-900/80 backdrop-blur-sm text-white font-bold text-xs shadow-md active:scale-95 transition flex items-center gap-1"
+                      >
+                        <Camera className="w-3.5 h-3.5" />
+                        <span>Change</span>
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <div
@@ -1106,6 +1197,19 @@ export function ProductStockTable({ initialProducts }: ProductStockTableProps) {
           </div>
         </div>
       )}
+
+      {/* Interactive Image Crop Modal with Appearing 3x3 Grid */}
+      <ImageCropModal
+        isOpen={cropModalOpen}
+        imageSrc={cropRawImage}
+        onCropComplete={handleCropComplete}
+        onCancel={() => {
+          setCropModalOpen(false);
+          setCropRawImage('');
+        }}
+        title={cropTarget === 'new' ? 'Compose & Crop New Furniture Photo' : 'Refocus & Crop Furniture Photo'}
+        aspectRatioPreset={1.6}
+      />
     </div>
   );
 }

@@ -13,6 +13,7 @@ export default async function AdminDashboardPage() {
   let quotes: FullQuoteRecord[] = storeQuotes.map((q) => ({
     id: q.id,
     created_at: q.created_at,
+    updated_at: q.updated_at,
     customer_name: q.customer_name || 'Walk-in Customer',
     customer_whatsapp: q.customer_whatsapp,
     subtotal: q.subtotal,
