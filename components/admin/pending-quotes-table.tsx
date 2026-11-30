@@ -6,6 +6,7 @@ import { formatINR } from '@/lib/utils';
 import { updateQuoteStatus, assignQuoteToStaffAction } from '@/app/(admin)/admin/actions';
 import { QuoteStatus } from '@/lib/types/database';
 import { StaffMember } from '@/lib/store/showroom-store';
+import { QuotePdfModal } from './quote-pdf-modal';
 import {
   Phone,
   FileText,
@@ -15,6 +16,7 @@ import {
   Calendar,
   User,
   CheckCircle2,
+  Eye,
 } from 'lucide-react';
 
 export interface PendingQuoteRow {
@@ -72,6 +74,7 @@ export function PendingQuotesTable({
   const [quotes, setQuotes] = useState<PendingQuoteRow[]>(initialQuotes);
   const [statusFilter, setStatusFilter] = useState<'all' | QuoteStatus>('all');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [selectedPdfQuote, setSelectedPdfQuote] = useState<PendingQuoteRow | null>(null);
   const [assignToast, setAssignToast] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -250,13 +253,12 @@ export function PendingQuotesTable({
                 </span>
               </div>
 
-              {/* Full Touchable Quote Button (opens quote when tapped anywhere on this button) */}
-              <Link
-                href={`/quote/${q.id}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block w-full bg-slate-50/90 hover:bg-indigo-50/80 active:scale-[0.98] p-3 rounded-xl border border-slate-200/90 hover:border-indigo-300 transition group shadow-2xs cursor-pointer select-none"
-                title="Tap anywhere to view digital quote"
+              {/* Full Touchable Quote Button (Opens PDF Quote directly inside dashboard) */}
+              <button
+                type="button"
+                onClick={() => setSelectedPdfQuote(q)}
+                className="block w-full text-left bg-slate-50/90 hover:bg-indigo-50/80 active:scale-[0.98] p-3 rounded-xl border border-slate-200/90 hover:border-indigo-300 transition group shadow-2xs cursor-pointer select-none"
+                title="Tap anywhere to view official PDF quote"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0">
@@ -265,9 +267,9 @@ export function PendingQuotesTable({
                       {q.itemsSummary}
                     </span>
                   </div>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 bg-indigo-100/70 group-hover:bg-indigo-600 group-hover:text-white px-2 py-0.5 rounded-lg transition shrink-0">
-                    <span>Open Quote</span>
-                    <ExternalLink className="w-3 h-3" />
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-700 bg-indigo-100/80 group-hover:bg-indigo-600 group-hover:text-white px-2.5 py-1 rounded-lg transition shrink-0 shadow-2xs">
+                    <Eye className="w-3 h-3" />
+                    <span>View PDF Quote</span>
                   </span>
                 </div>
                 {q.orderNotes && (
@@ -275,7 +277,7 @@ export function PendingQuotesTable({
                     Customization: &ldquo;{q.orderNotes}&rdquo;
                   </div>
                 )}
-              </Link>
+              </button>
 
               {/* Assign Follow-Up Salesperson Dropdown on Mobile */}
               <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
@@ -385,12 +387,11 @@ export function PendingQuotesTable({
                     </td>
 
                     <td className="py-3 px-3 lg:px-4">
-                      <Link
-                        href={`/quote/${q.id}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="group flex flex-col gap-1 max-w-[200px] lg:max-w-[260px] p-2 rounded-xl bg-slate-50/70 hover:bg-indigo-50/80 border border-slate-100 hover:border-indigo-200 transition cursor-pointer"
-                        title="Click anywhere to view full digital quote"
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPdfQuote(q)}
+                        className="group flex flex-col gap-1 w-full text-left max-w-[200px] lg:max-w-[260px] p-2 rounded-xl bg-slate-50/70 hover:bg-indigo-50/80 border border-slate-100 hover:border-indigo-200 transition cursor-pointer"
+                        title="Click to view official PDF quote in dashboard"
                       >
                         <div className="flex items-center justify-between gap-1.5">
                           <div className="flex items-center gap-1.5 min-w-0">
@@ -399,14 +400,16 @@ export function PendingQuotesTable({
                               {q.itemsSummary}
                             </span>
                           </div>
-                          <ExternalLink className="w-3 h-3 text-indigo-400 group-hover:text-indigo-600 shrink-0 transition" />
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-100/70 group-hover:bg-indigo-600 group-hover:text-white px-1.5 py-0.5 rounded border border-indigo-200/60 transition shrink-0">
+                            PDF Quote
+                          </span>
                         </div>
                         {q.orderNotes && (
                           <span className="text-[10px] text-indigo-700 font-medium italic bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200/50 truncate block">
                             Customization: &ldquo;{q.orderNotes}&rdquo;
                           </span>
                         )}
-                      </Link>
+                      </button>
                     </td>
 
                     <td className="py-3 px-3 lg:px-4 text-right font-display text-sm lg:text-base font-extrabold text-slate-900 whitespace-nowrap">
@@ -460,6 +463,12 @@ export function PendingQuotesTable({
       </div>
       </>
       )}
+
+      {/* Interactive Official Quotation PDF Modal */}
+      <QuotePdfModal
+        quote={selectedPdfQuote}
+        onClose={() => setSelectedPdfQuote(null)}
+      />
     </div>
   );
 }

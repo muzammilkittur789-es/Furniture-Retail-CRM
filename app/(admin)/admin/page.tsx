@@ -22,6 +22,8 @@ export default async function AdminDashboardPage() {
     staffName: q.staffName || q.staff?.name || 'Showroom Staff',
     itemsSummary: q.itemsSummary,
     itemsCount: q.itemsCount,
+    orderNotes: q.order_notes,
+    advanceDeposit: q.advance_deposit,
     quote_items: q.quote_items || q.items.map((it) => ({
       id: it.id,
       price_at_time: it.price_at_time,

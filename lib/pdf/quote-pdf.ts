@@ -185,8 +185,9 @@ async function fetchAndEmbedImage(
 
 /**
  * Generates an official, high-resolution A4 Quote PDF matching the exact layout of the Quote Document.
+ * Returns the raw binary Uint8Array bytes.
  */
-export async function generateQuotePdfBlob(data: QuotePdfPayload): Promise<Blob> {
+export async function generateQuotePdfBytes(data: QuotePdfPayload): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
 
   // A4 Page Size (595.28 x 841.89 points at 72 DPI)
@@ -850,5 +851,90 @@ export async function generateQuotePdfBlob(data: QuotePdfPayload): Promise<Blob>
   });
 
   const pdfBytes = await pdfDoc.save();
-  return new Blob([pdfBytes.buffer as ArrayBuffer], { type: 'application/pdf' });
+  return pdfBytes;
+}
+
+/**
+ * Generates an official, high-resolution A4 Quote PDF Blob.
+ */
+export async function generateQuotePdfBlob(data: QuotePdfPayload): Promise<Blob> {
+  const bytes = await generateQuotePdfBytes(data);
+  return new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' });
+}
+
+/**
+ * Normalizes any StoredQuote or DB quote record into a complete QuotePdfPayload.
+ */
+export function formatQuoteToPdfPayload(quote: any): QuotePdfPayload {
+  const shortRef = (quote.id || 'REF00000').slice(0, 8).toUpperCase();
+  const createdDate = quote.created_at ? new Date(quote.created_at) : new Date();
+
+  const dateFormatted = createdDate.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+
+  const validUntilFormatted = new Date(createdDate.getTime() + 7 * 24 * 60 * 60 * 1000).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+
+  const staffName = quote.staffName || quote.staff?.name || 'Muzammil (Owner)';
+  const customerName = quote.customer_name || quote.customerName || 'Walk-in Customer';
+  const customerWhatsapp = quote.customer_whatsapp || quote.customerWhatsapp || '';
+
+  const rawItems = quote.items || quote.quote_items || [];
+  let items: QuotePdfItem[] = [];
+
+  if (Array.isArray(rawItems) && rawItems.length > 0) {
+    items = rawItems.map((it: any) => {
+      const prod = it.product || it;
+      const qty = it.quantity || 1;
+      return {
+        name: prod.name || it.name || 'Showroom Furniture Piece',
+        material: prod.material || it.material || 'Solid Teak Wood & Premium Upholstery',
+        dimensions: prod.dimensions || it.dimensions || undefined,
+        more_info: prod.more_info || it.more_info || undefined,
+        price: Number(it.price_at_time || it.price || prod.price || 0),
+        quantity: qty,
+        image_url: prod.image_url || it.image_url || undefined,
+      };
+    });
+  }
+
+  // Fallback if items array was empty
+  if (items.length === 0) {
+    items = [
+      {
+        name: quote.itemsSummary || 'Handcrafted Luxury Furniture',
+        material: 'Premium Solid Wood & Showroom Quality Finish',
+        price: Number(quote.final_price || quote.finalPrice || 0),
+        quantity: quote.itemsCount || 1,
+      },
+    ];
+  }
+
+  const subtotal = Number(quote.subtotal || quote.final_price || quote.finalPrice || 0);
+  const discountType = (quote.discount_type || quote.discountType || 'percentage') as 'percentage' | 'flat';
+  const discountValue = Number(quote.discount_value || quote.discountValue || 0);
+  const finalPrice = Number(quote.final_price || quote.finalPrice || subtotal);
+
+  return {
+    quoteId: quote.id,
+    shortRef,
+    dateFormatted,
+    validUntilFormatted,
+    staffName,
+    customerName,
+    customerWhatsapp,
+    orderNotes: quote.order_notes || quote.orderNotes || undefined,
+    advanceDeposit: quote.advance_deposit || quote.advanceDeposit ? Number(quote.advance_deposit || quote.advanceDeposit) : undefined,
+    items,
+    subtotal,
+    discountType,
+    discountValue,
+    finalPrice,
+  };
 }

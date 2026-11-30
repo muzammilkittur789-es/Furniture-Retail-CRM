@@ -696,6 +696,19 @@ async function main() {
     assert.strictEqual(headerStr, '%PDF-');
   });
 
+  await runAsyncTest('Generate official Quote PDF Bytes for admin in-dashboard viewing', async () => {
+    const quotes = store.getAllQuotes();
+    assert.ok(quotes.length > 0, 'Should have at least one quote in store');
+    const firstQuote = quotes[0];
+    const payload = pdfModule.formatQuoteToPdfPayload(firstQuote);
+    assert.ok(payload.shortRef, 'Payload must have shortRef');
+    assert.ok(payload.items.length > 0, 'Payload must have formatted items');
+    const pdfBytes = await pdfModule.generateQuotePdfBytes(payload);
+    assert.ok(pdfBytes && pdfBytes.length > 1000, `PDF bytes should be > 1000 bytes (got ${pdfBytes.length})`);
+    const headerStr = Buffer.from(pdfBytes.slice(0, 5)).toString('utf-8');
+    assert.strictEqual(headerStr, '%PDF-', 'Bytes must start with %PDF-');
+  });
+
   await runAsyncTest('Executive Report PDF generator creates valid multi-page PDF for custom date range', async () => {
     const pdfBlob = await executivePdfModule.generateExecutiveReportPdfBlob({
       fromDateFormatted: '01 Nov 2026',
