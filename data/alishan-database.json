@@ -2,7 +2,7 @@
   "version": 1,
   "products": [
     {
-      "id": "prod-1796034777518-427a8",
+      "id": "prod-1796035081988-uv85f",
       "name": "Bespoke Royal Velvet Chaise",
       "price": 185000,
       "material": "Royal Velvet & Teak",
@@ -11,10 +11,10 @@
       "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80",
       "stock_quantity": 2,
       "is_active": true,
-      "created_at": "2026-11-30T10:32:57.518Z"
+      "created_at": "2026-11-30T10:38:01.988Z"
     },
     {
-      "id": "prod-1796034776969-f8rnd",
+      "id": "prod-1796035081385-f73uw",
       "name": "Artisan Solid Teak Accent Stool",
       "price": 32000,
       "material": "Reclaimed Teakwood",
@@ -23,11 +23,11 @@
       "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80",
       "stock_quantity": 0,
       "is_active": false,
-      "created_at": "2026-11-30T10:32:56.969Z",
-      "updated_at": "2026-11-30T10:32:56.970Z"
+      "created_at": "2026-11-30T10:38:01.385Z",
+      "updated_at": "2026-11-30T10:38:01.386Z"
     },
     {
-      "id": "prod-1796034776967-z1sox",
+      "id": "prod-1796035081383-zq4lu",
       "name": "Bespoke Royal Onyx Console Table",
       "price": 210000,
       "material": "Onyx & Brass",
@@ -36,11 +36,11 @@
       "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80",
       "stock_quantity": 1,
       "is_active": true,
-      "created_at": "2026-11-30T10:32:56.967Z",
-      "updated_at": "2026-11-30T10:32:56.985Z"
+      "created_at": "2026-11-30T10:38:01.383Z",
+      "updated_at": "2026-11-30T10:38:01.400Z"
     },
     {
-      "id": "prod-1796034776966-j1de1",
+      "id": "prod-1796035081382-dzg23",
       "name": "Verona Dining Chair (Set of 6)",
       "price": 90000,
       "material": "Velvet & Walnut",
@@ -49,8 +49,8 @@
       "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80",
       "stock_quantity": 2,
       "is_active": true,
-      "created_at": "2026-11-30T10:32:56.966Z",
-      "updated_at": "2026-11-30T10:32:56.967Z"
+      "created_at": "2026-11-30T10:38:01.382Z",
+      "updated_at": "2026-11-30T10:38:01.383Z"
     },
     {
       "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44",
@@ -75,7 +75,7 @@
       "image_url": "https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=1200&q=80",
       "is_active": true,
       "stock_quantity": 1,
-      "updated_at": "2026-11-30T10:32:56.981Z"
+      "updated_at": "2026-11-30T10:38:01.395Z"
     },
     {
       "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a66",
@@ -88,7 +88,7 @@
       "image_url": "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=1200&q=80",
       "is_active": true,
       "stock_quantity": 3,
-      "updated_at": "2026-11-30T10:32:57.521Z"
+      "updated_at": "2026-11-30T10:38:01.992Z"
     },
     {
       "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a77",
@@ -101,7 +101,7 @@
       "image_url": "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=80",
       "is_active": true,
       "stock_quantity": 1,
-      "updated_at": "2026-11-30T10:32:57.522Z"
+      "updated_at": "2026-11-30T10:38:01.992Z"
     },
     {
       "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a88",
@@ -188,8 +188,8 @@
   ],
   "quotes": [
     {
-      "id": "e0eebc99-9c0b-4ef8-bb6d-796034777515",
-      "created_at": "2026-11-30T10:32:57.516Z",
+      "id": "e0eebc99-9c0b-4ef8-bb6d-796035081985",
+      "created_at": "2026-11-30T10:38:01.986Z",
       "customer_name": "Test Integrity Customer",
       "customer_whatsapp": "9988776655",
       "subtotal": 100000,
@@ -208,7 +208,7 @@
       },
       "items": [
         {
-          "id": "item-1796034777516-0",
+          "id": "item-1796035081986-0",
           "price_at_time": 100000,
           "quantity": 1,
           "product": {
@@ -223,7 +223,7 @@
       ],
       "quote_items": [
         {
-          "id": "item-1796034777516-0",
+          "id": "item-1796035081986-0",
           "price_at_time": 100000,
           "product": {
             "name": "The Florence Bouclé Sectional",
@@ -234,7 +234,7 @@
     },
     {
       "id": "test-sync-stock-quote",
-      "created_at": "2026-11-30T10:32:56.984Z",
+      "created_at": "2026-11-30T10:38:01.398Z",
       "customer_name": "Sync Verification Client",
       "customer_whatsapp": "9877700000",
       "subtotal": 210000,
@@ -249,7 +249,7 @@
           "price_at_time": 210000,
           "quantity": 1,
           "product": {
-            "id": "prod-1796034776967-z1sox",
+            "id": "prod-1796035081383-zq4lu",
             "name": "Bespoke Royal Onyx Console Table",
             "material": "Onyx & Brass",
             "dimensions": "140cm x 40cm x 85cm",
@@ -257,11 +257,11 @@
           }
         }
       ],
-      "updated_at": "2026-11-30T10:32:56.985Z"
+      "updated_at": "2026-11-30T10:38:01.399Z"
     },
     {
       "id": "test-quote-status-1",
-      "created_at": "2026-11-30T10:32:56.982Z",
+      "created_at": "2026-11-30T10:38:01.396Z",
       "customer_name": "Status Test Client",
       "customer_whatsapp": "9888877776",
       "subtotal": 100000,
@@ -274,11 +274,11 @@
       "itemsCount": 1,
       "items": [],
       "quote_items": [],
-      "updated_at": "2026-11-30T10:32:56.984Z"
+      "updated_at": "2026-11-30T10:38:01.398Z"
     },
     {
-      "id": "test-q-1796034776971",
-      "created_at": "2026-11-30T10:32:56.971Z",
+      "id": "test-q-1796035081386",
+      "created_at": "2026-11-30T10:38:01.386Z",
       "customer_name": "Farhan Akhtar",
       "customer_whatsapp": "9876543210",
       "subtotal": 195000,
@@ -302,14 +302,14 @@
           "price_at_time": 195000,
           "quantity": 1,
           "product": {
-            "id": "prod-1796034776964-vwwen",
+            "id": "prod-1796035081380-s7r9g",
             "name": "Milanese Emerald Velvet Chaise",
             "material": "Italian Emerald Velvet & Brushed Brass",
             "dimensions": "190cm x 85cm x 75cm"
           }
         }
       ],
-      "updated_at": "2026-11-30T10:32:56.975Z"
+      "updated_at": "2026-11-30T10:38:01.390Z"
     },
     {
       "id": "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
@@ -372,7 +372,7 @@
           }
         }
       ],
-      "updated_at": "2026-11-30T10:32:57.517Z"
+      "updated_at": "2026-11-30T10:38:01.987Z"
     },
     {
       "id": "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
@@ -415,7 +415,7 @@
           }
         }
       ],
-      "updated_at": "2026-11-30T10:32:56.980Z"
+      "updated_at": "2026-11-30T10:38:01.394Z"
     },
     {
       "id": "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33",
@@ -478,7 +478,7 @@
           }
         }
       ],
-      "updated_at": "2026-11-30T10:32:57.521Z"
+      "updated_at": "2026-11-30T10:38:01.991Z"
     },
     {
       "id": "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44",
@@ -520,7 +520,7 @@
           }
         }
       ],
-      "updated_at": "2026-11-30T10:32:57.515Z"
+      "updated_at": "2026-11-30T10:38:01.986Z"
     },
     {
       "id": "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a55",
@@ -648,7 +648,7 @@
     },
     {
       "id": "quote-w-1",
-      "created_at": "2026-11-28T10:32:56.558Z",
+      "created_at": "2026-11-28T10:38:00.942Z",
       "customer_name": "Vikram Malhotra",
       "customer_whatsapp": "9820123456",
       "subtotal": 385000,
@@ -688,7 +688,7 @@
     },
     {
       "id": "quote-w-2",
-      "created_at": "2026-11-27T10:32:56.558Z",
+      "created_at": "2026-11-27T10:38:00.942Z",
       "customer_name": "Sunita Rao",
       "customer_whatsapp": "9811223344",
       "subtotal": 245000,
@@ -728,7 +728,7 @@
     },
     {
       "id": "quote-w-3",
-      "created_at": "2026-11-26T10:32:56.558Z",
+      "created_at": "2026-11-26T10:38:00.942Z",
       "customer_name": "Rahul Deshmukh",
       "customer_whatsapp": "9766554433",
       "subtotal": 580000,
@@ -789,7 +789,7 @@
     },
     {
       "id": "quote-w-4",
-      "created_at": "2026-11-25T10:32:56.558Z",
+      "created_at": "2026-11-25T10:38:00.942Z",
       "customer_name": "Ananya Roy",
       "customer_whatsapp": "9833445566",
       "subtotal": 265000,
@@ -830,7 +830,7 @@
     },
     {
       "id": "quote-w-5",
-      "created_at": "2026-11-24T10:32:56.558Z",
+      "created_at": "2026-11-24T10:38:00.942Z",
       "customer_name": "Farhan Merchant",
       "customer_whatsapp": "9899887766",
       "subtotal": 290000,
@@ -870,7 +870,7 @@
     },
     {
       "id": "quote-m-1",
-      "created_at": "2026-11-20T10:32:56.558Z",
+      "created_at": "2026-11-20T10:38:00.942Z",
       "customer_name": "Deepak Mehra",
       "customer_whatsapp": "9822334455",
       "subtotal": 420000,
@@ -910,7 +910,7 @@
     },
     {
       "id": "quote-m-2",
-      "created_at": "2026-11-17T10:32:56.558Z",
+      "created_at": "2026-11-17T10:38:00.942Z",
       "customer_name": "Shalini Kapoor",
       "customer_whatsapp": "9844556677",
       "subtotal": 245000,
@@ -950,7 +950,7 @@
     },
     {
       "id": "quote-m-3",
-      "created_at": "2026-11-14T10:32:56.558Z",
+      "created_at": "2026-11-14T10:38:00.942Z",
       "customer_name": "Gaurav Bansal",
       "customer_whatsapp": "9819876543",
       "subtotal": 580000,
@@ -1011,7 +1011,7 @@
     },
     {
       "id": "quote-m-4",
-      "created_at": "2026-11-11T10:32:56.558Z",
+      "created_at": "2026-11-11T10:38:00.942Z",
       "customer_name": "Meera Nair",
       "customer_whatsapp": "9871234567",
       "subtotal": 385000,
@@ -1051,7 +1051,7 @@
     },
     {
       "id": "quote-m-5",
-      "created_at": "2026-11-08T10:32:56.558Z",
+      "created_at": "2026-11-08T10:38:00.942Z",
       "customer_name": "Sanjay Singhal",
       "customer_whatsapp": "9823456789",
       "subtotal": 480000,
@@ -1112,7 +1112,7 @@
     },
     {
       "id": "quote-m-6",
-      "created_at": "2026-11-06T10:32:56.558Z",
+      "created_at": "2026-11-06T10:38:00.942Z",
       "customer_name": "Aditya Chopra",
       "customer_whatsapp": "9833221100",
       "subtotal": 290000,
@@ -1152,7 +1152,7 @@
     },
     {
       "id": "quote-y-1",
-      "created_at": "2026-10-26T10:32:56.558Z",
+      "created_at": "2026-10-26T10:38:00.942Z",
       "customer_name": "Tarun Batra",
       "customer_whatsapp": "9810101010",
       "subtotal": 580000,
@@ -1213,7 +1213,7 @@
     },
     {
       "id": "quote-y-2",
-      "created_at": "2026-09-26T10:32:56.558Z",
+      "created_at": "2026-09-26T10:38:00.942Z",
       "customer_name": "Ritu Agarwal",
       "customer_whatsapp": "9812312312",
       "subtotal": 385000,
@@ -1253,7 +1253,7 @@
     },
     {
       "id": "quote-y-3",
-      "created_at": "2026-08-27T10:32:56.558Z",
+      "created_at": "2026-08-27T10:38:00.942Z",
       "customer_name": "Manish Joshi",
       "customer_whatsapp": "9898989898",
       "subtotal": 490000,
@@ -1314,7 +1314,7 @@
     },
     {
       "id": "quote-y-4",
-      "created_at": "2026-07-23T10:32:56.558Z",
+      "created_at": "2026-07-23T10:38:00.942Z",
       "customer_name": "Neha Chawla",
       "customer_whatsapp": "9876501234",
       "subtotal": 620000,
@@ -1375,7 +1375,7 @@
     },
     {
       "id": "quote-y-5",
-      "created_at": "2026-06-23T10:32:56.558Z",
+      "created_at": "2026-06-23T10:38:00.942Z",
       "customer_name": "Karthik Raman",
       "customer_whatsapp": "9845112233",
       "subtotal": 385000,
@@ -1416,7 +1416,7 @@
   ],
   "followups": [
     {
-      "id": "lead-1796034776982-23md5",
+      "id": "lead-1796035081396-fwbdl",
       "customerName": "Status Test Client",
       "customerWhatsapp": "9888877776",
       "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
@@ -1428,82 +1428,82 @@
       "priority": "high",
       "managerNote": "Morning follow-up call assigned by manager.",
       "scheduledFor": "Morning 10:30 AM",
-      "lastUpdated": "2026-11-30T10:32:56.984Z"
+      "lastUpdated": "2026-11-30T10:38:01.398Z"
     },
     {
-      "id": "lead-1796034776979-pywp5",
+      "id": "lead-1796035081394-cmklp",
       "customerName": "Persistent Pending Customer",
       "customerWhatsapp": "9900112277",
       "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
       "assignedStaffName": "Arjun Verma",
-      "quoteId": "quote-1796034776979-p5r7x",
+      "quoteId": "quote-1796035081394-1ml2k",
       "itemsSummary": "Furniture Package",
       "quotedAmount": 310000,
       "status": "pending",
       "priority": "high",
       "managerNote": "Morning follow-up call assigned by manager.",
       "scheduledFor": "Morning 10:30 AM",
-      "lastUpdated": "2026-11-27T10:32:56.979Z"
+      "lastUpdated": "2026-11-27T10:38:01.394Z"
     },
     {
-      "id": "lead-1796034776979-igtkd",
+      "id": "lead-1796035081393-k1dew",
       "customerName": "Today Active Lost Customer",
       "customerWhatsapp": "9900112266",
       "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
       "assignedStaffName": "Arjun Verma",
-      "quoteId": "quote-1796034776979-ufoih",
+      "quoteId": "quote-1796035081393-werx6",
       "itemsSummary": "Furniture Package",
       "quotedAmount": 195000,
       "status": "lost",
       "priority": "high",
       "managerNote": "Morning follow-up call assigned by manager.",
       "scheduledFor": "Morning 10:30 AM",
-      "lastUpdated": "2026-11-30T10:32:56.979Z"
+      "lastUpdated": "2026-11-30T10:38:01.393Z"
     },
     {
-      "id": "lead-1796034776978-odeo1",
+      "id": "lead-1796035081393-ygkmh",
       "customerName": "Stale Lost Customer",
       "customerWhatsapp": "9900112255",
       "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
       "assignedStaffName": "Arjun Verma",
-      "quoteId": "quote-1796034776978-ujver",
+      "quoteId": "quote-1796035081393-7797m",
       "itemsSummary": "Furniture Package",
       "quotedAmount": 140000,
       "status": "lost",
       "priority": "high",
       "managerNote": "Morning follow-up call assigned by manager.",
       "scheduledFor": "Morning 10:30 AM",
-      "lastUpdated": "2026-11-29T14:32:56.978Z"
+      "lastUpdated": "2026-11-29T14:38:01.393Z"
     },
     {
-      "id": "lead-1796034776977-gmxvr",
+      "id": "lead-1796035081392-33ve8",
       "customerName": "Today Active Closed Customer",
       "customerWhatsapp": "9900112244",
       "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
       "assignedStaffName": "Arjun Verma",
-      "quoteId": "quote-1796034776977-9fv32",
+      "quoteId": "quote-1796035081392-lgkjx",
       "itemsSummary": "Furniture Package",
       "quotedAmount": 220000,
       "status": "deal_closed",
       "priority": "high",
       "managerNote": "Morning follow-up call assigned by manager.",
       "scheduledFor": "Morning 10:30 AM",
-      "lastUpdated": "2026-11-30T10:32:56.977Z"
+      "lastUpdated": "2026-11-30T10:38:01.392Z"
     },
     {
-      "id": "lead-1796034776976-al89f",
+      "id": "lead-1796035081391-tf203",
       "customerName": "Stale Yesterday Customer",
       "customerWhatsapp": "9900112233",
       "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
       "assignedStaffName": "Arjun Verma",
-      "quoteId": "quote-1796034776976-bktq6",
+      "quoteId": "quote-1796035081391-q4abn",
       "itemsSummary": "Furniture Package",
       "quotedAmount": 180000,
       "status": "deal_closed",
       "priority": "high",
       "managerNote": "Morning follow-up call assigned by manager.",
       "scheduledFor": "Morning 10:30 AM",
-      "lastUpdated": "2026-11-29T14:32:56.976Z"
+      "lastUpdated": "2026-11-29T14:38:01.391Z"
     },
     {
       "id": "lead-1",
@@ -1519,7 +1519,7 @@
       "priority": "high",
       "managerNote": "Customer loved the white bouclé fabric. Call at 10:30 AM to confirm delivery date and offer free cushion pairing.",
       "scheduledFor": "Morning 10:30 AM",
-      "lastUpdated": "2026-11-30T10:32:57.517Z",
+      "lastUpdated": "2026-11-30T10:38:01.987Z",
       "orderNotes": "Urgent delivery required by Saturday morning."
     },
     {
@@ -1536,7 +1536,7 @@
       "priority": "high",
       "managerNote": "Wife wanted to check with interior designer. Call this morning with special 5% package discount.",
       "scheduledFor": "Morning 11:15 AM",
-      "lastUpdated": "2026-11-30T10:32:56.981Z"
+      "lastUpdated": "2026-11-30T10:38:01.395Z"
     },
     {
       "id": "lead-3",
@@ -1552,7 +1552,7 @@
       "priority": "medium",
       "managerNote": "Urgent bedroom makeover for new flat. Call to confirm room measurement visit.",
       "scheduledFor": "Morning 10:45 AM",
-      "lastUpdated": "2026-11-30T10:32:57.521Z"
+      "lastUpdated": "2026-11-30T10:38:01.992Z"
     },
     {
       "id": "lead-4",
@@ -1560,7 +1560,7 @@
       "customerWhatsapp": "9988776655",
       "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
       "assignedStaffName": "Arjun Verma",
-      "quoteId": "e0eebc99-9c0b-4ef8-bb6d-796034777515",
+      "quoteId": "e0eebc99-9c0b-4ef8-bb6d-796035081985",
       "itemsSummary": "The Florence Bouclé Sectional",
       "quotedAmount": 90000,
       "advanceDeposit": 90000,
@@ -1568,7 +1568,7 @@
       "priority": "high",
       "managerNote": "Spoke yesterday. Re-confirm payment token today morning before 12 PM.",
       "scheduledFor": "Morning 11:45 AM",
-      "lastUpdated": "2026-11-30T10:32:57.515Z"
+      "lastUpdated": "2026-11-30T10:38:01.986Z"
     }
   ],
   "holds": [
@@ -1576,9 +1576,9 @@
       "productId": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a88",
       "productName": "Tivoli Roman Travertine Coffee Table",
       "quoteId": "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
-      "lockedAt": 1796020376558,
-      "expiresAt": 1796106776558
+      "lockedAt": 1796020680942,
+      "expiresAt": 1796107080942
     }
   ],
-  "lastSavedAt": "2026-11-30T10:32:57.522Z"
+  "lastSavedAt": "2026-11-30T10:38:01.993Z"
 }
