@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useTransition } from 'react';
-import { StaffMember } from '@/lib/store/showroom-store';
+import type { StaffMember } from '@/lib/types/database';
 import {
   createStaffAction,
   updateStaffPinAction,

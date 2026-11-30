@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { formatINR } from '@/lib/utils';
 import { FullQuoteRecord, SoldProductItem } from './admin-dashboard-client';
-import { StaffMember } from '@/lib/store/showroom-store';
+import type { StaffMember } from '@/lib/types/database';
 import {
   generateExecutiveReportPdfBlob,
   ExecutiveReportPayload,

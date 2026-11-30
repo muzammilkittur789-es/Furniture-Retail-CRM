@@ -49,7 +49,9 @@ export function AdminShell({ children }: AdminShellProps) {
 
   useEffect(() => {
     try {
-      const stored = sessionStorage.getItem('atelier_admin_session');
+      const stored =
+        localStorage.getItem('atelier_admin_session') ||
+        sessionStorage.getItem('atelier_admin_session');
       if (stored) {
         setAdminSession(JSON.parse(stored));
       }
@@ -63,6 +65,7 @@ export function AdminShell({ children }: AdminShellProps) {
   const handleAdminSuccess = (admin: StaffSession) => {
     setAdminSession(admin);
     try {
+      localStorage.setItem('atelier_admin_session', JSON.stringify(admin));
       sessionStorage.setItem('atelier_admin_session', JSON.stringify(admin));
     } catch (e) {
       console.warn(e);
@@ -72,6 +75,7 @@ export function AdminShell({ children }: AdminShellProps) {
   const handleLogout = () => {
     setAdminSession(null);
     try {
+      localStorage.removeItem('atelier_admin_session');
       sessionStorage.removeItem('atelier_admin_session');
     } catch (e) {
       console.warn(e);
@@ -190,6 +194,7 @@ export function AdminShell({ children }: AdminShellProps) {
             onClick={() => {
               if (adminSession) {
                 try {
+                  localStorage.setItem('atelier_admin_session', JSON.stringify(adminSession));
                   sessionStorage.setItem('atelier_admin_session', JSON.stringify(adminSession));
                 } catch (e) {
                   console.warn(e);

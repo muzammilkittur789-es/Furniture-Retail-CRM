@@ -4,8 +4,7 @@ import React, { useState, useEffect, useTransition } from 'react';
 import Link from 'next/link';
 import { formatINR } from '@/lib/utils';
 import { updateQuoteStatus, assignQuoteToStaffAction } from '@/app/(admin)/admin/actions';
-import { QuoteStatus } from '@/lib/types/database';
-import { StaffMember } from '@/lib/store/showroom-store';
+import type { StaffMember, QuoteStatus, DiscountType } from '@/lib/types/database';
 import { QuotePdfModal } from './quote-pdf-modal';
 import {
   Phone,
@@ -33,6 +32,9 @@ export interface PendingQuoteRow {
   itemsCount: number;
   orderNotes?: string;
   advanceDeposit?: number;
+  discount_type?: DiscountType;
+  discount_value?: number;
+  items?: any[];
 }
 
 interface PendingQuotesTableProps {

@@ -6,16 +6,10 @@ import {
   FollowUpStatus,
   DiscountType,
   QuoteStatus,
+  StaffMember,
 } from '@/lib/types/database';
 
-export interface StaffMember {
-  id: string;
-  name: string;
-  pin: string;
-  role: StaffRole;
-  is_active: boolean;
-  created_at: string;
-}
+export type { StaffMember } from '@/lib/types/database';
 
 export interface ProductHold {
   productId: string;
@@ -90,9 +84,14 @@ export interface ShowroomDatabaseSchema {
   lastSavedAt: string;
 }
 
+declare const __non_webpack_require__: any;
+
 function getNodeFs(): typeof import('fs') | null {
   if (typeof window === 'undefined') {
     try {
+      if (typeof __non_webpack_require__ !== 'undefined') {
+        return __non_webpack_require__('fs');
+      }
       return require('fs');
     } catch {
       return null;
@@ -104,6 +103,9 @@ function getNodeFs(): typeof import('fs') | null {
 function getNodePath(): typeof import('path') | null {
   if (typeof window === 'undefined') {
     try {
+      if (typeof __non_webpack_require__ !== 'undefined') {
+        return __non_webpack_require__('path');
+      }
       return require('path');
     } catch {
       return null;
@@ -117,6 +119,8 @@ function getDatabaseFilePath(): string | null {
   if (!p) return null;
   return p.join(process.cwd(), 'data', 'alishan-database.json');
 }
+
+let lastDbMtime = 0;
 
 export function saveDatabaseToDisk(): boolean {
   const fs = getNodeFs();
@@ -139,6 +143,9 @@ export function saveDatabaseToDisk(): boolean {
       lastSavedAt: new Date().toISOString(),
     };
     fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf-8');
+    try {
+      lastDbMtime = fs.statSync(filePath).mtimeMs;
+    } catch {}
     return true;
   } catch (err) {
     console.warn('Failed to save showroom database to disk:', err);
@@ -146,7 +153,7 @@ export function saveDatabaseToDisk(): boolean {
   }
 }
 
-export function loadDatabaseFromDisk(): boolean {
+export function loadDatabaseFromDisk(force: boolean = false): boolean {
   const fs = getNodeFs();
   const filePath = getDatabaseFilePath();
   if (!fs || !filePath) return false;
@@ -155,6 +162,10 @@ export function loadDatabaseFromDisk(): boolean {
     if (!fs.existsSync(filePath)) {
       saveDatabaseToDisk();
       return false;
+    }
+    const stat = fs.statSync(filePath);
+    if (!force && stat.mtimeMs <= lastDbMtime && global.__ALISHAN_PRODUCTS_STORE__) {
+      return true;
     }
     const content = fs.readFileSync(filePath, 'utf-8');
     if (!content || !content.trim()) return false;
@@ -175,6 +186,7 @@ export function loadDatabaseFromDisk(): boolean {
       if (Array.isArray(parsed.holds)) {
         global.__ALISHAN_PRODUCT_HOLDS__ = parsed.holds;
       }
+      lastDbMtime = stat.mtimeMs;
       return true;
     }
   } catch (err) {
@@ -184,28 +196,21 @@ export function loadDatabaseFromDisk(): boolean {
 }
 
 export function initStoresIfNeeded(): void {
-  if (
-    !global.__ALISHAN_PRODUCTS_STORE__ ||
-    !global.__ALISHAN_STAFF_STORE__ ||
-    !global.__ALISHAN_QUOTES_STORE__ ||
-    !global.__ALISHAN_FOLLOWUPS_STORE__
-  ) {
-    loadDatabaseFromDisk();
-    if (!global.__ALISHAN_STAFF_STORE__ || global.__ALISHAN_STAFF_STORE__.length === 0) {
-      global.__ALISHAN_STAFF_STORE__ = [...DEFAULT_STAFF];
-    }
-    if (!global.__ALISHAN_PRODUCTS_STORE__ || global.__ALISHAN_PRODUCTS_STORE__.length === 0) {
-      global.__ALISHAN_PRODUCTS_STORE__ = [...DEFAULT_PRODUCTS];
-    }
-    if (!global.__ALISHAN_QUOTES_STORE__ || global.__ALISHAN_QUOTES_STORE__.length === 0) {
-      global.__ALISHAN_QUOTES_STORE__ = [...DEFAULT_QUOTES];
-    }
-    if (!global.__ALISHAN_FOLLOWUPS_STORE__ || global.__ALISHAN_FOLLOWUPS_STORE__.length === 0) {
-      global.__ALISHAN_FOLLOWUPS_STORE__ = [...DEFAULT_FOLLOWUPS];
-    }
-    if (!global.__ALISHAN_PRODUCT_HOLDS__) {
-      global.__ALISHAN_PRODUCT_HOLDS__ = [];
-    }
+  loadDatabaseFromDisk();
+  if (!global.__ALISHAN_STAFF_STORE__ || global.__ALISHAN_STAFF_STORE__.length === 0) {
+    global.__ALISHAN_STAFF_STORE__ = [...DEFAULT_STAFF];
+  }
+  if (!global.__ALISHAN_PRODUCTS_STORE__ || global.__ALISHAN_PRODUCTS_STORE__.length === 0) {
+    global.__ALISHAN_PRODUCTS_STORE__ = [...DEFAULT_PRODUCTS];
+  }
+  if (!global.__ALISHAN_QUOTES_STORE__ || global.__ALISHAN_QUOTES_STORE__.length === 0) {
+    global.__ALISHAN_QUOTES_STORE__ = [...DEFAULT_QUOTES];
+  }
+  if (!global.__ALISHAN_FOLLOWUPS_STORE__ || global.__ALISHAN_FOLLOWUPS_STORE__.length === 0) {
+    global.__ALISHAN_FOLLOWUPS_STORE__ = [...DEFAULT_FOLLOWUPS];
+  }
+  if (!global.__ALISHAN_PRODUCT_HOLDS__) {
+    global.__ALISHAN_PRODUCT_HOLDS__ = [];
   }
 }
 

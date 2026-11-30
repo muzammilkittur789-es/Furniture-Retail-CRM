@@ -60,7 +60,9 @@ export function SalesFloorClient({
 
       if (hasAdminParam) {
         setIsAdmin(true);
-        const rawAdminSession = sessionStorage.getItem('atelier_admin_session');
+        const rawAdminSession =
+          localStorage.getItem('atelier_admin_session') ||
+          sessionStorage.getItem('atelier_admin_session');
         let adminObj: StaffSession | null = null;
         if (rawAdminSession) {
           try {

@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { formatINR } from '@/lib/utils';
 import { PendingQuotesTable, PendingQuoteRow } from './pending-quotes-table';
 import { ExportReportModal } from './export-report-modal';
-import { StaffMember } from '@/lib/store/showroom-store';
+import type { StaffMember } from '@/lib/types/database';
 import { LiveClock } from '@/components/common/live-clock';
 import {
   IndianRupee,

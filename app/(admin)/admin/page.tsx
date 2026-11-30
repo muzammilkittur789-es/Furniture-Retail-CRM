@@ -24,6 +24,9 @@ export default async function AdminDashboardPage() {
     itemsCount: q.itemsCount,
     orderNotes: q.order_notes,
     advanceDeposit: q.advance_deposit,
+    discount_type: q.discount_type,
+    discount_value: q.discount_value,
+    items: q.items,
     quote_items: q.quote_items || q.items.map((it) => ({
       id: it.id,
       price_at_time: it.price_at_time,

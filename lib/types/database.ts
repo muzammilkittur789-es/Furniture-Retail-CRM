@@ -43,6 +43,15 @@ export interface StaffSession {
   role: StaffRole;
 }
 
+export interface StaffMember {
+  id: string;
+  name: string;
+  pin: string;
+  role: StaffRole;
+  is_active: boolean;
+  created_at: string;
+}
+
 export interface Product {
   id: string;
   name: string;
