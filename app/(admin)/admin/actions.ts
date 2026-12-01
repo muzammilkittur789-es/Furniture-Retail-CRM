@@ -1,48 +1,44 @@
 'use server';
 
-import { createServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
-import { StaffSession, QuoteStatus, StaffRole, Product, FollowUpLead, FollowUpStatus } from '@/lib/types/database';
+import {
+  StaffSession,
+  QuoteStatus,
+  StaffRole,
+  Product,
+  FollowUpLead,
+  FollowUpStatus,
+  StaffMember,
+} from '@/lib/types/database';
 import { revalidatePath } from 'next/cache';
+import {
+  dbGetShowroomBySlug,
+  dbVerifyPin,
+  dbGetAllStaff,
+  dbCreateStaff,
+  dbUpdateStaffPin,
+  dbUpdateStaffMember,
+  dbToggleStaffStatus,
+  dbDeleteStaff,
+  dbAddProduct,
+  dbUpdateProduct,
+  dbDeleteProduct,
+  dbToggleProductActive,
+  dbRestockProduct,
+  dbUpdateQuoteAndFollowUpStatus,
+  dbAssignQuoteToStaff,
+  dbGetAllFollowUps,
+  dbUpdateFollowUpStatus,
+} from '@/lib/store/db';
+import { assignFollowUpLead, getFollowUpsForStaff } from '@/lib/store/showroom-store';
+import { checkRateLimit, recordFailedAttempt, resetRateLimit } from '@/lib/security/rate-limit';
 
 function safeRevalidatePath(path: string) {
   try {
     revalidatePath(path);
   } catch {
-    // Gracefully bypass if called outside of active Next.js HTTP request cycle (e.g. in test runner)
+    // Gracefully bypass if called outside active Next.js HTTP request cycle (e.g. in test runner)
   }
 }
-import {
-  getAllStaffMembers,
-  addStaffMember,
-  updateStaffPin,
-  updateStaffMember,
-  toggleStaffActiveStatus,
-  deleteStaffMember,
-  StaffMember,
-  addNewProduct,
-  updateProduct,
-  deleteProduct,
-  toggleProductActive,
-  restockProduct,
-  getFollowUpsForStaff,
-  getAllFollowUps,
-  updateFollowUpStatus,
-  assignFollowUpLead,
-  assignQuoteToStaff,
-  releaseProductHoldByQuoteId,
-  updateQuoteStatusInStore,
-  getQuoteById,
-  closeQuoteAndDeductInventory,
-  getAllProducts,
-} from '@/lib/store/showroom-store';
-import { checkRateLimit, recordFailedAttempt, resetRateLimit } from '@/lib/security/rate-limit';
-
-const ADMIN_SEED_PIN = '1234';
-const ADMIN_SEED_STAFF: StaffSession = {
-  id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
-  name: 'Muzammil (Owner)',
-  role: 'admin',
-};
 
 export async function verifyAdminPin(
   pin: string
@@ -60,36 +56,12 @@ export async function verifyAdminPin(
       return { success: false, error: 'Admin PIN must be exactly 4 digits.' };
     }
 
-    if (pin === ADMIN_SEED_PIN) {
+    const showroom = await dbGetShowroomBySlug();
+    const res = await dbVerifyPin(pin, showroom.id, true);
+
+    if (res.success && res.staff) {
       resetRateLimit('admin_terminal');
-      return {
-        success: true,
-        staff: ADMIN_SEED_STAFF,
-      };
-    }
-
-    if (isSupabaseConfigured()) {
-      const supabase = createServerClient();
-      const { data: adminStaff } = await supabase
-        .from('staff')
-        .select('id, name, role, is_active')
-        .eq('role', 'admin')
-        .eq('is_active', true);
-
-      if (adminStaff && adminStaff.length > 0) {
-        const found = adminStaff.find((s: any) => s.pin === pin || s.pin_hash === pin);
-        if (found) {
-          resetRateLimit('admin_terminal');
-          return {
-            success: true,
-            staff: {
-              id: found.id,
-              name: found.name,
-              role: 'admin',
-            },
-          };
-        }
-      }
+      return res;
     }
 
     const failRecord = recordFailedAttempt('admin_terminal');
@@ -102,7 +74,7 @@ export async function verifyAdminPin(
 
     return {
       success: false,
-      error: 'Unauthorized. The entered PIN does not have Admin privileges.',
+      error: res.error || 'Unauthorized. The entered PIN does not have Admin privileges.',
     };
   } catch (err) {
     console.error('Error verifying admin PIN:', err);
@@ -119,56 +91,9 @@ export async function updateQuoteStatus(
       return { success: false, error: 'Missing quote identifier or status.' };
     }
 
-    if (isSupabaseConfigured()) {
-      const supabase = createServerClient();
-      await supabase
-        .from('quotes')
-        .update({
-          status: newStatus,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', quoteId);
-
-      if (newStatus === 'closed') {
-        try {
-          const { data: qItems } = await supabase
-            .from('quote_items')
-            .select('product_id')
-            .eq('quote_id', quoteId);
-          if (qItems && qItems.length > 0) {
-            const pIds = qItems.map((qi: any) => qi.product_id);
-            await supabase.from('products').update({ is_active: false }).in('id', pIds);
-          }
-        } catch (e) {
-          console.warn('Could not mark quote products as sold in Supabase:', e);
-        }
-      }
-    }
-
-    // Sync status in in-memory store
-    updateQuoteStatusInStore(quoteId, newStatus);
-
-    // Properly deduct inventory and handle multi-copy stock when deal is closed
-    if (newStatus === 'closed') {
-      const closeRes = closeQuoteAndDeductInventory(quoteId);
-
-      if (isSupabaseConfigured() && closeRes.affectedProducts) {
-        try {
-          const supabase = createServerClient();
-          for (const aff of closeRes.affectedProducts) {
-            await supabase
-              .from('products')
-              .update({
-                stock_quantity: aff.remainingStock,
-                is_active: !aff.isSoldOut,
-                updated_at: new Date().toISOString(),
-              })
-              .eq('id', aff.id);
-          }
-        } catch (e) {
-          console.warn('Could not sync stock to Supabase on admin deal closure:', e);
-        }
-      }
+    const res = await dbUpdateQuoteAndFollowUpStatus(quoteId, newStatus);
+    if (!res.success) {
+      return { success: false, error: res.error || 'Failed to update quote status.' };
     }
 
     safeRevalidatePath('/admin');
@@ -192,17 +117,9 @@ export async function toggleProductStockStatus(
       return { success: false, error: 'Missing product identifier.' };
     }
 
-    toggleProductActive(productId, isActive);
-
-    if (isSupabaseConfigured()) {
-      const supabase = createServerClient();
-      await supabase
-        .from('products')
-        .update({
-          is_active: isActive,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', productId);
+    const res = await dbToggleProductActive(productId, isActive);
+    if (!res.success) {
+      return { success: false, error: res.error || 'Failed to update product stock status.' };
     }
 
     safeRevalidatePath('/admin/products');
@@ -228,44 +145,35 @@ export async function addProductStockAction(productData: {
 }): Promise<{ success: boolean; product?: Product; error?: string }> {
   try {
     if (!productData.name || !productData.price || !productData.material || !productData.dimensions) {
-      return { success: false, error: 'Please fill in all furniture details (Name, Price, Material, Dimensions).' };
+      return {
+        success: false,
+        error: 'Please fill in all furniture details (Name, Price, Material, Dimensions).',
+      };
     }
 
     const cleanName = productData.name.trim().slice(0, 100);
     const cleanPrice = Math.max(0, Number(productData.price) || 0);
     const cleanStock = Math.max(1, Math.min(999, parseInt(String(productData.stock_quantity || 1)) || 1));
 
-    const newProd = addNewProduct({
-      ...productData,
-      name: cleanName,
-      price: cleanPrice,
-      stock_quantity: cleanStock,
-    });
+    const showroom = await dbGetShowroomBySlug();
+    const res = await dbAddProduct(
+      {
+        ...productData,
+        name: cleanName,
+        price: cleanPrice,
+        stock_quantity: cleanStock,
+      },
+      showroom.id
+    );
 
-    if (isSupabaseConfigured()) {
-      try {
-        const supabase = createServerClient();
-        await supabase.from('products').insert([
-          {
-            name: productData.name,
-            price: Number(productData.price),
-            material: productData.material,
-            dimensions: productData.dimensions,
-            more_info: productData.more_info || null,
-            image_url: newProd.image_url,
-            is_active: true,
-            category: newProd.category,
-          },
-        ]);
-      } catch (e) {
-        console.warn('Failed to insert product into Supabase:', e);
-      }
+    if (!res.success) {
+      return { success: false, error: res.error || 'Failed to add furniture product.' };
     }
 
     safeRevalidatePath('/admin/products');
     safeRevalidatePath('/sales');
 
-    return { success: true, product: newProd };
+    return { success: true, product: res.product };
   } catch (err) {
     console.error('Error adding product:', err);
     return { success: false, error: 'Failed to add new furniture product.' };
@@ -291,37 +199,16 @@ export async function updateProductStockAction(
       return { success: false, error: 'Missing product ID.' };
     }
 
-    const updated = updateProduct(productId, productData);
-    if (!updated) {
-      return { success: false, error: 'Product not found in stock.' };
-    }
-
-    if (isSupabaseConfigured()) {
-      try {
-        const supabase = createServerClient();
-        await supabase
-          .from('products')
-          .update({
-            ...(productData.name && { name: productData.name }),
-            ...(productData.price && { price: Number(productData.price) }),
-            ...(productData.material && { material: productData.material }),
-            ...(productData.dimensions && { dimensions: productData.dimensions }),
-            ...(productData.more_info !== undefined && { more_info: productData.more_info || null }),
-            ...(productData.image_url && { image_url: productData.image_url }),
-            ...(productData.category && { category: productData.category }),
-            ...(productData.is_active !== undefined && { is_active: productData.is_active }),
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', productId);
-      } catch (e) {
-        console.warn('Failed to update product in Supabase:', e);
-      }
+    const showroom = await dbGetShowroomBySlug();
+    const res = await dbUpdateProduct(productId, productData, showroom.id);
+    if (!res.success) {
+      return { success: false, error: res.error || 'Product not found in stock.' };
     }
 
     safeRevalidatePath('/admin/products');
     safeRevalidatePath('/sales');
 
-    return { success: true, product: updated };
+    return { success: true, product: res.product };
   } catch (err) {
     console.error('Error updating product:', err);
     return { success: false, error: 'Failed to update furniture piece.' };
@@ -336,15 +223,9 @@ export async function deleteProductStockAction(
       return { success: false, error: 'Missing product ID.' };
     }
 
-    const ok = deleteProduct(productId);
-
-    if (isSupabaseConfigured()) {
-      try {
-        const supabase = createServerClient();
-        await supabase.from('products').delete().eq('id', productId);
-      } catch (e) {
-        console.warn('Failed to delete product from Supabase:', e);
-      }
+    const res = await dbDeleteProduct(productId);
+    if (!res.success) {
+      return { success: false, error: res.error || 'Failed to delete product.' };
     }
 
     safeRevalidatePath('/admin/products');
@@ -367,12 +248,13 @@ export async function restockProductStockAction(
     }
 
     const cleanQty = Math.max(1, Math.min(500, Math.floor(quantityToAdd) || 1));
-    const res = restockProduct(productId, cleanQty);
+    const res = await dbRestockProduct(productId, cleanQty);
+
     safeRevalidatePath('/admin/products');
     safeRevalidatePath('/sales');
     safeRevalidatePath('/');
 
-    return { success: res.success, newStock: res.newStock };
+    return { success: res.success, newStock: res.newStock, error: res.error };
   } catch (err) {
     console.error('Error restocking product:', err);
     return { success: false, error: 'Failed to restock furniture piece.' };
@@ -380,7 +262,7 @@ export async function restockProductStockAction(
 }
 
 /* =====================================================================
- * PENDING FOLLOW-UPS ACTIONS (LEADS ASSIGNED FOR MORNING CALLS)
+ * PENDING FOLLOW-UPS ACTIONS
  * ===================================================================== */
 
 export async function getStaffFollowUpsAction(staffId: string): Promise<{
@@ -389,8 +271,10 @@ export async function getStaffFollowUpsAction(staffId: string): Promise<{
   error?: string;
 }> {
   try {
-    const list = getFollowUpsForStaff(staffId);
-    return { success: true, leads: list };
+    const showroom = await dbGetShowroomBySlug();
+    const all = await dbGetAllFollowUps(showroom.id);
+    const filtered = all.filter((f) => f.assignedStaffId === staffId);
+    return { success: true, leads: filtered.length > 0 ? filtered : getFollowUpsForStaff(staffId) };
   } catch (err) {
     console.error('Error getting follow-ups:', err);
     return { success: false, leads: [], error: 'Failed to fetch follow-ups.' };
@@ -403,9 +287,9 @@ export async function updateFollowUpStatusAction(
   notes?: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const ok = updateFollowUpStatus(leadId, newStatus, notes);
-    if (!ok) {
-      return { success: false, error: 'Follow-up lead not found.' };
+    const res = await dbUpdateFollowUpStatus(leadId, newStatus, notes);
+    if (!res.success) {
+      return { success: false, error: res.error || 'Follow-up lead not found.' };
     }
 
     safeRevalidatePath('/sales');
@@ -444,7 +328,8 @@ export async function assignQuoteToStaffAction(
   advanceDeposit?: number
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    assignQuoteToStaff(
+    const showroom = await dbGetShowroomBySlug();
+    const res = await dbAssignQuoteToStaff(
       quoteId,
       staffId,
       staffName,
@@ -453,22 +338,12 @@ export async function assignQuoteToStaffAction(
       quotedAmount,
       customerName,
       orderNotes,
-      advanceDeposit
+      advanceDeposit,
+      showroom.id
     );
 
-    if (isSupabaseConfigured()) {
-      try {
-        const supabase = createServerClient();
-        await supabase
-          .from('quotes')
-          .update({
-            staff_id: staffId,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', quoteId);
-      } catch (e) {
-        console.warn('Failed to update quote staff in Supabase:', e);
-      }
+    if (!res.success) {
+      return { success: false, error: res.error || 'Failed to assign salesperson.' };
     }
 
     safeRevalidatePath('/admin');
@@ -491,7 +366,8 @@ export async function getStaffListAction(): Promise<{
   error?: string;
 }> {
   try {
-    const list = getAllStaffMembers();
+    const showroom = await dbGetShowroomBySlug();
+    const list = await dbGetAllStaff(showroom.id);
     return { success: true, staff: list };
   } catch (err) {
     console.error('Error fetching staff list:', err);
@@ -514,20 +390,17 @@ export async function createStaffAction(
       return { success: false, error: 'PIN must be exactly 4 digits (e.g. 1111).' };
     }
 
-    const existingStaff = getAllStaffMembers().find((s) => s.pin === cleanPin && s.is_active);
-    if (existingStaff) {
-      return {
-        success: false,
-        error: `PIN ${cleanPin} is already assigned to "${existingStaff.name}". Every staff member must have a unique PIN.`,
-      };
-    }
+    const showroom = await dbGetShowroomBySlug();
+    const res = await dbCreateStaff(name.trim().slice(0, 80), cleanPin, role, showroom.id);
 
-    const newStaff = addStaffMember(name.trim().slice(0, 80), cleanPin, role);
+    if (!res.success) {
+      return res;
+    }
 
     safeRevalidatePath('/admin/staff');
     safeRevalidatePath('/sales');
 
-    return { success: true, staff: newStaff };
+    return res;
   } catch (err) {
     console.error('Error creating staff member:', err);
     return { success: false, error: 'Failed to create staff member.' };
@@ -544,17 +417,11 @@ export async function updateStaffPinAction(
       return { success: false, error: 'PIN must be exactly 4 digits.' };
     }
 
-    const existingStaff = getAllStaffMembers().find((s) => s.pin === cleanPin && s.is_active && s.id !== id);
-    if (existingStaff) {
-      return {
-        success: false,
-        error: `PIN ${cleanPin} is already in use by "${existingStaff.name}". Every staff member must have a unique PIN.`,
-      };
-    }
+    const showroom = await dbGetShowroomBySlug();
+    const res = await dbUpdateStaffPin(id, cleanPin, showroom.id);
 
-    const ok = updateStaffPin(id, cleanPin);
-    if (!ok) {
-      return { success: false, error: 'Staff member not found.' };
+    if (!res.success) {
+      return res;
     }
 
     safeRevalidatePath('/admin/staff');
@@ -573,7 +440,8 @@ export async function updateStaffDetailsAction(
   pin: string
 ): Promise<{ success: boolean; staff?: StaffMember; error?: string }> {
   try {
-    const res = updateStaffMember(id, name, pin);
+    const showroom = await dbGetShowroomBySlug();
+    const res = await dbUpdateStaffMember(id, name, pin, showroom.id);
     if (!res.success) {
       return res;
     }
@@ -593,14 +461,10 @@ export async function toggleStaffStatusAction(
   isActive: boolean
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const target = getAllStaffMembers().find((s) => s.id === id);
-    if (target && target.role === 'admin' && !isActive) {
-      return { success: false, error: 'The primary Showroom Owner account cannot be deactivated.' };
-    }
-
-    const ok = toggleStaffActiveStatus(id, isActive);
-    if (!ok) {
-      return { success: false, error: 'Staff member not found.' };
+    const showroom = await dbGetShowroomBySlug();
+    const res = await dbToggleStaffStatus(id, isActive, showroom.id);
+    if (!res.success) {
+      return res;
     }
 
     safeRevalidatePath('/admin/staff');
@@ -617,14 +481,10 @@ export async function deleteStaffAction(
   id: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const target = getAllStaffMembers().find((s) => s.id === id);
-    if (target && target.role === 'admin') {
-      return { success: false, error: 'The primary Showroom Owner account cannot be deleted.' };
-    }
-
-    const ok = deleteStaffMember(id);
-    if (!ok) {
-      return { success: false, error: 'Staff member not found or cannot be deleted.' };
+    const showroom = await dbGetShowroomBySlug();
+    const res = await dbDeleteStaff(id, showroom.id);
+    if (!res.success) {
+      return res;
     }
 
     safeRevalidatePath('/admin/staff');

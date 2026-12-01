@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useRef, useTransition } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Product, StaffSession, FollowUpLead } from '@/lib/types/database';
+import { Product, StaffSession, FollowUpLead, ShowroomConfig } from '@/lib/types/database';
 import { PinPadModal } from '@/components/sales/pin-pad-modal';
 import { ProductGrid } from '@/components/sales/product-grid';
 import { QuoteCart } from '@/components/sales/quote-cart';
@@ -15,12 +15,18 @@ import { Lock, ShoppingBag, ChevronUp, Armchair, PhoneCall, Plus, Camera, X, Arr
 interface SalesFloorClientProps {
   initialProducts: Product[];
   initialFollowUps?: FollowUpLead[];
+  showroom?: ShowroomConfig;
 }
 
 export function SalesFloorClient({
   initialProducts,
   initialFollowUps = [],
+  showroom,
 }: SalesFloorClientProps) {
+  const showroomSlug = showroom?.slug || 'alishan';
+  const showroomName = showroom?.name || 'Alishan Furnitures';
+  const showroomCode = showroom?.short_code || 'AF';
+  const sessionKey = `showroom_sales_session_${showroomSlug}`;
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [activeStaff, setActiveStaff] = useState<StaffSession | null>(null);
   const [isClientMounted, setIsClientMounted] = useState(false);
@@ -82,9 +88,17 @@ export function SalesFloorClient({
         // Opened via "Open sales floor" or direct link: strictly for sales staff.
         // Never show "Back to Admin" button, regardless of who logs in.
         setIsAdmin(false);
+        try {
+          const savedStaff = localStorage.getItem(sessionKey);
+          if (savedStaff) {
+            setActiveStaff(JSON.parse(savedStaff));
+          }
+        } catch (e) {
+          console.warn('Failed to restore sales session:', e);
+        }
       }
     }
-  }, []);
+  }, [sessionKey]);
 
   const handleImageFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -287,6 +301,9 @@ export function SalesFloorClient({
         isAdminUser={isAdmin}
         onSuccess={(staff) => {
           setActiveStaff(staff);
+          try {
+            localStorage.setItem(sessionKey, JSON.stringify(staff));
+          } catch {}
         }}
       />
 
@@ -296,11 +313,11 @@ export function SalesFloorClient({
           {/* Brand Logo & Showroom Title (Guaranteed un-truncated on all screen widths) */}
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-800 text-white flex items-center justify-center font-display font-bold text-sm sm:text-base shadow-md shadow-indigo-600/20 border border-indigo-400/30 shrink-0">
-              AF
+              {showroomCode}
             </div>
             <div className="min-w-0">
-              <h1 className="font-display text-sm sm:text-lg font-bold tracking-tight text-slate-900 leading-tight whitespace-nowrap">
-                ALISHAN FURNITURES
+              <h1 className="font-display text-sm sm:text-lg font-bold tracking-tight text-slate-900 leading-tight whitespace-nowrap truncate max-w-[180px] sm:max-w-none">
+                {showroomName.toUpperCase()}
               </h1>
               <span className="text-[9px] sm:text-[10px] uppercase tracking-[0.18em] text-indigo-600 font-bold block">
                 Sales Floor
@@ -341,7 +358,12 @@ export function SalesFloorClient({
 
                 <button
                   type="button"
-                  onClick={() => setActiveStaff(null)}
+                  onClick={() => {
+                    setActiveStaff(null);
+                    try {
+                      localStorage.removeItem(sessionKey);
+                    } catch {}
+                  }}
                   className="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-xs font-semibold text-slate-700 transition flex items-center gap-1.5 shadow-2xs active:scale-95"
                   title="Lock Tablet"
                 >
@@ -368,7 +390,12 @@ export function SalesFloorClient({
             ) : activeStaff ? (
               <button
                 type="button"
-                onClick={() => setActiveStaff(null)}
+                onClick={() => {
+                  setActiveStaff(null);
+                  try {
+                    localStorage.removeItem(sessionKey);
+                  } catch {}
+                }}
                 className="p-1.5 px-2.5 rounded-xl border border-slate-200 hover:bg-rose-50 hover:text-rose-600 text-xs font-semibold text-slate-700 transition flex items-center gap-1 shadow-2xs active:scale-95"
                 title="Lock Tablet"
               >

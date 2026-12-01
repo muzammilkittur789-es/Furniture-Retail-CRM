@@ -1,22 +1,18 @@
 'use server';
 
-import { createServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
 import { CreateQuotePayload, StaffSession, QuoteStatus } from '@/lib/types/database';
 import {
-  verifyStaffPin,
-  getProductHoldStatus,
-  lockProductsFor24Hours,
-  getAllProducts,
-  assignQuoteToStaff,
-  markFollowUpContacted,
-  getAllStaffMembers,
-  saveNewQuote,
-  closeQuoteAndDeductInventory,
-  decrementProductStock,
-  updateQuoteStatusInStore,
-  updateFollowUpStatus,
-} from '@/lib/store/showroom-store';
+  dbGetShowroomBySlug,
+  dbVerifyPin,
+  dbGetAllProducts,
+  dbGetAllStaff,
+  dbSaveQuoteAndFollowUp,
+  dbUpdateQuoteAndFollowUpStatus,
+  dbDecrementProductStock,
+} from '@/lib/store/db';
+import { markFollowUpContacted } from '@/lib/store/showroom-store';
 import { revalidatePath } from 'next/cache';
+import { checkRateLimit, recordFailedAttempt, resetRateLimit } from '@/lib/security/rate-limit';
 
 function safeRevalidate(path: string) {
   try {
@@ -25,8 +21,6 @@ function safeRevalidate(path: string) {
     // Non-fatal when called outside Next.js request context (e.g. tests)
   }
 }
-
-import { checkRateLimit, recordFailedAttempt, resetRateLimit } from '@/lib/security/rate-limit';
 
 /**
  * Server Action: Instant Verify salesman 4-digit PIN with Brute-Force Rate Limiting.
@@ -47,34 +41,12 @@ export async function verifyPin(
       return { success: false, error: 'PIN must be exactly 4 digits.' };
     }
 
-    // Check staff store (includes admin-created / updated salesmen)
-    const storeVerification = verifyStaffPin(pin);
-    if (storeVerification.success && storeVerification.staff) {
+    const showroom = await dbGetShowroomBySlug();
+    const res = await dbVerifyPin(pin, showroom.id, false);
+
+    if (res.success && res.staff) {
       resetRateLimit('sales_terminal');
-      return storeVerification;
-    }
-
-    if (isSupabaseConfigured()) {
-      const supabase = createServerClient();
-      const { data: dbStaff } = await supabase
-        .from('staff')
-        .select('id, name, role, is_active')
-        .eq('is_active', true);
-
-      if (dbStaff && dbStaff.length > 0) {
-        const found = dbStaff.find((s: any) => s.pin === pin || s.pin_hash === pin);
-        if (found) {
-          resetRateLimit('sales_terminal');
-          return {
-            success: true,
-            staff: {
-              id: found.id,
-              name: found.name,
-              role: found.role as 'admin' | 'sales',
-            },
-          };
-        }
-      }
+      return res;
     }
 
     const failRecord = recordFailedAttempt('sales_terminal');
@@ -87,7 +59,7 @@ export async function verifyPin(
 
     return {
       success: false,
-      error: 'Incorrect PIN. Please check your credentials or ask the owner.',
+      error: res.error || 'Incorrect PIN. Please check your credentials or ask the owner.',
     };
   } catch (error) {
     console.error('Error verifying PIN:', error);
@@ -96,7 +68,7 @@ export async function verifyPin(
 }
 
 /**
- * Server Action: Create Quote with Strict 24-Hour Product Lock.
+ * Server Action: Create Quote with Server-Verified Financial Math & Lead Attribution.
  */
 export async function createQuote(
   payload: CreateQuotePayload
@@ -109,7 +81,6 @@ export async function createQuote(
       subtotal,
       discountType,
       discountValue,
-      finalPrice,
       items,
     } = payload;
 
@@ -122,7 +93,9 @@ export async function createQuote(
     }
 
     const sanitizedCustomerName = customerName.trim().slice(0, 80);
-    const sanitizedOrderNotes = payload.orderNotes?.trim() ? payload.orderNotes.trim().slice(0, 500) : undefined;
+    const sanitizedOrderNotes = payload.orderNotes?.trim()
+      ? payload.orderNotes.trim().slice(0, 500)
+      : undefined;
 
     let cleanWhatsapp = customerWhatsapp.replace(/\D/g, '');
     if (cleanWhatsapp.startsWith('91') && cleanWhatsapp.length === 12) {
@@ -138,7 +111,7 @@ export async function createQuote(
       return { success: false, error: 'Please select pieces for the quote.' };
     }
 
-    // Server-Side Financial Math Verification (Defense-in-depth against client tampering)
+    // Server-Side Financial Math Verification
     const verifiedSubtotal = Math.max(0, Number(subtotal) || 0);
     const verifiedDiscountValue = Math.max(0, Number(discountValue) || 0);
     let verifiedDiscountAmount = 0;
@@ -153,8 +126,10 @@ export async function createQuote(
       ? Math.min(verifiedFinalPrice, Math.max(0, Number(payload.advanceDeposit) || 0))
       : 0;
 
+    const showroom = await dbGetShowroomBySlug();
+
     // 1. Sold Out Stock Check
-    const allProducts = getAllProducts();
+    const allProducts = await dbGetAllProducts(showroom.id);
     for (const item of items) {
       const p = allProducts.find((prod) => prod.id === item.productId);
       if (p && !p.is_active) {
@@ -169,32 +144,39 @@ export async function createQuote(
       .map((it) => (it.quantity && it.quantity > 1 ? `${it.name} (x${it.quantity})` : it.name))
       .join(' + ');
 
-    // Dynamic attribution: resolve the logged-in salesman
-    const allStaff = getAllStaffMembers();
+    const allStaff = await dbGetAllStaff(showroom.id);
     const currentStaff = allStaff.find((s) => s.id === staffId);
     const dynamicStaffName = currentStaff?.name || 'Sales Staff';
 
-    if (!isSupabaseConfigured()) {
-      // Instant mock quote ID for rapid offline / demo testing
-      const mockQuoteId = 'e0eebc99-9c0b-4ef8-bb6d-' + Date.now().toString().slice(-12);
+    const quoteId = 'e0eebc99-9c0b-4ef8-bb6d-' + Date.now().toString().slice(-12);
+    const nowIso = new Date().toISOString();
 
-      // Automatically assign follow-up lead to the actual logged-in salesperson
-      assignQuoteToStaff(
-        mockQuoteId,
-        staffId,
-        dynamicStaffName,
-        cleanWhatsapp,
-        itemsSummary,
-        verifiedFinalPrice,
-        sanitizedCustomerName,
-        sanitizedOrderNotes,
-        verifiedAdvance > 0 ? verifiedAdvance : undefined
-      );
+    const mappedItems = items.map((it, idx) => {
+      const fullProd = allProducts.find((p) => p.id === it.productId);
+      const resolvedImg =
+        it.imageUrl ||
+        fullProd?.image_url ||
+        'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80';
+      return {
+        id: `item-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
+        price_at_time: it.priceAtTime,
+        quantity: it.quantity || 1,
+        product: {
+          id: it.productId,
+          name: it.name,
+          material: fullProd?.material || 'Handcrafted Premium Finish',
+          dimensions: fullProd?.dimensions || 'Standard Dimensions',
+          more_info: fullProd?.more_info,
+          image_url: resolvedImg,
+        },
+      };
+    });
 
-      // Save into in-memory quotes store
-      saveNewQuote({
-        id: mockQuoteId,
-        created_at: new Date().toISOString(),
+    const saveRes = await dbSaveQuoteAndFollowUp(
+      {
+        id: quoteId,
+        created_at: nowIso,
+        updated_at: nowIso,
         customer_name: sanitizedCustomerName,
         customer_whatsapp: cleanWhatsapp,
         subtotal: verifiedSubtotal,
@@ -207,153 +189,29 @@ export async function createQuote(
         staffName: dynamicStaffName,
         itemsSummary,
         itemsCount: items.length,
-        staff: currentStaff ? { id: currentStaff.id, name: currentStaff.name, role: currentStaff.role } : undefined,
-        items: items.map((it, idx) => {
-          const fullProd = allProducts.find((p) => p.id === it.productId);
-          const resolvedImg =
-            it.imageUrl ||
-            fullProd?.image_url ||
-            'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80';
-          return {
-            id: `item-${Date.now()}-${idx}`,
-            price_at_time: it.priceAtTime,
-            quantity: it.quantity,
-            product: {
-              id: it.productId,
-              name: it.name,
-              material: fullProd?.material || 'Handcrafted Premium Finish',
-              dimensions: fullProd?.dimensions || 'Standard Dimensions',
-              more_info: fullProd?.more_info,
-              image_url: resolvedImg,
-            },
-          };
-        }),
-        quote_items: items.map((it, idx) => {
-          const fullProd = allProducts.find((p) => p.id === it.productId);
-          const resolvedImg =
-            it.imageUrl ||
-            fullProd?.image_url ||
-            'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80';
-          return {
-            id: `item-${Date.now()}-${idx}`,
-            price_at_time: it.priceAtTime,
-            product: {
-              name: it.name,
-              image_url: resolvedImg,
-            },
-          };
-        }),
-      });
+        staff: currentStaff
+          ? { id: currentStaff.id, name: currentStaff.name, role: currentStaff.role }
+          : undefined,
+        items: mappedItems,
+        quote_items: mappedItems.map((it) => ({
+          id: it.id,
+          price_at_time: it.price_at_time,
+          product: {
+            name: it.product.name,
+            image_url: it.product.image_url,
+          },
+        })),
+      },
+      staffId,
+      showroom.id
+    );
 
-      safeRevalidate('/sales');
-      safeRevalidate('/admin');
-
-      return {
-        success: true,
-        quoteId: mockQuoteId,
-      };
-    }
-
-    const supabase = createServerClient();
-
-    const { data: quote, error: quoteError } = await supabase
-      .from('quotes')
-      .insert({
-        staff_id: staffId,
-        customer_name: sanitizedCustomerName,
-        customer_whatsapp: cleanWhatsapp,
-        subtotal: Number(verifiedSubtotal.toFixed(2)),
-        discount_type: discountType,
-        discount_value: Number(verifiedDiscountValue.toFixed(2)),
-        final_price: Number(verifiedFinalPrice.toFixed(2)),
-        advance_deposit: Number(verifiedAdvance.toFixed(2)),
-        order_notes: sanitizedOrderNotes || null,
-        status: 'pending',
-      })
-      .select('id')
-      .single();
-
-    if (quoteError || !quote) {
+    if (!saveRes.success) {
       return {
         success: false,
-        error: quoteError?.message || 'Failed to save quote.',
+        error: saveRes.error || 'Failed to save quote.',
       };
     }
-
-    const quoteItemsData = items.map((item) => ({
-      quote_id: quote.id,
-      product_id: item.productId,
-      price_at_time: Number(item.priceAtTime.toFixed(2)),
-    }));
-
-    await supabase.from('quote_items').insert(quoteItemsData);
-
-    // Keep in-memory quotes store synchronized with Supabase
-    saveNewQuote({
-      id: quote.id,
-      created_at: new Date().toISOString(),
-      customer_name: sanitizedCustomerName,
-      customer_whatsapp: cleanWhatsapp,
-      subtotal: verifiedSubtotal,
-      discount_type: discountType,
-      discount_value: verifiedDiscountValue,
-      final_price: verifiedFinalPrice,
-      advance_deposit: verifiedAdvance > 0 ? verifiedAdvance : undefined,
-      order_notes: sanitizedOrderNotes,
-      status: 'pending',
-      staffName: dynamicStaffName,
-      itemsSummary,
-      itemsCount: items.length,
-      staff: currentStaff ? { id: currentStaff.id, name: currentStaff.name, role: currentStaff.role } : undefined,
-      items: items.map((it, idx) => {
-        const fullProd = allProducts.find((p) => p.id === it.productId);
-        const resolvedImg =
-          it.imageUrl ||
-          fullProd?.image_url ||
-          'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80';
-        return {
-          id: `item-${Date.now()}-${idx}`,
-          price_at_time: it.priceAtTime,
-          quantity: it.quantity,
-          product: {
-            id: it.productId,
-            name: it.name,
-            material: fullProd?.material || 'Handcrafted Premium Finish',
-            dimensions: fullProd?.dimensions || 'Standard Dimensions',
-            more_info: fullProd?.more_info,
-            image_url: resolvedImg,
-          },
-        };
-      }),
-      quote_items: items.map((it, idx) => {
-        const fullProd = allProducts.find((p) => p.id === it.productId);
-        const resolvedImg =
-          it.imageUrl ||
-          fullProd?.image_url ||
-          'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80';
-        return {
-          id: `item-${Date.now()}-${idx}`,
-          price_at_time: it.priceAtTime,
-          product: {
-            name: it.name,
-            image_url: resolvedImg,
-          },
-        };
-      }),
-    });
-
-    // Sync in-memory follow-up store under logged-in salesman
-    assignQuoteToStaff(
-      quote.id,
-      staffId,
-      dynamicStaffName,
-      cleanWhatsapp,
-      itemsSummary,
-      finalPrice,
-      customerName?.trim() || 'Customer',
-      payload.orderNotes?.trim(),
-      payload.advanceDeposit
-    );
 
     safeRevalidate('/sales');
     safeRevalidate('/admin');
@@ -363,7 +221,7 @@ export async function createQuote(
 
     return {
       success: true,
-      quoteId: quote.id,
+      quoteId: saveRes.quoteId,
     };
   } catch (error) {
     console.error('Unhandled error in createQuote:', error);
@@ -392,7 +250,6 @@ export async function markFollowUpContactedAction(
 
 /**
  * Server Action: Mark Deal Closed / Sold by salesperson immediately
- * Deducts stock_quantity. If stock reaches 0, marks product sold out.
  */
 export async function markQuoteSoldAction(
   quoteId: string,
@@ -404,7 +261,7 @@ export async function markQuoteSoldAction(
 }> {
   try {
     if (!quoteId && !leadId) return { success: false, error: 'Quote or lead reference missing.' };
-    const res = closeQuoteAndDeductInventory(quoteId, leadId);
+    const res = await dbUpdateQuoteAndFollowUpStatus(quoteId, 'closed', leadId);
     safeRevalidate('/sales');
     safeRevalidate('/admin');
     safeRevalidate('/admin/products');
@@ -418,7 +275,6 @@ export async function markQuoteSoldAction(
 
 /**
  * Server Action: Update Quote Status by Salesperson (sold, pending, no_deal)
- * Directly syncs with Showroom In-Memory Store, Supabase DB, and Admin Panel.
  */
 export async function updateSalesQuoteStatusAction(
   quoteId: string,
@@ -435,61 +291,13 @@ export async function updateSalesQuoteStatusAction(
       return { success: false, status, error: 'Quote or lead reference missing.' };
     }
 
-    let affectedProducts: { id: string; name: string; remainingStock: number; isSoldOut: boolean }[] | undefined;
-
-    if (status === 'closed') {
-      const closeRes = closeQuoteAndDeductInventory(quoteId, leadId);
-      affectedProducts = closeRes.affectedProducts;
-
-      if (isSupabaseConfigured()) {
-        try {
-          const supabase = createServerClient();
-          if (quoteId) {
-            await supabase
-              .from('quotes')
-              .update({ status: 'closed', updated_at: new Date().toISOString() })
-              .eq('id', quoteId);
-          }
-          if (affectedProducts) {
-            for (const aff of affectedProducts) {
-              await supabase
-                .from('products')
-                .update({
-                  stock_quantity: aff.remainingStock,
-                  is_active: !aff.isSoldOut,
-                  updated_at: new Date().toISOString(),
-                })
-                .eq('id', aff.id);
-            }
-          }
-        } catch (e) {
-          console.warn('Supabase sync warning on sold action:', e);
-        }
-      }
-    } else {
-      // Pending or No Deal
-      if (quoteId) {
-        updateQuoteStatusInStore(quoteId, status);
-      }
-      if (leadId) {
-        const followUpStatus = status === 'no_deal' ? 'lost' : 'pending';
-        updateFollowUpStatus(leadId, followUpStatus);
-      }
-
-      if (isSupabaseConfigured() && quoteId) {
-        try {
-          const supabase = createServerClient();
-          await supabase
-            .from('quotes')
-            .update({
-              status,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', quoteId);
-        } catch (e) {
-          console.warn('Supabase sync warning on status change:', e);
-        }
-      }
+    const res = await dbUpdateQuoteAndFollowUpStatus(quoteId, status, leadId);
+    if (!res.success) {
+      return {
+        success: false,
+        status,
+        error: res.error || 'Failed to update quote status.',
+      };
     }
 
     safeRevalidate('/sales');
@@ -501,7 +309,7 @@ export async function updateSalesQuoteStatusAction(
     return {
       success: true,
       status,
-      affectedProducts,
+      affectedProducts: res.affectedProducts,
     };
   } catch (err: any) {
     console.error('Error in updateSalesQuoteStatusAction:', err);
@@ -530,8 +338,6 @@ export async function addProductStockAction(productData: {
 
 /**
  * Server Action: Direct Showroom Walk-In Sale (Purchase without a Quote)
- * Directly marks a piece as sold from the card itself, reducing quantity by -1.
- * If stock reaches 0, marks product sold out and deactivates it.
  */
 export async function directMarkProductSoldAction(
   productId: string,
@@ -548,22 +354,25 @@ export async function directMarkProductSoldAction(
     if (!productId) return { success: false, error: 'Product ID is required.' };
 
     const cleanQty = Math.max(1, Math.min(50, Math.floor(quantityToDeduct) || 1));
-    const product = getAllProducts().find((p) => p.id === productId);
-    const res = decrementProductStock(productId, cleanQty);
-    if (!res.success) {
+    const showroom = await dbGetShowroomBySlug();
+    const res = await dbDecrementProductStock(productId, cleanQty);
+
+    if (!res.success || !res.product) {
       return { success: false, error: 'Product not found or already sold out.' };
     }
 
-    // Log this transaction as a completed direct walk-in sale so it reflects in daily revenue & reports
-    if (product) {
-      const saleAmount = Number(product.price) * cleanQty;
-      const walkInQuoteId = `walkin-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      const activeStaffId = staffId || 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22';
-      const activeStaffName = staffName || 'Arjun Verma';
+    const product = res.product;
+    const saleAmount = Number(product.price) * cleanQty;
+    const walkInQuoteId = `walkin-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const activeStaffId = staffId || 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22';
+    const activeStaffName = staffName || 'Showroom Staff';
+    const nowIso = new Date().toISOString();
 
-      saveNewQuote({
+    await dbSaveQuoteAndFollowUp(
+      {
         id: walkInQuoteId,
-        created_at: new Date().toISOString(),
+        created_at: nowIso,
+        updated_at: nowIso,
         customer_name: 'Walk-In Customer',
         customer_whatsapp: 'Direct Showroom Sale',
         subtotal: saleAmount,
@@ -571,11 +380,11 @@ export async function directMarkProductSoldAction(
         discount_value: 0,
         final_price: saleAmount,
         advance_deposit: saleAmount,
-        order_notes: `Direct Walk-In Floor Purchase (${quantityToDeduct} unit)`,
+        order_notes: `Direct Walk-In Floor Purchase (${cleanQty} unit)`,
         status: 'closed',
         staffName: activeStaffName,
         itemsSummary: `${product.name} (Direct Sale)`,
-        itemsCount: quantityToDeduct,
+        itemsCount: cleanQty,
         staff: {
           id: activeStaffId,
           name: activeStaffName,
@@ -585,7 +394,7 @@ export async function directMarkProductSoldAction(
           {
             id: `item-${Date.now()}`,
             price_at_time: Number(product.price),
-            quantity: quantityToDeduct,
+            quantity: cleanQty,
             product: {
               id: product.id,
               name: product.name,
@@ -596,56 +405,10 @@ export async function directMarkProductSoldAction(
             },
           },
         ],
-      });
-
-      if (isSupabaseConfigured()) {
-        try {
-          const supabase = createServerClient();
-          const { data: qData } = await supabase
-            .from('quotes')
-            .insert({
-              staff_id: activeStaffId,
-              customer_name: 'Walk-In Customer',
-              customer_whatsapp: 'Direct Showroom Sale',
-              subtotal: saleAmount,
-              discount_type: 'flat',
-              discount_value: 0,
-              final_price: saleAmount,
-              advance_deposit: saleAmount,
-              order_notes: `Direct Walk-In Floor Purchase (${quantityToDeduct} unit)`,
-              status: 'closed',
-            })
-            .select('id')
-            .single();
-
-          if (qData?.id) {
-            await supabase.from('quote_items').insert({
-              quote_id: qData.id,
-              product_id: productId,
-              price_at_time: Number(product.price),
-            });
-          }
-        } catch (dbErr) {
-          console.warn('Could not record direct sale in Supabase:', dbErr);
-        }
-      }
-    }
-
-    if (isSupabaseConfigured()) {
-      try {
-        const supabase = createServerClient();
-        await supabase
-          .from('products')
-          .update({
-            stock_quantity: res.remainingStock,
-            is_active: !res.isSoldOut,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', productId);
-      } catch (e) {
-        console.warn('Failed to update stock in Supabase:', e);
-      }
-    }
+      },
+      activeStaffId,
+      showroom.id
+    );
 
     safeRevalidate('/sales');
     safeRevalidate('/admin');

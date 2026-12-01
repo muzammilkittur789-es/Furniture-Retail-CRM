@@ -1,0 +1,1361 @@
+import { createServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
+import {
+  ShowroomConfig,
+  SubscriptionStatus,
+  StaffMember,
+  StaffRole,
+  Product,
+  QuoteStatus,
+  FollowUpLead,
+  FollowUpStatus,
+  DiscountType,
+  StaffSession,
+} from '@/lib/types/database';
+import * as localStore from '@/lib/store/showroom-store';
+
+export const SHOWROOM_COOKIE_NAME = 'showroom_workspace_slug';
+export const DEFAULT_SHOWROOM_SLUG = 'alishan';
+export const DEFAULT_SHOWROOM_ID = localStore.DEFAULT_ALISHAN_SHOWROOM_ID;
+
+export interface ShowroomAccessCheck {
+  showroom: ShowroomConfig;
+  isAllowed: boolean;
+  reason?: 'trial_expired' | 'plan_expired' | 'paused';
+  daysRemaining?: number;
+}
+
+/**
+ * Safely reads the active showroom slug from request cookies (defaults to 'alishan').
+ */
+export function getActiveShowroomSlug(explicitSlug?: string): string {
+  if (explicitSlug && explicitSlug.trim()) {
+    return explicitSlug.trim().toLowerCase();
+  }
+  try {
+    // Dynamic import avoids breaking standalone test scripts outside Next.js HTTP context
+    const { cookies } = require('next/headers');
+    const cookieVal = cookies().get(SHOWROOM_COOKIE_NAME)?.value;
+    if (cookieVal && typeof cookieVal === 'string' && cookieVal.trim()) {
+      return cookieVal.trim().toLowerCase();
+    }
+  } catch {
+    // Running outside Next.js request lifecycle
+  }
+  return DEFAULT_SHOWROOM_SLUG;
+}
+
+/**
+ * Checks whether a showroom's trial or paid plan is currently active.
+ */
+export function evaluateShowroomAccess(showroom: ShowroomConfig): ShowroomAccessCheck {
+  const now = Date.now();
+
+  if (showroom.subscription_status === 'paused') {
+    return { showroom, isAllowed: false, reason: 'paused', daysRemaining: 0 };
+  }
+
+  if (showroom.subscription_status === 'trial' && showroom.trial_ends_at) {
+    const end = new Date(showroom.trial_ends_at).getTime();
+    if (!Number.isNaN(end)) {
+      const diffMs = end - now;
+      if (diffMs <= 0) {
+        return { showroom, isAllowed: false, reason: 'trial_expired', daysRemaining: 0 };
+      }
+      return {
+        showroom,
+        isAllowed: true,
+        daysRemaining: Math.ceil(diffMs / (24 * 60 * 60 * 1000)),
+      };
+    }
+  }
+
+  if (showroom.subscription_status === 'active' && showroom.plan_ends_at) {
+    const end = new Date(showroom.plan_ends_at).getTime();
+    if (!Number.isNaN(end)) {
+      const diffMs = end - now;
+      if (diffMs <= 0) {
+        return { showroom, isAllowed: false, reason: 'plan_expired', daysRemaining: 0 };
+      }
+      return {
+        showroom,
+        isAllowed: true,
+        daysRemaining: Math.ceil(diffMs / (24 * 60 * 60 * 1000)),
+      };
+    }
+  }
+
+  return { showroom, isAllowed: true };
+}
+
+/* =====================================================================
+ * SUPABASE STORAGE PHOTO UPLOAD (Replaces heavy base64 DB strings)
+ * ===================================================================== */
+
+export async function uploadProductImageIfNeeded(
+  imageUrl: string | undefined,
+  showroomId: string
+): Promise<string> {
+  const fallback =
+    'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80';
+  if (!imageUrl || !imageUrl.trim()) return fallback;
+
+  const trimmed = imageUrl.trim();
+  if (!trimmed.startsWith('data:image/') || !isSupabaseConfigured()) {
+    return trimmed;
+  }
+
+  try {
+    const match = trimmed.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
+    if (!match) return trimmed;
+
+    const ext = match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase();
+    const base64Data = match[2];
+    const buffer = Buffer.from(base64Data, 'base64');
+    const fileName = `${showroomId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+
+    const supabase = createServerClient();
+    const { error } = await supabase.storage
+      .from('furniture-images')
+      .upload(fileName, buffer, {
+        contentType: `image/${match[1]}`,
+        upsert: true,
+      });
+
+    if (error) {
+      console.warn('Supabase Storage upload warning (falling back to inline image):', error.message);
+      return trimmed;
+    }
+
+    const { data: publicUrlData } = supabase.storage
+      .from('furniture-images')
+      .getPublicUrl(fileName);
+
+    return publicUrlData?.publicUrl || trimmed;
+  } catch (err) {
+    console.warn('Error uploading image to Supabase Storage:', err);
+    return trimmed;
+  }
+}
+
+/* =====================================================================
+ * SHOWROOMS (MULTI-TENANT WORKSPACES & SUBSCRIPTIONS)
+ * ===================================================================== */
+
+export async function dbGetShowroomBySlug(slug?: string): Promise<ShowroomConfig> {
+  const targetSlug = getActiveShowroomSlug(slug);
+  const localDefault =
+    localStore.getShowroomBySlugFromStore(targetSlug) ||
+    localStore.getShowroomBySlugFromStore(DEFAULT_SHOWROOM_SLUG)!;
+
+  if (!isSupabaseConfigured()) {
+    return localDefault;
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { data, error } = await supabase
+      .from('showrooms')
+      .select('*')
+      .eq('slug', targetSlug)
+      .maybeSingle();
+
+    if (!error && data) {
+      return data as ShowroomConfig;
+    }
+
+    // Fallback to flagship alishan row if requested slug wasn't found
+    if (targetSlug !== DEFAULT_SHOWROOM_SLUG) {
+      const { data: fallbackRow } = await supabase
+        .from('showrooms')
+        .select('*')
+        .eq('slug', DEFAULT_SHOWROOM_SLUG)
+        .maybeSingle();
+      if (fallbackRow) return fallbackRow as ShowroomConfig;
+    }
+  } catch (err) {
+    console.warn('Supabase dbGetShowroomBySlug fallback:', err);
+  }
+
+  return localDefault;
+}
+
+export async function dbGetAllShowrooms(): Promise<ShowroomConfig[]> {
+  if (!isSupabaseConfigured()) {
+    return localStore.getAllShowroomsFromStore();
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { data, error } = await supabase
+      .from('showrooms')
+      .select('*')
+      .order('created_at', { ascending: true });
+
+    if (!error && Array.isArray(data)) {
+      return data as ShowroomConfig[];
+    }
+  } catch (err) {
+    console.warn('Supabase dbGetAllShowrooms fallback:', err);
+  }
+
+  return localStore.getAllShowroomsFromStore();
+}
+
+export async function dbCreateTrialShowroom(input: {
+  slug: string;
+  name: string;
+  short_code?: string;
+  tagline?: string;
+  address?: string;
+  phone: string;
+  whatsapp_number?: string;
+  owner_name: string;
+  owner_pin?: string;
+  trial_days?: number;
+  seedStarterCatalog?: boolean;
+}): Promise<{ success: boolean; showroom?: ShowroomConfig; error?: string }> {
+  const cleanSlug =
+    input.slug
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '') || '';
+
+  if (!cleanSlug || !input.name.trim() || !input.owner_name.trim()) {
+    return { success: false, error: 'Showroom Name, URL Slug, and Owner Name are required.' };
+  }
+
+  const localRes = localStore.createShowroomInStore({ ...input, slug: cleanSlug });
+
+  if (!isSupabaseConfigured()) {
+    return { success: true, showroom: localRes.showroom };
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { data: existing } = await supabase
+      .from('showrooms')
+      .select('id')
+      .eq('slug', cleanSlug)
+      .maybeSingle();
+
+    if (existing) {
+      return { success: false, error: `Showroom URL code "${cleanSlug}" already exists.` };
+    }
+
+    const { error: srErr } = await supabase.from('showrooms').insert({
+      id: localRes.showroom.id,
+      slug: localRes.showroom.slug,
+      name: localRes.showroom.name,
+      short_code: localRes.showroom.short_code,
+      tagline: localRes.showroom.tagline,
+      address: localRes.showroom.address,
+      phone: localRes.showroom.phone,
+      whatsapp_number: localRes.showroom.whatsapp_number,
+      owner_name: localRes.showroom.owner_name,
+      subscription_status: localRes.showroom.subscription_status,
+      trial_ends_at: localRes.showroom.trial_ends_at,
+      plan_ends_at: localRes.showroom.plan_ends_at,
+      plan_name: localRes.showroom.plan_name,
+    });
+
+    if (srErr) {
+      return { success: false, error: srErr.message };
+    }
+
+    await supabase.from('staff').insert({
+      id: localRes.ownerStaff.id,
+      showroom_id: localRes.showroom.id,
+      name: localRes.ownerStaff.name,
+      pin: localRes.ownerStaff.pin,
+      role: 'admin',
+      is_active: true,
+    });
+
+    if (input.seedStarterCatalog) {
+      const sampleProducts = localStore.getAllProducts().slice(0, 4);
+      for (const p of sampleProducts) {
+        await supabase.from('products').insert({
+          id: `prod-${localRes.showroom.slug}-${Math.random().toString(36).slice(2, 8)}`,
+          showroom_id: localRes.showroom.id,
+          name: p.name,
+          price: p.price,
+          material: p.material,
+          dimensions: p.dimensions,
+          more_info: p.more_info || null,
+          category: p.category || 'Living Room',
+          image_url: p.image_url,
+          stock_quantity: p.stock_quantity || 1,
+          is_active: true,
+        });
+      }
+    }
+
+    return { success: true, showroom: localRes.showroom };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to create trial showroom.' };
+  }
+}
+
+export async function dbUpdateShowroomSubscription(
+  showroomId: string,
+  updates: {
+    subscription_status: SubscriptionStatus;
+    trial_ends_at?: string | null;
+    plan_ends_at?: string | null;
+    plan_name?: string;
+  }
+): Promise<{ success: boolean; showroom?: ShowroomConfig; error?: string }> {
+  const localUpdated = localStore.updateShowroomInStore(showroomId, updates);
+
+  if (!isSupabaseConfigured()) {
+    return localUpdated
+      ? { success: true, showroom: localUpdated }
+      : { success: false, error: 'Showroom not found.' };
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { data, error } = await supabase
+      .from('showrooms')
+      .update({
+        subscription_status: updates.subscription_status,
+        trial_ends_at: updates.trial_ends_at ?? null,
+        plan_ends_at: updates.plan_ends_at ?? null,
+        ...(updates.plan_name ? { plan_name: updates.plan_name } : {}),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', showroomId)
+      .select('*')
+      .single();
+
+    if (error) return { success: false, error: error.message };
+    return { success: true, showroom: data as ShowroomConfig };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to update subscription.' };
+  }
+}
+
+/* =====================================================================
+ * STAFF & AUTHENTICATION
+ * ===================================================================== */
+
+export async function dbGetAllStaff(showroomId: string = DEFAULT_SHOWROOM_ID): Promise<StaffMember[]> {
+  if (!isSupabaseConfigured()) {
+    return localStore
+      .getAllStaffMembers()
+      .filter((s) => (s.showroom_id || DEFAULT_SHOWROOM_ID) === showroomId);
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { data, error } = await supabase
+      .from('staff')
+      .select('*')
+      .eq('showroom_id', showroomId)
+      .order('created_at', { ascending: true });
+
+    if (!error && Array.isArray(data)) {
+      return data as StaffMember[];
+    }
+  } catch (err) {
+    console.warn('Supabase dbGetAllStaff fallback:', err);
+  }
+
+  return localStore
+    .getAllStaffMembers()
+    .filter((s) => (s.showroom_id || DEFAULT_SHOWROOM_ID) === showroomId);
+}
+
+export async function dbVerifyPin(
+  pin: string,
+  showroomId: string = DEFAULT_SHOWROOM_ID,
+  requireAdmin: boolean = false
+): Promise<{ success: boolean; staff?: StaffSession; error?: string }> {
+  if (!isSupabaseConfigured()) {
+    const staffList = await dbGetAllStaff(showroomId);
+    const match = staffList.find((s) => s.pin === pin && s.is_active);
+    if (match) {
+      if (requireAdmin && match.role !== 'admin') {
+        return { success: false, error: 'Unauthorized. This PIN does not have Admin privileges.' };
+      }
+      return {
+        success: true,
+        staff: { id: match.id, name: match.name, role: match.role },
+      };
+    }
+    return { success: false, error: 'Incorrect PIN.' };
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { data, error } = await supabase
+      .from('staff')
+      .select('id, name, role, is_active, pin')
+      .eq('showroom_id', showroomId)
+      .eq('is_active', true);
+
+    if (!error && Array.isArray(data)) {
+      const found = data.find((s: any) => s.pin === pin);
+      if (found) {
+        if (requireAdmin && found.role !== 'admin') {
+          return { success: false, error: 'Unauthorized. This PIN does not have Admin privileges.' };
+        }
+        return {
+          success: true,
+          staff: { id: found.id, name: found.name, role: found.role as StaffRole },
+        };
+      }
+      return { success: false, error: 'Incorrect PIN. Please check your credentials or ask the owner.' };
+    }
+  } catch (err) {
+    console.warn('Supabase dbVerifyPin fallback:', err);
+  }
+
+  return localStore.verifyStaffPin(pin);
+}
+
+export async function dbCreateStaff(
+  name: string,
+  pin: string,
+  role: StaffRole = 'sales',
+  showroomId: string = DEFAULT_SHOWROOM_ID
+): Promise<{ success: boolean; staff?: StaffMember; error?: string }> {
+  const existing = await dbGetAllStaff(showroomId);
+  const conflict = existing.find((s) => s.pin === pin && s.is_active);
+  if (conflict) {
+    return {
+      success: false,
+      error: `PIN ${pin} is already assigned to "${conflict.name}". Every staff member must have a unique PIN.`,
+    };
+  }
+
+  const created = localStore.addStaffMember(name, pin, role);
+  created.showroom_id = showroomId;
+
+  if (!isSupabaseConfigured()) {
+    return { success: true, staff: created };
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { error } = await supabase.from('staff').insert({
+      id: created.id,
+      showroom_id: showroomId,
+      name: created.name,
+      pin: created.pin,
+      role: created.role,
+      is_active: true,
+    });
+    if (error) return { success: false, error: error.message };
+    return { success: true, staff: created };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to save staff member.' };
+  }
+}
+
+export async function dbUpdateStaffPin(
+  id: string,
+  newPin: string,
+  showroomId: string = DEFAULT_SHOWROOM_ID
+): Promise<{ success: boolean; error?: string }> {
+  const existing = await dbGetAllStaff(showroomId);
+  const conflict = existing.find((s) => s.pin === newPin && s.is_active && s.id !== id);
+  if (conflict) {
+    return {
+      success: false,
+      error: `PIN ${newPin} is already in use by "${conflict.name}".`,
+    };
+  }
+
+  localStore.updateStaffPin(id, newPin);
+
+  if (!isSupabaseConfigured()) {
+    return { success: true };
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { error } = await supabase
+      .from('staff')
+      .update({ pin: newPin, updated_at: new Date().toISOString() })
+      .eq('id', id);
+    if (error) return { success: false, error: error.message };
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to update staff PIN.' };
+  }
+}
+
+export async function dbUpdateStaffMember(
+  id: string,
+  name: string,
+  pin: string,
+  showroomId: string = DEFAULT_SHOWROOM_ID
+): Promise<{ success: boolean; staff?: StaffMember; error?: string }> {
+  const existing = await dbGetAllStaff(showroomId);
+  const conflict = existing.find((s) => s.pin === pin.trim() && s.is_active && s.id !== id);
+  if (conflict) {
+    return {
+      success: false,
+      error: `PIN ${pin.trim()} is already in use by "${conflict.name}".`,
+    };
+  }
+
+  const localRes = localStore.updateStaffMember(id, name, pin);
+
+  if (!isSupabaseConfigured()) {
+    return localRes;
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { data, error } = await supabase
+      .from('staff')
+      .update({
+        name: name.trim(),
+        pin: pin.trim(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id)
+      .select('*')
+      .single();
+
+    if (error) return { success: false, error: error.message };
+    return { success: true, staff: data as StaffMember };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to update staff details.' };
+  }
+}
+
+export async function dbToggleStaffStatus(
+  id: string,
+  isActive: boolean,
+  showroomId: string = DEFAULT_SHOWROOM_ID
+): Promise<{ success: boolean; error?: string }> {
+  const staffList = await dbGetAllStaff(showroomId);
+  const target = staffList.find((s) => s.id === id);
+  if (target && target.role === 'admin' && !isActive) {
+    return { success: false, error: 'The primary Showroom Owner account cannot be deactivated.' };
+  }
+
+  localStore.toggleStaffActiveStatus(id, isActive);
+
+  if (!isSupabaseConfigured()) return { success: true };
+
+  try {
+    const supabase = createServerClient();
+    const { error } = await supabase
+      .from('staff')
+      .update({ is_active: isActive, updated_at: new Date().toISOString() })
+      .eq('id', id);
+    if (error) return { success: false, error: error.message };
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to update staff status.' };
+  }
+}
+
+export async function dbDeleteStaff(
+  id: string,
+  showroomId: string = DEFAULT_SHOWROOM_ID
+): Promise<{ success: boolean; error?: string }> {
+  const staffList = await dbGetAllStaff(showroomId);
+  const target = staffList.find((s) => s.id === id);
+  if (target && target.role === 'admin') {
+    return { success: false, error: 'The primary Showroom Owner account cannot be deleted.' };
+  }
+
+  localStore.deleteStaffMember(id);
+
+  if (!isSupabaseConfigured()) return { success: true };
+
+  try {
+    const supabase = createServerClient();
+    const { error } = await supabase.from('staff').delete().eq('id', id);
+    if (error) return { success: false, error: error.message };
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to delete staff member.' };
+  }
+}
+
+/* =====================================================================
+ * PRODUCTS & STOCK MANAGEMENT
+ * ===================================================================== */
+
+export async function dbGetAllProducts(showroomId: string = DEFAULT_SHOWROOM_ID): Promise<Product[]> {
+  if (!isSupabaseConfigured()) {
+    return localStore.getAllProducts();
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { data, error } = await supabase
+      .from('products')
+      .select('*')
+      .eq('showroom_id', showroomId)
+      .order('created_at', { ascending: false });
+
+    if (!error && Array.isArray(data)) {
+      return data.map((p: any) => ({
+        ...p,
+        price: Number(p.price),
+        stock_quantity: p.stock_quantity ?? 1,
+      })) as Product[];
+    }
+  } catch (err) {
+    console.warn('Supabase dbGetAllProducts fallback:', err);
+  }
+
+  return localStore.getAllProducts();
+}
+
+export async function dbAddProduct(
+  productData: {
+    name: string;
+    price: number;
+    material: string;
+    dimensions: string;
+    more_info?: string;
+    image_url?: string;
+    category?: string;
+    is_active?: boolean;
+    stock_quantity?: number;
+  },
+  showroomId: string = DEFAULT_SHOWROOM_ID
+): Promise<{ success: boolean; product?: Product; error?: string }> {
+  const uploadedUrl = await uploadProductImageIfNeeded(productData.image_url, showroomId);
+  const newProd = localStore.addNewProduct({
+    ...productData,
+    image_url: uploadedUrl,
+  });
+
+  if (!isSupabaseConfigured()) {
+    return { success: true, product: newProd };
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { error } = await supabase.from('products').insert({
+      id: newProd.id,
+      showroom_id: showroomId,
+      name: newProd.name,
+      price: newProd.price,
+      material: newProd.material,
+      dimensions: newProd.dimensions,
+      more_info: newProd.more_info || null,
+      category: newProd.category || 'Living Room',
+      image_url: newProd.image_url,
+      stock_quantity: newProd.stock_quantity ?? 1,
+      is_active: newProd.is_active,
+    });
+
+    if (error) return { success: false, error: error.message };
+    return { success: true, product: newProd };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to insert product.' };
+  }
+}
+
+export async function dbUpdateProduct(
+  productId: string,
+  productData: Partial<Product>,
+  showroomId: string = DEFAULT_SHOWROOM_ID
+): Promise<{ success: boolean; product?: Product; error?: string }> {
+  let resolvedUrl = productData.image_url;
+  if (resolvedUrl && resolvedUrl.startsWith('data:image/')) {
+    resolvedUrl = await uploadProductImageIfNeeded(resolvedUrl, showroomId);
+  }
+
+  const localUpdated = localStore.updateProduct(productId, {
+    ...productData,
+    ...(resolvedUrl ? { image_url: resolvedUrl } : {}),
+  });
+
+  if (!isSupabaseConfigured()) {
+    return localUpdated
+      ? { success: true, product: localUpdated }
+      : { success: false, error: 'Product not found.' };
+  }
+
+  try {
+    const supabase = createServerClient();
+    const updatePayload: any = {
+      updated_at: new Date().toISOString(),
+    };
+    if (productData.name !== undefined) updatePayload.name = productData.name.trim();
+    if (productData.price !== undefined) updatePayload.price = Number(productData.price);
+    if (productData.material !== undefined) updatePayload.material = productData.material.trim();
+    if (productData.dimensions !== undefined) updatePayload.dimensions = productData.dimensions.trim();
+    if (productData.more_info !== undefined) updatePayload.more_info = productData.more_info?.trim() || null;
+    if (resolvedUrl !== undefined) updatePayload.image_url = resolvedUrl;
+    if (productData.category !== undefined) updatePayload.category = productData.category.trim();
+    if (productData.stock_quantity !== undefined) {
+      updatePayload.stock_quantity = Math.max(0, Number(productData.stock_quantity));
+    }
+    if (productData.is_active !== undefined) updatePayload.is_active = productData.is_active;
+
+    const { data, error } = await supabase
+      .from('products')
+      .update(updatePayload)
+      .eq('id', productId)
+      .select('*')
+      .single();
+
+    if (error) return { success: false, error: error.message };
+    return {
+      success: true,
+      product: { ...data, price: Number(data.price) } as Product,
+    };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to update product.' };
+  }
+}
+
+export async function dbDeleteProduct(productId: string): Promise<{ success: boolean; error?: string }> {
+  localStore.deleteProduct(productId);
+  if (!isSupabaseConfigured()) return { success: true };
+
+  try {
+    const supabase = createServerClient();
+    const { error } = await supabase.from('products').delete().eq('id', productId);
+    if (error) return { success: false, error: error.message };
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to delete product.' };
+  }
+}
+
+export async function dbToggleProductActive(
+  productId: string,
+  isActive: boolean
+): Promise<{ success: boolean; error?: string }> {
+  localStore.toggleProductActive(productId, isActive);
+  if (!isSupabaseConfigured()) return { success: true };
+
+  try {
+    const supabase = createServerClient();
+    const { error } = await supabase
+      .from('products')
+      .update({
+        is_active: isActive,
+        ...(isActive ? {} : { stock_quantity: 0 }),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', productId);
+
+    if (error) return { success: false, error: error.message };
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to toggle stock status.' };
+  }
+}
+
+export async function dbRestockProduct(
+  productId: string,
+  quantityToAdd: number
+): Promise<{ success: boolean; newStock?: number; error?: string }> {
+  const localRes = localStore.restockProduct(productId, quantityToAdd);
+  if (!isSupabaseConfigured()) {
+    return { success: localRes.success, newStock: localRes.newStock };
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { data: prod, error: fetchErr } = await supabase
+      .from('products')
+      .select('stock_quantity')
+      .eq('id', productId)
+      .single();
+
+    if (fetchErr || !prod) {
+      return { success: false, error: 'Product not found.' };
+    }
+
+    const nextStock = (Number(prod.stock_quantity) || 0) + quantityToAdd;
+    const { error: updErr } = await supabase
+      .from('products')
+      .update({
+        stock_quantity: nextStock,
+        is_active: nextStock > 0,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', productId);
+
+    if (updErr) return { success: false, error: updErr.message };
+    return { success: true, newStock: nextStock };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to restock product.' };
+  }
+}
+
+export async function dbDecrementProductStock(
+  productId: string,
+  quantityToDeduct: number = 1
+): Promise<{
+  success: boolean;
+  remainingStock: number;
+  isSoldOut: boolean;
+  product?: Product;
+}> {
+  const localRes = localStore.decrementProductStock(productId, quantityToDeduct);
+  if (!isSupabaseConfigured()) {
+    return localRes;
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { data: prod, error: fetchErr } = await supabase
+      .from('products')
+      .select('*')
+      .eq('id', productId)
+      .single();
+
+    if (fetchErr || !prod) {
+      return { success: false, remainingStock: 0, isSoldOut: true };
+    }
+
+    const currentStock = Number(prod.stock_quantity ?? 1);
+    const remainingStock = Math.max(0, currentStock - quantityToDeduct);
+    const isSoldOut = remainingStock <= 0;
+
+    await supabase
+      .from('products')
+      .update({
+        stock_quantity: remainingStock,
+        is_active: !isSoldOut,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', productId);
+
+    return {
+      success: true,
+      remainingStock,
+      isSoldOut,
+      product: {
+        ...prod,
+        price: Number(prod.price),
+        stock_quantity: remainingStock,
+        is_active: !isSoldOut,
+      } as Product,
+    };
+  } catch (err) {
+    console.warn('Supabase dbDecrementProductStock fallback:', err);
+    return localRes;
+  }
+}
+
+/* =====================================================================
+ * QUOTES & FOLLOW-UPS ENGINE
+ * ===================================================================== */
+
+function mapSupabaseQuoteRow(q: any): localStore.StoredQuote {
+  const rawItems = q.quote_items || [];
+  const items: localStore.StoredQuoteItem[] = rawItems.map((it: any) => {
+    const prod = it.product || {};
+    return {
+      id: it.id,
+      price_at_time: Number(it.price_at_time || 0),
+      quantity: it.quantity || 1,
+      product: {
+        id: it.product_id || prod.id,
+        name: it.product_name || prod.name || 'Furniture Piece',
+        material: it.product_material || prod.material || 'Solid Teak Wood & Premium Finish',
+        dimensions: it.product_dimensions || prod.dimensions || 'Showroom Standard Dimensions',
+        more_info: it.product_more_info || prod.more_info,
+        image_url: it.product_image_url || prod.image_url,
+      },
+    };
+  });
+
+  const firstItemName = items[0]?.product?.name || q.items_summary || 'Furniture Item';
+  const itemsSummary =
+    q.items_summary ||
+    (items.length > 1 ? `${firstItemName} + ${items.length - 1} more` : firstItemName);
+
+  const staffName = q.staff_name || q.staff?.name || 'Showroom Staff';
+
+  return {
+    id: q.id,
+    created_at: q.created_at,
+    updated_at: q.updated_at,
+    customer_name: q.customer_name || 'Walk-in Customer',
+    customer_whatsapp: q.customer_whatsapp,
+    subtotal: Number(q.subtotal || 0),
+    discount_type: (q.discount_type || 'percentage') as DiscountType,
+    discount_value: Number(q.discount_value || 0),
+    final_price: Number(q.final_price || 0),
+    advance_deposit: q.advance_deposit ? Number(q.advance_deposit) : undefined,
+    order_notes: q.order_notes || undefined,
+    status: q.status as QuoteStatus,
+    staffName,
+    itemsSummary,
+    itemsCount: q.items_count || items.length || 1,
+    staff: q.staff_id
+      ? { id: q.staff_id, name: staffName, role: q.staff?.role || 'sales' }
+      : undefined,
+    items,
+    quote_items: items.map((it) => ({
+      id: it.id,
+      price_at_time: it.price_at_time,
+      product: {
+        name: it.product.name,
+        image_url: it.product.image_url,
+      },
+    })),
+  };
+}
+
+export async function dbGetAllQuotes(
+  showroomId: string = DEFAULT_SHOWROOM_ID
+): Promise<localStore.StoredQuote[]> {
+  if (!isSupabaseConfigured()) {
+    return localStore.getAllQuotes();
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { data, error } = await supabase
+      .from('quotes')
+      .select(`
+        *,
+        quote_items (*)
+      `)
+      .eq('showroom_id', showroomId)
+      .order('created_at', { ascending: false });
+
+    if (!error && Array.isArray(data)) {
+      return data.map(mapSupabaseQuoteRow);
+    }
+  } catch (err) {
+    console.warn('Supabase dbGetAllQuotes fallback:', err);
+  }
+
+  return localStore.getAllQuotes();
+}
+
+export async function dbGetQuoteById(id: string): Promise<localStore.StoredQuote | null> {
+  if (!id) return null;
+
+  if (!isSupabaseConfigured()) {
+    return localStore.getQuoteById(id);
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { data, error } = await supabase
+      .from('quotes')
+      .select(`
+        *,
+        quote_items (*)
+      `)
+      .eq('id', id)
+      .maybeSingle();
+
+    if (!error && data) {
+      return mapSupabaseQuoteRow(data);
+    }
+  } catch (err) {
+    console.warn('Supabase dbGetQuoteById fallback:', err);
+  }
+
+  return localStore.getQuoteById(id);
+}
+
+export async function dbSaveQuoteAndFollowUp(
+  quote: localStore.StoredQuote,
+  staffId: string,
+  showroomId: string = DEFAULT_SHOWROOM_ID
+): Promise<{ success: boolean; quoteId: string; error?: string }> {
+  localStore.saveNewQuote(quote);
+  localStore.assignQuoteToStaff(
+    quote.id,
+    staffId,
+    quote.staffName,
+    quote.customer_whatsapp,
+    quote.itemsSummary,
+    quote.final_price,
+    quote.customer_name,
+    quote.order_notes,
+    quote.advance_deposit
+  );
+
+  if (!isSupabaseConfigured()) {
+    return { success: true, quoteId: quote.id };
+  }
+
+  try {
+    const supabase = createServerClient();
+
+    const { error: qErr } = await supabase.from('quotes').insert({
+      id: quote.id,
+      showroom_id: showroomId,
+      staff_id: staffId,
+      staff_name: quote.staffName,
+      customer_name: quote.customer_name || 'Walk-in Customer',
+      customer_whatsapp: quote.customer_whatsapp,
+      subtotal: Number(quote.subtotal.toFixed(2)),
+      discount_type: quote.discount_type || 'percentage',
+      discount_value: Number((quote.discount_value || 0).toFixed(2)),
+      final_price: Number(quote.final_price.toFixed(2)),
+      advance_deposit: quote.advance_deposit ? Number(quote.advance_deposit.toFixed(2)) : 0,
+      order_notes: quote.order_notes || null,
+      items_summary: quote.itemsSummary,
+      items_count: quote.itemsCount || quote.items.length || 1,
+      status: quote.status,
+      created_at: quote.created_at,
+      updated_at: quote.updated_at || quote.created_at,
+    });
+
+    if (qErr) {
+      return { success: false, quoteId: quote.id, error: qErr.message };
+    }
+
+    if (quote.items && quote.items.length > 0) {
+      const itemsRows = quote.items.map((it) => ({
+        id: it.id,
+        quote_id: quote.id,
+        product_id: it.product?.id || null,
+        product_name: it.product?.name || 'Furniture Piece',
+        product_material: it.product?.material || 'Handcrafted Solid Wood',
+        product_dimensions: it.product?.dimensions || 'Standard Showroom Size',
+        product_more_info: it.product?.more_info || null,
+        product_image_url: it.product?.image_url || null,
+        price_at_time: Number(it.price_at_time || 0),
+        quantity: it.quantity || 1,
+      }));
+      await supabase.from('quote_items').insert(itemsRows);
+    }
+
+    if (quote.status !== 'closed') {
+      await supabase.from('followups').insert({
+        id: `fu-${quote.id}`,
+        showroom_id: showroomId,
+        quote_id: quote.id,
+        customer_name: quote.customer_name || 'Customer',
+        customer_whatsapp: quote.customer_whatsapp,
+        assigned_staff_id: staffId,
+        assigned_staff_name: quote.staffName,
+        items_summary: quote.itemsSummary,
+        quoted_amount: quote.final_price,
+        status: 'pending',
+        priority: quote.final_price >= 200000 ? 'high' : 'normal',
+        manager_note: `Quoted ${quote.itemsSummary} - assigned to ${quote.staffName}`,
+        order_notes: quote.order_notes || null,
+        advance_deposit: quote.advance_deposit || null,
+        scheduled_for: new Date().toISOString(),
+        last_updated: new Date().toISOString(),
+      });
+    }
+
+    return { success: true, quoteId: quote.id };
+  } catch (err: any) {
+    return { success: false, quoteId: quote.id, error: err?.message || 'Failed to save quote.' };
+  }
+}
+
+export async function dbGetAllFollowUps(
+  showroomId: string = DEFAULT_SHOWROOM_ID
+): Promise<FollowUpLead[]> {
+  if (!isSupabaseConfigured()) {
+    return localStore.getAllFollowUps();
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { data, error } = await supabase
+      .from('followups')
+      .select('*')
+      .eq('showroom_id', showroomId)
+      .order('last_updated', { ascending: false });
+
+    if (!error && Array.isArray(data)) {
+      return data.map((f: any) => ({
+        id: f.id,
+        customerName: f.customer_name,
+        customerWhatsapp: f.customer_whatsapp,
+        assignedStaffId: f.assigned_staff_id,
+        assignedStaffName: f.assigned_staff_name,
+        quoteId: f.quote_id,
+        itemsSummary: f.items_summary,
+        quotedAmount: Number(f.quoted_amount || 0),
+        status: f.status as FollowUpStatus,
+        priority: (f.priority || 'normal') as 'high' | 'medium' | 'normal',
+        managerNote: f.manager_note || '',
+        orderNotes: f.order_notes || undefined,
+        advanceDeposit: f.advance_deposit ? Number(f.advance_deposit) : undefined,
+        scheduledFor: f.scheduled_for,
+        lastUpdated: f.last_updated,
+      }));
+    }
+  } catch (err) {
+    console.warn('Supabase dbGetAllFollowUps fallback:', err);
+  }
+
+  return localStore.getAllFollowUps();
+}
+
+export async function dbAssignQuoteToStaff(
+  quoteId: string,
+  staffId: string,
+  staffName: string,
+  customerWhatsapp: string,
+  itemsSummary: string,
+  quotedAmount: number,
+  customerName?: string,
+  orderNotes?: string,
+  advanceDeposit?: number,
+  showroomId: string = DEFAULT_SHOWROOM_ID
+): Promise<{ success: boolean; error?: string }> {
+  localStore.assignQuoteToStaff(
+    quoteId,
+    staffId,
+    staffName,
+    customerWhatsapp,
+    itemsSummary,
+    quotedAmount,
+    customerName,
+    orderNotes,
+    advanceDeposit
+  );
+
+  if (!isSupabaseConfigured()) return { success: true };
+
+  try {
+    const supabase = createServerClient();
+    const nowIso = new Date().toISOString();
+
+    await supabase
+      .from('quotes')
+      .update({
+        staff_id: staffId,
+        staff_name: staffName,
+        updated_at: nowIso,
+      })
+      .eq('id', quoteId);
+
+    const { data: existingFu } = await supabase
+      .from('followups')
+      .select('id')
+      .eq('quote_id', quoteId)
+      .maybeSingle();
+
+    if (existingFu) {
+      await supabase
+        .from('followups')
+        .update({
+          assigned_staff_id: staffId,
+          assigned_staff_name: staffName,
+          manager_note: `Reassigned by Owner to ${staffName} — ${itemsSummary}`,
+          last_updated: nowIso,
+        })
+        .eq('id', existingFu.id);
+    } else {
+      await supabase.from('followups').insert({
+        id: `fu-${quoteId}`,
+        showroom_id: showroomId,
+        quote_id: quoteId,
+        customer_name: customerName || 'Customer',
+        customer_whatsapp: customerWhatsapp,
+        assigned_staff_id: staffId,
+        assigned_staff_name: staffName,
+        items_summary: itemsSummary,
+        quoted_amount: quotedAmount,
+        status: 'pending',
+        priority: quotedAmount >= 200000 ? 'high' : 'normal',
+        manager_note: `Assigned by Owner to ${staffName} — ${itemsSummary}`,
+        order_notes: orderNotes || null,
+        advance_deposit: advanceDeposit || null,
+        scheduled_for: nowIso,
+        last_updated: nowIso,
+      });
+    }
+
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to assign salesperson.' };
+  }
+}
+
+export async function dbUpdateQuoteAndFollowUpStatus(
+  quoteId: string,
+  status: QuoteStatus,
+  leadId?: string
+): Promise<{
+  success: boolean;
+  affectedProducts?: { id: string; name: string; remainingStock: number; isSoldOut: boolean }[];
+  error?: string;
+}> {
+  if (!isSupabaseConfigured()) {
+    if (status === 'closed') {
+      const res = localStore.closeQuoteAndDeductInventory(quoteId, leadId);
+      return { success: res.success, affectedProducts: res.affectedProducts };
+    }
+    if (quoteId) localStore.updateQuoteStatusInStore(quoteId, status);
+    if (leadId) {
+      localStore.updateFollowUpStatus(leadId, status === 'no_deal' ? 'lost' : 'pending');
+    }
+    return { success: true };
+  }
+
+  try {
+    const supabase = createServerClient();
+    const nowIso = new Date().toISOString();
+
+    let resolvedQuoteId = quoteId;
+    if (!resolvedQuoteId && leadId) {
+      const { data: fu } = await supabase
+        .from('followups')
+        .select('quote_id')
+        .eq('id', leadId)
+        .maybeSingle();
+      if (fu?.quote_id) resolvedQuoteId = fu.quote_id;
+    }
+
+    if (resolvedQuoteId) {
+      await supabase
+        .from('quotes')
+        .update({ status, updated_at: nowIso })
+        .eq('id', resolvedQuoteId);
+    }
+
+    const followUpStatus: FollowUpStatus =
+      status === 'closed'
+        ? 'deal_closed'
+        : status === 'no_deal'
+        ? 'lost'
+        : status === 'contacted'
+        ? 'called_interested'
+        : 'pending';
+
+    if (leadId) {
+      await supabase
+        .from('followups')
+        .update({ status: followUpStatus, last_updated: nowIso })
+        .eq('id', leadId);
+    }
+    if (resolvedQuoteId) {
+      await supabase
+        .from('followups')
+        .update({ status: followUpStatus, last_updated: nowIso })
+        .eq('quote_id', resolvedQuoteId);
+    }
+
+    let affectedProducts: { id: string; name: string; remainingStock: number; isSoldOut: boolean }[] = [];
+
+    if (status === 'closed' && resolvedQuoteId) {
+      const { data: qItems } = await supabase
+        .from('quote_items')
+        .select('product_id, product_name, quantity')
+        .eq('quote_id', resolvedQuoteId);
+
+      if (qItems && qItems.length > 0) {
+        for (const it of qItems) {
+          if (it.product_id) {
+            const dec = await dbDecrementProductStock(it.product_id, it.quantity || 1);
+            if (dec.success && dec.product) {
+              affectedProducts.push({
+                id: dec.product.id,
+                name: dec.product.name,
+                remainingStock: dec.remainingStock,
+                isSoldOut: dec.isSoldOut,
+              });
+            }
+          }
+        }
+      }
+    }
+
+    return { success: true, affectedProducts };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to update quote status.' };
+  }
+}
+
+export async function dbUpdateFollowUpStatus(
+  leadId: string,
+  newStatus: FollowUpStatus,
+  notes?: string
+): Promise<{ success: boolean; error?: string }> {
+  localStore.updateFollowUpStatus(leadId, newStatus, notes);
+  if (!isSupabaseConfigured()) return { success: true };
+
+  try {
+    const supabase = createServerClient();
+    const nowIso = new Date().toISOString();
+    const { data: updatedLead, error } = await supabase
+      .from('followups')
+      .update({
+        status: newStatus,
+        ...(notes !== undefined ? { manager_note: notes } : {}),
+        last_updated: nowIso,
+      })
+      .eq('id', leadId)
+      .select('quote_id')
+      .maybeSingle();
+
+    if (error) return { success: false, error: error.message };
+
+    if (updatedLead?.quote_id) {
+      const mappedQuoteStatus: QuoteStatus =
+        newStatus === 'deal_closed'
+          ? 'closed'
+          : newStatus === 'lost'
+          ? 'no_deal'
+          : newStatus === 'called_interested' || newStatus === 'called_no_answer'
+          ? 'contacted'
+          : 'pending';
+      await supabase
+        .from('quotes')
+        .update({ status: mappedQuoteStatus, updated_at: nowIso })
+        .eq('id', updatedLead.quote_id);
+    }
+
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to update follow-up status.' };
+  }
+}
+
+export async function dbTestSupabaseHealth(): Promise<{
+  envConfigured: boolean;
+  tablesReady: boolean;
+  showroomCount: number;
+  error?: string;
+}> {
+  const configured = isSupabaseConfigured();
+  if (!configured) {
+    return {
+      envConfigured: false,
+      tablesReady: false,
+      showroomCount: 0,
+      error: 'Paste SUPABASE_SERVICE_ROLE_KEY in .env.local (and Vercel Env Vars) to activate cloud sync.',
+    };
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { data, error } = await supabase.from('showrooms').select('id');
+    if (error) {
+      return {
+        envConfigured: true,
+        tablesReady: false,
+        showroomCount: 0,
+        error: `Connected to Supabase, but tables are not created yet: ${error.message}`,
+      };
+    }
+    return {
+      envConfigured: true,
+      tablesReady: true,
+      showroomCount: Array.isArray(data) ? data.length : 0,
+    };
+  } catch (err: any) {
+    return {
+      envConfigured: true,
+      tablesReady: false,
+      showroomCount: 0,
+      error: err?.message || 'Failed to verify Supabase connection.',
+    };
+  }
+}

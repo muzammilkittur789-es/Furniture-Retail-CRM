@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getQuoteById } from '@/lib/store/showroom-store';
+import { dbGetQuoteById, dbGetShowroomBySlug } from '@/lib/store/db';
 import { generateQuotePdfBytes, formatQuoteToPdfPayload } from '@/lib/pdf/quote-pdf';
-import { createServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,27 +13,10 @@ export async function GET(
     return NextResponse.json({ error: 'Quote ID is required' }, { status: 400 });
   }
 
-  let quote: any = getQuoteById(id);
-
-  if (!quote && isSupabaseConfigured()) {
-    try {
-      const supabase = createServerClient();
-      const { data, error } = await supabase
-        .from('quotes')
-        .select(`
-          *,
-          staff:staff_id(name),
-          quote_items(*, product:product_id(*))
-        `)
-        .eq('id', id)
-        .single();
-      if (!error && data) {
-        quote = data;
-      }
-    } catch (e) {
-      console.error('Error fetching quote for PDF:', e);
-    }
-  }
+  const [quote, showroom] = await Promise.all([
+    dbGetQuoteById(id),
+    dbGetShowroomBySlug(),
+  ]);
 
   if (!quote) {
     return NextResponse.json({ error: 'Quote not found' }, { status: 404 });
@@ -44,12 +26,13 @@ export async function GET(
     const payload = formatQuoteToPdfPayload(quote);
     const pdfBytes = await generateQuotePdfBytes(payload);
     const shortRef = (quote.id || 'REF00000').slice(0, 8).toUpperCase();
+    const filePrefix = (showroom.name || 'Showroom').replace(/[^a-zA-Z0-9]+/g, '_');
 
     return new Response(Buffer.from(pdfBytes), {
       status: 200,
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `inline; filename="Alishan_Furnitures_Quote_${shortRef}.pdf"`,
+        'Content-Disposition': `inline; filename="${filePrefix}_Quote_${shortRef}.pdf"`,
         'Cache-Control': 'no-store, max-age=0',
       },
     });

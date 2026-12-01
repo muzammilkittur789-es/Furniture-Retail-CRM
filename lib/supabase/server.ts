@@ -1,15 +1,40 @@
 import { createClient } from "@supabase/supabase-js";
 
+export function normalizeSupabaseUrl(rawUrl?: string): string {
+  if (!rawUrl) return "";
+  let cleaned = rawUrl.trim();
+  // Automatically strip /rest/v1 or trailing slashes if pasted from API Docs
+  cleaned = cleaned.replace(/\/rest\/v1\/?$/i, "").replace(/\/+$/, "");
+  return cleaned;
+}
+
 export function isSupabaseConfigured(): boolean {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  return Boolean(
+  const url = normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() || "";
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || "";
+
+  const hasValidUrl = Boolean(
     url &&
-    key &&
-    !url.includes("placeholder") &&
-    !url.includes("your-project-id") &&
-    url.startsWith("https://")
+      !url.includes("placeholder") &&
+      !url.includes("your-project-id") &&
+      url.startsWith("https://")
   );
+  const hasValidAnon = Boolean(
+    anonKey && !anonKey.includes("placeholder") && !anonKey.includes("your-anon-key")
+  );
+
+  // On the server (Node), require a real SUPABASE_SERVICE_ROLE_KEY so placeholder env does not break local mode
+  if (typeof window === "undefined") {
+    const hasValidService = Boolean(
+      serviceKey &&
+        !serviceKey.includes("PASTE_YOUR") &&
+        !serviceKey.includes("your-service-role-key") &&
+        !serviceKey.includes("placeholder")
+    );
+    return hasValidUrl && hasValidAnon && hasValidService;
+  }
+
+  return hasValidUrl && hasValidAnon;
 }
 
 export function createServerClient() {
@@ -45,22 +70,23 @@ export function createServerClient() {
     } as any;
   }
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const supabaseUrl = normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
   const supabaseKey =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+    process.env.SUPABASE_SERVICE_ROLE_KEY!.trim() ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!.trim();
 
   return createClient(supabaseUrl, supabaseKey, {
     auth: {
       persistSession: false,
+      autoRefreshToken: false,
     },
     global: {
       fetch: (url, options = {}) => {
-        // Enforce a strict 1500ms timeout so external networks never freeze the floor tablet
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 1500);
+        const timeoutId = setTimeout(() => controller.abort(), 5000);
         return fetch(url, {
           ...options,
+          cache: "no-store",
           signal: controller.signal,
         }).finally(() => clearTimeout(timeoutId));
       },

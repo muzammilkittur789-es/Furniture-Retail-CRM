@@ -1,7 +1,18 @@
 import Link from 'next/link';
-import { Tablet, LayoutDashboard, ArrowRight, Sparkles, PhoneCall, ShieldCheck } from 'lucide-react';
+import { Tablet, LayoutDashboard, ArrowRight, Sparkles, Clock } from 'lucide-react';
+import { dbGetShowroomBySlug, evaluateShowroomAccess } from '@/lib/store/db';
+import { SubscriptionLockScreen } from '@/components/common/subscription-lock-screen';
 
-export default function RootHomePage() {
+export const dynamic = 'force-dynamic';
+
+export default async function RootHomePage() {
+  const showroom = await dbGetShowroomBySlug();
+  const access = evaluateShowroomAccess(showroom);
+
+  if (!access.isAllowed) {
+    return <SubscriptionLockScreen showroom={showroom} reason={access.reason} />;
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 via-indigo-50/20 to-slate-50 text-slate-900 flex flex-col justify-between p-4 sm:p-12 relative overflow-hidden font-sans">
       {/* Background Soft Blobs */}
@@ -12,24 +23,31 @@ export default function RootHomePage() {
       <header className="relative z-10 max-w-6xl w-full mx-auto flex items-center justify-between border-b border-slate-200/80 pb-4 sm:pb-6 gap-3">
         <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
           <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white flex items-center justify-center font-display text-base sm:text-xl font-bold shadow-md shadow-indigo-600/20 shrink-0">
-            AF
+            {showroom.short_code}
           </div>
           <div className="min-w-0">
             <span className="font-display text-base sm:text-2xl font-bold tracking-tight text-slate-900 block leading-tight truncate">
-              Alishan Furnitures
+              {showroom.name}
             </span>
             <span className="text-[10px] sm:text-xs text-indigo-600 font-semibold tracking-wide block truncate">
               Showroom Management OS
             </span>
           </div>
         </div>
+
+        {showroom.subscription_status === 'trial' && access.daysRemaining !== undefined && (
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold shrink-0">
+            <Clock className="w-3.5 h-3.5 text-amber-600" />
+            <span>Trial: {access.daysRemaining}d left</span>
+          </div>
+        )}
       </header>
 
       {/* Central Selection Section */}
       <main className="relative z-10 max-w-4xl w-full mx-auto my-12 text-center">
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-indigo-200 text-xs font-semibold text-indigo-700 mb-6 shadow-sm">
           <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
-          <span>Welcome to Alishan Furnitures</span>
+          <span>Welcome to {showroom.name}</span>
         </div>
 
         <h1 className="text-4xl sm:text-6xl font-display font-extrabold tracking-tight text-slate-900 mb-4 leading-tight">
@@ -90,7 +108,7 @@ export default function RootHomePage() {
 
       {/* Footer */}
       <footer className="relative z-10 max-w-6xl w-full mx-auto border-t border-slate-200/80 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
-        <p>© 2026 Alishan Furnitures • Showroom Operating System</p>
+        <p>© {new Date().getFullYear()} {showroom.name} • Showroom Operating System</p>
         <p className="text-[11px] text-slate-400 font-mono">Internal Store Terminal • Authorized Personnel Only</p>
       </footer>
     </div>

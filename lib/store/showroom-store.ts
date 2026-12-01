@@ -7,6 +7,8 @@ import {
   DiscountType,
   QuoteStatus,
   StaffMember,
+  ShowroomConfig,
+  SubscriptionStatus,
 } from '@/lib/types/database';
 
 export type { StaffMember } from '@/lib/types/database';
@@ -67,6 +69,7 @@ export interface StoredQuote {
 
 // In-memory persistent server cache (persists across requests during server runtime)
 declare global {
+  var __ALISHAN_SHOWROOMS_STORE__: ShowroomConfig[] | undefined;
   var __ALISHAN_STAFF_STORE__: StaffMember[] | undefined;
   var __ALISHAN_PRODUCT_HOLDS__: ProductHold[] | undefined;
   var __ALISHAN_PRODUCTS_STORE__: Product[] | undefined;
@@ -76,6 +79,7 @@ declare global {
 
 export interface ShowroomDatabaseSchema {
   version: number;
+  showrooms?: ShowroomConfig[];
   products: Product[];
   staff: StaffMember[];
   quotes: StoredQuote[];
@@ -134,7 +138,8 @@ export function saveDatabaseToDisk(): boolean {
       fs.mkdirSync(dataDir, { recursive: true });
     }
     const payload: ShowroomDatabaseSchema = {
-      version: 1,
+      version: 2,
+      showrooms: global.__ALISHAN_SHOWROOMS_STORE__ || DEFAULT_SHOWROOMS,
       products: global.__ALISHAN_PRODUCTS_STORE__ || DEFAULT_PRODUCTS,
       staff: global.__ALISHAN_STAFF_STORE__ || DEFAULT_STAFF,
       quotes: global.__ALISHAN_QUOTES_STORE__ || DEFAULT_QUOTES,
@@ -171,6 +176,9 @@ export function loadDatabaseFromDisk(force: boolean = false): boolean {
     if (!content || !content.trim()) return false;
     const parsed = JSON.parse(content) as Partial<ShowroomDatabaseSchema>;
     if (parsed) {
+      if (Array.isArray(parsed.showrooms) && parsed.showrooms.length > 0) {
+        global.__ALISHAN_SHOWROOMS_STORE__ = parsed.showrooms;
+      }
       if (Array.isArray(parsed.products) && parsed.products.length > 0) {
         global.__ALISHAN_PRODUCTS_STORE__ = parsed.products;
       }
@@ -197,6 +205,9 @@ export function loadDatabaseFromDisk(force: boolean = false): boolean {
 
 export function initStoresIfNeeded(): void {
   loadDatabaseFromDisk();
+  if (!global.__ALISHAN_SHOWROOMS_STORE__ || global.__ALISHAN_SHOWROOMS_STORE__.length === 0) {
+    global.__ALISHAN_SHOWROOMS_STORE__ = [...DEFAULT_SHOWROOMS];
+  }
   if (!global.__ALISHAN_STAFF_STORE__ || global.__ALISHAN_STAFF_STORE__.length === 0) {
     global.__ALISHAN_STAFF_STORE__ = [...DEFAULT_STAFF];
   }
@@ -213,6 +224,25 @@ export function initStoresIfNeeded(): void {
     global.__ALISHAN_PRODUCT_HOLDS__ = [];
   }
 }
+
+const DEFAULT_SHOWROOMS: ShowroomConfig[] = [
+  {
+    id: 'alishan-showroom-001',
+    slug: 'alishan',
+    name: 'Alishan Furnitures',
+    short_code: 'AF',
+    tagline: 'Luxury Living • Dining • Bedroom Collections',
+    address: 'Old Hubli Road, Karnataka',
+    phone: '7676482481',
+    whatsapp_number: '7676482481',
+    owner_name: 'Muzammil (Owner)',
+    subscription_status: 'active',
+    trial_ends_at: null,
+    plan_ends_at: null,
+    plan_name: 'Flagship Showroom Demo',
+    created_at: '2026-11-01T10:00:00.000Z',
+  },
+];
 
 const DEFAULT_STAFF: StaffMember[] = [
   {
@@ -2407,4 +2437,115 @@ export function closeQuoteAndDeductInventory(
 
   return { success: true, affectedProducts: affected };
 }
+
+/* =====================================================================
+ * MULTI-SHOWROOM SAAS STORE HELPERS (LOCAL FALLBACK & TEST MODE)
+ * ===================================================================== */
+
+export const DEFAULT_ALISHAN_SHOWROOM_ID = 'alishan-showroom-001';
+
+export function getAllShowroomsFromStore(): ShowroomConfig[] {
+  initStoresIfNeeded();
+  return global.__ALISHAN_SHOWROOMS_STORE__ || DEFAULT_SHOWROOMS;
+}
+
+export function getShowroomBySlugFromStore(slug: string): ShowroomConfig | null {
+  const clean = (slug || 'alishan').trim().toLowerCase();
+  const list = getAllShowroomsFromStore();
+  return list.find((s) => s.slug.toLowerCase() === clean) || list[0] || null;
+}
+
+export function getShowroomByIdFromStore(id: string): ShowroomConfig | null {
+  const list = getAllShowroomsFromStore();
+  return list.find((s) => s.id === id) || list[0] || null;
+}
+
+export function createShowroomInStore(input: {
+  slug: string;
+  name: string;
+  short_code?: string;
+  tagline?: string;
+  address?: string;
+  phone: string;
+  whatsapp_number?: string;
+  owner_name: string;
+  owner_pin?: string;
+  trial_days?: number;
+  subscription_status?: SubscriptionStatus;
+}): { showroom: ShowroomConfig; ownerStaff: StaffMember } {
+  initStoresIfNeeded();
+  const cleanSlug = input.slug
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '') || `showroom-${Date.now().toString().slice(-4)}`;
+
+  const showroomId = `sr-${cleanSlug}-${Date.now().toString(36)}`;
+  const words = input.name.trim().split(/\s+/);
+  const derivedCode =
+    input.short_code?.trim().toUpperCase().slice(0, 3) ||
+    (words.length >= 2
+      ? (words[0][0] + words[1][0]).toUpperCase()
+      : input.name.trim().slice(0, 2).toUpperCase()) ||
+    'SR';
+
+  const trialDays = Math.max(1, Math.min(365, input.trial_days ?? 14));
+  const status: SubscriptionStatus = input.subscription_status || 'trial';
+  const trialEndsAt =
+    status === 'trial'
+      ? new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000).toISOString()
+      : null;
+
+  const showroom: ShowroomConfig = {
+    id: showroomId,
+    slug: cleanSlug,
+    name: input.name.trim(),
+    short_code: derivedCode,
+    tagline: input.tagline?.trim() || 'Luxury Living • Dining • Bedroom Collections',
+    address: input.address?.trim() || 'Showroom Main Branch',
+    phone: input.phone.replace(/\D/g, '').slice(-10) || input.phone,
+    whatsapp_number: (input.whatsapp_number || input.phone).replace(/\D/g, '').slice(-10),
+    owner_name: input.owner_name.trim(),
+    subscription_status: status,
+    trial_ends_at: trialEndsAt,
+    plan_ends_at: null,
+    plan_name: status === 'trial' ? `${trialDays}-Day Free Trial` : 'Standard Monthly Plan',
+    created_at: new Date().toISOString(),
+  };
+
+  const currentShowrooms = global.__ALISHAN_SHOWROOMS_STORE__ || [...DEFAULT_SHOWROOMS];
+  global.__ALISHAN_SHOWROOMS_STORE__ = [...currentShowrooms, showroom];
+
+  const ownerStaff: StaffMember = {
+    id: `staff-owner-${Date.now().toString(36)}`,
+    showroom_id: showroomId,
+    name: `${input.owner_name.trim()} (Owner)`,
+    pin: (input.owner_pin || '1234').trim(),
+    role: 'admin',
+    is_active: true,
+    created_at: new Date().toISOString(),
+  };
+
+  const currentStaff = global.__ALISHAN_STAFF_STORE__ || [...DEFAULT_STAFF];
+  global.__ALISHAN_STAFF_STORE__ = [...currentStaff, ownerStaff];
+
+  saveDatabaseToDisk();
+  return { showroom, ownerStaff };
+}
+
+export function updateShowroomInStore(
+  showroomId: string,
+  updates: Partial<ShowroomConfig>
+): ShowroomConfig | null {
+  initStoresIfNeeded();
+  const list = global.__ALISHAN_SHOWROOMS_STORE__ || [...DEFAULT_SHOWROOMS];
+  const idx = list.findIndex((s) => s.id === showroomId);
+  if (idx === -1) return null;
+
+  list[idx] = { ...list[idx], ...updates };
+  global.__ALISHAN_SHOWROOMS_STORE__ = list;
+  saveDatabaseToDisk();
+  return list[idx];
+}
+
 

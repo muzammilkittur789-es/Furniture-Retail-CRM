@@ -43,8 +43,28 @@ export interface StaffSession {
   role: StaffRole;
 }
 
+export type SubscriptionStatus = 'trial' | 'active' | 'paused';
+
+export interface ShowroomConfig {
+  id: string;
+  slug: string;
+  name: string;
+  short_code: string;
+  tagline: string;
+  address: string;
+  phone: string;
+  whatsapp_number: string;
+  owner_name: string;
+  subscription_status: SubscriptionStatus;
+  trial_ends_at: string | null;
+  plan_ends_at?: string | null;
+  plan_name: string;
+  created_at?: string;
+}
+
 export interface StaffMember {
   id: string;
+  showroom_id?: string;
   name: string;
   pin: string;
   role: StaffRole;

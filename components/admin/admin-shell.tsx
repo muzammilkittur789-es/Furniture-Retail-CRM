@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { StaffSession } from '@/lib/types/database';
+import { StaffSession, ShowroomConfig } from '@/lib/types/database';
 import { AdminPinModal } from './admin-pin-modal';
 import { LiveClock } from '@/components/common/live-clock';
 import {
@@ -21,6 +21,7 @@ import {
 
 interface AdminShellProps {
   children: React.ReactNode;
+  showroom?: ShowroomConfig;
 }
 
 const NAV_ITEMS = [
@@ -41,7 +42,9 @@ const NAV_ITEMS = [
   },
 ];
 
-export function AdminShell({ children }: AdminShellProps) {
+export function AdminShell({ children, showroom }: AdminShellProps) {
+  const showroomName = showroom?.name || 'Alishan Furnitures';
+  const showroomCode = showroom?.short_code || 'AF';
   const pathname = usePathname();
   const [adminSession, setAdminSession] = useState<StaffSession | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
@@ -93,11 +96,11 @@ export function AdminShell({ children }: AdminShellProps) {
       <div className="md:hidden bg-slate-900 text-white border-b border-slate-800 px-4 py-3 flex items-center justify-between sticky top-0 z-40">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white flex items-center justify-center font-display text-xs font-bold shadow-xs">
-            AF
+            {showroomCode}
           </div>
           <div>
             <span className="font-display font-bold text-white text-sm block leading-none">
-              Alishan Furnitures
+              {showroomName}
             </span>
             <span className="text-[10px] text-indigo-400 font-semibold block">
               Owner Dashboard
@@ -131,16 +134,16 @@ export function AdminShell({ children }: AdminShellProps) {
         <div className="p-6">
           {/* Logo & Mobile Close Button */}
           <div className="flex items-center justify-between pb-5 border-b border-slate-800">
-            <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white flex items-center justify-center font-display text-base font-bold shadow-md shadow-indigo-600/30">
-                AF
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white flex items-center justify-center font-display text-base font-bold shadow-md shadow-indigo-600/30 shrink-0">
+                {showroomCode}
               </div>
-              <div>
-                <h1 className="font-display text-lg font-bold tracking-wide text-white leading-none">
-                  ALISHAN
+              <div className="min-w-0">
+                <h1 className="font-display text-base font-bold tracking-wide text-white leading-tight truncate">
+                  {showroomName}
                 </h1>
-                <span className="text-[10px] uppercase tracking-[0.2em] text-indigo-400 font-bold block mt-1">
-                  Furnitures • Owner
+                <span className="text-[10px] uppercase tracking-[0.2em] text-indigo-400 font-bold block mt-0.5">
+                  Showroom Owner
                 </span>
               </div>
             </div>
