@@ -52,3 +52,33 @@ export function isLeadActiveForMorningShift(
   return true;
 }
 
+/**
+ * Extracts a clean 10-digit Indian mobile number, or returns null if absent/placeholder.
+ */
+export function extractValidIndianPhone(raw?: string | null): string | null {
+  if (!raw) return null;
+  let clean = raw.replace(/\D/g, '');
+  if (clean.startsWith('91') && clean.length === 12) clean = clean.slice(2);
+  else if (clean.startsWith('0') && clean.length === 11) clean = clean.slice(1);
+  if (/^[6-9]\d{9}$/.test(clean)) return clean;
+  return null;
+}
+
+/**
+ * Detects whether a quote/order record is a direct walk-in showroom sale.
+ */
+export function isWalkInSaleRecord(record: {
+  id?: string;
+  customer_whatsapp?: string;
+  itemsSummary?: string;
+  orderNotes?: string;
+}): boolean {
+  if (record.id?.startsWith('walkin-')) return true;
+  if (record.customer_whatsapp === 'Direct Showroom Sale') return true;
+  if (record.itemsSummary?.toLowerCase().includes('direct sale')) return true;
+  if (record.itemsSummary?.toLowerCase().includes('walk-in')) return true;
+  if (record.orderNotes?.toLowerCase().includes('walk-in')) return true;
+  return false;
+}
+
+

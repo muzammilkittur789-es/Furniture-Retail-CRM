@@ -837,10 +837,16 @@ export async function generateQuotePdfBytes(data: QuotePdfPayload): Promise<Uint
     color: colorNavy,
   });
 
-  const last4 = data.customerWhatsapp.slice(-4);
+  const cleanDigits = (data.customerWhatsapp || '').replace(/\D/g, '');
+  const hasPhone = cleanDigits.length >= 10;
+  const last4 = cleanDigits.slice(-4);
   const forCustomer = data.customerName?.trim()
-    ? `${data.customerName.trim()} (WhatsApp: ••••${last4})`
-    : `WhatsApp ending in ••••${last4}`;
+    ? hasPhone
+      ? `${data.customerName.trim()} (WhatsApp: ••••${last4})`
+      : data.customerName.trim()
+    : hasPhone
+    ? `WhatsApp ending in ••••${last4}`
+    : 'Showroom Walk-in Customer';
   const footerSubText = `This quote was prepared for ${forCustomer}. Please contact us if you need any assistance.`;
   page.drawText(footerSubText, {
     x: margin + (contentWidth - fontRegular.widthOfTextAtSize(footerSubText, 8)) / 2,

@@ -234,15 +234,32 @@ export function SalesFloorClient({
 
   // Direct Walk-In Sale (Purchase without a Quote)
   const [directSaleProduct, setDirectSaleProduct] = useState<Product | null>(null);
+  const [walkInCustomerName, setWalkInCustomerName] = useState('');
+  const [walkInCustomerPhone, setWalkInCustomerPhone] = useState('');
+  const [walkInError, setWalkInError] = useState('');
   const [isDirectSalePending, startDirectSaleTransition] = useTransition();
   const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   const handleConfirmDirectSale = () => {
     if (!directSaleProduct) return;
+    if (!walkInCustomerName.trim()) {
+      setWalkInError('Please enter the walk-in customer name.');
+      return;
+    }
+    setWalkInError('');
     const target = directSaleProduct;
+    const custName = walkInCustomerName.trim();
+    const custPhone = walkInCustomerPhone.trim();
 
     startDirectSaleTransition(async () => {
-      const res = await directMarkProductSoldAction(target.id, 1, activeStaff?.id, activeStaff?.name);
+      const res = await directMarkProductSoldAction(
+        target.id,
+        1,
+        activeStaff?.id,
+        activeStaff?.name,
+        custName,
+        custPhone
+      );
       if (res.success) {
         if (res.isSoldOut) {
           // If completely sold out, remove from available products on floor
@@ -265,6 +282,9 @@ export function SalesFloorClient({
           });
         }
         setDirectSaleProduct(null);
+        setWalkInCustomerName('');
+        setWalkInCustomerPhone('');
+        setWalkInError('');
         setTimeout(() => setToastMessage(null), 4000);
       } else {
         alert(res.error || 'Failed to record direct sale.');
@@ -824,6 +844,43 @@ export function SalesFloorClient({
               as sold to a direct walk-in customer?
             </p>
 
+            <div className="space-y-3 mb-4 text-left">
+              <div>
+                <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                  Customer Name <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={walkInCustomerName}
+                  onChange={(e) => {
+                    setWalkInCustomerName(e.target.value);
+                    if (walkInError) setWalkInError('');
+                  }}
+                  placeholder="e.g. Imran Khan"
+                  autoFocus
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                  Phone Number <span className="text-slate-400 font-normal">(optional, 10 digits)</span>
+                </label>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  value={walkInCustomerPhone}
+                  onChange={(e) => setWalkInCustomerPhone(e.target.value)}
+                  placeholder="e.g. 9876543210"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
+                />
+              </div>
+
+              {walkInError && (
+                <p className="text-xs font-semibold text-rose-600">{walkInError}</p>
+              )}
+            </div>
+
             <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1.5 mb-6 text-left">
               <div className="flex justify-between items-center">
                 <span className="text-slate-500">Current Stock:</span>
@@ -846,7 +903,12 @@ export function SalesFloorClient({
               <button
                 type="button"
                 disabled={isDirectSalePending}
-                onClick={() => setDirectSaleProduct(null)}
+                onClick={() => {
+                  setDirectSaleProduct(null);
+                  setWalkInCustomerName('');
+                  setWalkInCustomerPhone('');
+                  setWalkInError('');
+                }}
                 className="flex-1 py-2.5 px-3 sm:px-4 rounded-xl sm:rounded-2xl border border-slate-200 text-slate-700 font-semibold text-xs hover:bg-slate-100 transition whitespace-nowrap text-center"
               >
                 Cancel

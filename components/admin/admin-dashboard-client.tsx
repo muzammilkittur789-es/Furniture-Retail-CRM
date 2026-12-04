@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import Image from 'next/image';
-import { formatINR } from '@/lib/utils';
+import { formatINR, extractValidIndianPhone, isWalkInSaleRecord } from '@/lib/utils';
 import { PendingQuotesTable, PendingQuoteRow } from './pending-quotes-table';
 import { ExportReportModal } from './export-report-modal';
 import type { StaffMember } from '@/lib/types/database';
@@ -456,10 +456,16 @@ export function AdminDashboardClient({ quotes, staffList = [] }: AdminDashboardC
                                 <span>•</span>
                               </>
                             )}
-                            <span className="flex items-center gap-1 font-mono text-[11px]">
-                              <Phone className="w-3 h-3 text-emerald-600" />
-                              +91 {item.customer_whatsapp}
-                            </span>
+                            {extractValidIndianPhone(item.customer_whatsapp) ? (
+                              <span className="flex items-center gap-1 font-mono text-[11px]">
+                                <Phone className="w-3 h-3 text-emerald-600" />
+                                +91 {extractValidIndianPhone(item.customer_whatsapp)}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 uppercase">
+                                Walk-In Sale
+                              </span>
+                            )}
                             <span>•</span>
                             <span className="text-slate-600 font-medium">By {item.staffName}</span>
                           </div>

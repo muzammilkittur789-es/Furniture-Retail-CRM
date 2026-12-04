@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
-import { formatINR } from '@/lib/utils';
+import { formatINR, extractValidIndianPhone, isWalkInSaleRecord } from '@/lib/utils';
 import {
   FileText,
   X,
@@ -165,8 +165,17 @@ export function QuotePdfModal({ quote, onClose }: QuotePdfModalProps) {
               </div>
               <p className="text-[11px] sm:text-xs text-slate-500 truncate mt-0.5 flex items-center gap-1.5">
                 <span className="font-bold text-slate-700">{quote.customer_name || 'Walk-in Customer'}</span>
-                <span>•</span>
-                <span className="font-mono">+91 {quote.customer_whatsapp}</span>
+                {extractValidIndianPhone(quote.customer_whatsapp) ? (
+                  <>
+                    <span>•</span>
+                    <span className="font-mono">+91 {extractValidIndianPhone(quote.customer_whatsapp)}</span>
+                  </>
+                ) : isWalkInSaleRecord(quote) ? (
+                  <>
+                    <span>•</span>
+                    <span className="font-semibold text-emerald-700">Walk-In Sale</span>
+                  </>
+                ) : null}
                 <span>•</span>
                 <span>By {quote.staffName}</span>
               </p>
@@ -305,13 +314,19 @@ export function QuotePdfModal({ quote, onClose }: QuotePdfModalProps) {
                     <p className="font-bold text-slate-900 text-sm">
                       {quote.customer_name || 'Walk-in Customer'}
                     </p>
-                    <a
-                      href={`tel:+91${quote.customer_whatsapp.replace(/\D/g, '')}`}
-                      className="inline-flex items-center gap-1 font-mono text-indigo-700 hover:text-indigo-900 font-semibold mt-0.5"
-                    >
-                      <Phone className="w-3 h-3 text-indigo-600" />
-                      +91 {quote.customer_whatsapp}
-                    </a>
+                    {extractValidIndianPhone(quote.customer_whatsapp) ? (
+                      <a
+                        href={`tel:+91${extractValidIndianPhone(quote.customer_whatsapp)}`}
+                        className="inline-flex items-center gap-1 font-mono text-indigo-700 hover:text-indigo-900 font-semibold mt-0.5"
+                      >
+                        <Phone className="w-3 h-3 text-indigo-600" />
+                        +91 {extractValidIndianPhone(quote.customer_whatsapp)}
+                      </a>
+                    ) : (
+                      <span className="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 uppercase mt-1">
+                        Walk-In Sale
+                      </span>
+                    )}
                   </div>
 
                   <div className="sm:text-right">
@@ -437,7 +452,7 @@ export function QuotePdfModal({ quote, onClose }: QuotePdfModalProps) {
                 <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-500">
                   <div className="flex items-center gap-1.5 text-emerald-700 font-medium">
                     <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Halal Financials: Zero Interest, Fixed Net Price</span>
+                    <span>5-Year Warranty Guarantee</span>
                   </div>
                   <div className="flex items-center gap-1.5 text-indigo-700 font-medium">
                     <Truck className="w-4 h-4 text-indigo-600 shrink-0" />

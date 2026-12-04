@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useTransition } from 'react';
 import Link from 'next/link';
-import { formatINR } from '@/lib/utils';
+import { formatINR, extractValidIndianPhone, isWalkInSaleRecord } from '@/lib/utils';
 import { updateQuoteStatus, assignQuoteToStaffAction } from '@/app/(admin)/admin/actions';
 import type { StaffMember, QuoteStatus, DiscountType } from '@/lib/types/database';
 import { QuotePdfModal } from './quote-pdf-modal';
@@ -230,27 +230,36 @@ export function PendingQuotesTable({
             minute: '2-digit',
           });
           const isThisUpdating = updatingId === q.id && isPending;
+          const validPhone = extractValidIndianPhone(q.customer_whatsapp);
+          const isWalkIn = isWalkInSaleRecord(q);
 
           return (
             <div
               key={q.id}
-              className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm space-y-3"
+              className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm space-y-3 overflow-hidden"
             >
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span className="text-xs font-bold text-slate-900 block truncate mb-0.5">
-                    👤 {q.customer_name || 'Walk-in Customer'}
-                  </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
+                    <span className="text-xs font-bold text-slate-900 truncate">
+                      👤 {q.customer_name || 'Walk-in Customer'}
+                    </span>
+                    {isWalkIn && (
+                      <span className="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 uppercase tracking-wide shrink-0">
+                        Walk-In Sale
+                      </span>
+                    )}
+                  </div>
                   <span className="text-lg font-display font-extrabold text-slate-900 block leading-tight">
                     {formatINR(q.final_price)}
                   </span>
                   <div className="flex items-center gap-1.5 text-[11px] text-slate-400 mt-0.5 font-medium">
-                    <Calendar className="w-3 h-3" />
+                    <Calendar className="w-3 h-3 shrink-0" />
                     <span>{formattedDate}</span>
                   </div>
                 </div>
 
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
                   {q.itemsCount} {q.itemsCount === 1 ? 'item' : 'items'}
                 </span>
               </div>
@@ -283,7 +292,7 @@ export function PendingQuotesTable({
 
               {/* Assign Follow-Up Salesperson Dropdown on Mobile */}
               <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
-                <span className="text-slate-500 font-semibold flex items-center gap-1">
+                <span className="text-slate-500 font-semibold flex items-center gap-1 shrink-0">
                   <User className="w-3.5 h-3.5 text-indigo-600" />
                   Assign:
                 </span>
@@ -291,7 +300,7 @@ export function PendingQuotesTable({
                   disabled={isThisUpdating}
                   value={q.staffName}
                   onChange={(e) => handleAssignStaff(q, e.target.value)}
-                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer max-w-[65%] truncate"
                   title="Assign which salesperson follows up"
                 >
                   {staffOptions.map((s) => (
@@ -302,22 +311,28 @@ export function PendingQuotesTable({
                 </select>
               </div>
 
-              {/* Action Buttons: Direct Call to Customer & Status Selector */}
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-                <a
-                  href={`tel:+91${q.customer_whatsapp.replace(/\D/g, '')}`}
-                  className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-indigo-800 bg-indigo-50 hover:bg-indigo-100 active:scale-95 px-3 py-1.5 rounded-xl border border-indigo-200 transition shadow-2xs shrink-0"
-                  title={`Call +91 ${q.customer_whatsapp}`}
-                >
-                  <Phone className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                  <span>Call +91 {q.customer_whatsapp}</span>
-                </a>
+              {/* Action Buttons: Direct Call to Customer (when valid phone) & Status Selector */}
+              <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                {validPhone ? (
+                  <a
+                    href={`tel:+91${validPhone}`}
+                    className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-indigo-800 bg-indigo-50 hover:bg-indigo-100 active:scale-95 px-2.5 py-1.5 rounded-xl border border-indigo-200 transition shadow-2xs min-w-0 max-w-full truncate"
+                    title={`Call +91 ${validPhone}`}
+                  >
+                    <Phone className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                    <span className="truncate">+91 {validPhone}</span>
+                  </a>
+                ) : (
+                  <span className="inline-flex items-center text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1.5 rounded-xl border border-emerald-200 shrink-0">
+                    Walk-In Sale
+                  </span>
+                )}
 
                 <select
                   disabled={isThisUpdating}
                   value={q.status}
                   onChange={(e) => handleStatusChange(q.id, e.target.value as QuoteStatus)}
-                  className={`text-xs font-semibold rounded-xl px-2.5 py-1.5 focus:outline-none cursor-pointer border shadow-2xs ${
+                  className={`text-xs font-semibold rounded-xl px-2.5 py-1.5 focus:outline-none cursor-pointer border shadow-2xs shrink-0 max-w-full ${
                     q.status === 'pending'
                       ? 'bg-amber-50 text-amber-800 border-amber-200'
                       : q.status === 'contacted'
@@ -362,6 +377,8 @@ export function PendingQuotesTable({
                 });
 
                 const isThisUpdating = updatingId === q.id && isPending;
+                const validPhone = extractValidIndianPhone(q.customer_whatsapp);
+                const isWalkIn = isWalkInSaleRecord(q);
 
                 return (
                   <tr key={q.id} className="hover:bg-slate-50/70 transition-colors group">
@@ -374,17 +391,30 @@ export function PendingQuotesTable({
 
                     <td className="py-3 px-3 lg:px-4 whitespace-nowrap">
                       <div className="flex flex-col gap-1 items-start">
-                        <span className="font-bold text-xs text-slate-900 leading-tight">
-                          {q.customer_name || 'Walk-in Customer'}
-                        </span>
-                        <a
-                          href={`tel:+91${q.customer_whatsapp.replace(/\D/g, '')}`}
-                          className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-2 py-0.5 rounded-lg border border-indigo-200/80 transition shadow-2xs"
-                          title={`Call customer directly at +91 ${q.customer_whatsapp}`}
-                        >
-                          <Phone className="w-3 h-3 text-indigo-600 shrink-0" />
-                          <span>+91 {q.customer_whatsapp}</span>
-                        </a>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-xs text-slate-900 leading-tight">
+                            {q.customer_name || 'Walk-in Customer'}
+                          </span>
+                          {isWalkIn && (
+                            <span className="inline-flex items-center text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 uppercase tracking-wide">
+                              Walk-In Sale
+                            </span>
+                          )}
+                        </div>
+                        {validPhone ? (
+                          <a
+                            href={`tel:+91${validPhone}`}
+                            className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-2 py-0.5 rounded-lg border border-indigo-200/80 transition shadow-2xs"
+                            title={`Call customer directly at +91 ${validPhone}`}
+                          >
+                            <Phone className="w-3 h-3 text-indigo-600 shrink-0" />
+                            <span>+91 {validPhone}</span>
+                          </a>
+                        ) : (
+                          <span className="text-[11px] text-slate-400 font-medium">
+                            Direct Showroom Counter
+                          </span>
+                        )}
                       </div>
                     </td>
 

@@ -343,7 +343,9 @@ export async function directMarkProductSoldAction(
   productId: string,
   quantityToDeduct: number = 1,
   staffId?: string,
-  staffName?: string
+  staffName?: string,
+  customerName?: string,
+  customerPhone?: string
 ): Promise<{
   success: boolean;
   remainingStock?: number;
@@ -366,6 +368,16 @@ export async function directMarkProductSoldAction(
     const walkInQuoteId = `walkin-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const activeStaffId = staffId || 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22';
     const activeStaffName = staffName || 'Showroom Staff';
+    const cleanCustomerName = customerName?.trim() ? customerName.trim().slice(0, 80) : 'Walk-In Customer';
+
+    let cleanWhatsapp = '';
+    if (customerPhone) {
+      let digits = customerPhone.replace(/\D/g, '');
+      if (digits.startsWith('91') && digits.length === 12) digits = digits.slice(2);
+      else if (digits.startsWith('0') && digits.length === 11) digits = digits.slice(1);
+      if (/^[6-9]\d{9}$/.test(digits)) cleanWhatsapp = digits;
+    }
+
     const nowIso = new Date().toISOString();
 
     await dbSaveQuoteAndFollowUp(
@@ -373,8 +385,8 @@ export async function directMarkProductSoldAction(
         id: walkInQuoteId,
         created_at: nowIso,
         updated_at: nowIso,
-        customer_name: 'Walk-In Customer',
-        customer_whatsapp: 'Direct Showroom Sale',
+        customer_name: cleanCustomerName,
+        customer_whatsapp: cleanWhatsapp,
         subtotal: saleAmount,
         discount_type: 'flat',
         discount_value: 0,
@@ -383,7 +395,7 @@ export async function directMarkProductSoldAction(
         order_notes: `Direct Walk-In Floor Purchase (${cleanQty} unit)`,
         status: 'closed',
         staffName: activeStaffName,
-        itemsSummary: `${product.name} (Direct Sale)`,
+        itemsSummary: `${product.name} (Walk-In Sale)`,
         itemsCount: cleanQty,
         staff: {
           id: activeStaffId,
