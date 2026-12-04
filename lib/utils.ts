@@ -81,4 +81,48 @@ export function isWalkInSaleRecord(record: {
   return false;
 }
 
+/**
+ * Shared server/client financial calculation for quotes & walk-in sales.
+ */
+export function computeShowroomFinancials(
+  subtotal: number,
+  discountType: 'percentage' | 'flat',
+  discountValue: number,
+  advanceDeposit?: number
+): {
+  subtotal: number;
+  discountValue: number;
+  discountAmount: number;
+  finalPrice: number;
+  advanceDeposit: number;
+  balanceDue: number;
+} {
+  const safeSubtotal = Math.max(0, Number(subtotal) || 0);
+  const safeDiscountVal = Math.max(0, Number(discountValue) || 0);
+
+  let discountAmount = 0;
+  if (discountType === 'percentage') {
+    const clampedPct = Math.min(100, safeDiscountVal);
+    discountAmount = Math.round(safeSubtotal * (clampedPct / 100));
+  } else {
+    discountAmount = Math.min(safeSubtotal, safeDiscountVal);
+  }
+
+  const finalPrice = Math.max(0, safeSubtotal - discountAmount);
+  const safeAdvance = advanceDeposit
+    ? Math.min(finalPrice, Math.max(0, Number(advanceDeposit) || 0))
+    : 0;
+  const balanceDue = Math.max(0, finalPrice - safeAdvance);
+
+  return {
+    subtotal: safeSubtotal,
+    discountValue: safeDiscountVal,
+    discountAmount,
+    finalPrice,
+    advanceDeposit: safeAdvance,
+    balanceDue,
+  };
+}
+
+
 

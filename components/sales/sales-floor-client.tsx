@@ -8,6 +8,7 @@ import { PinPadModal } from '@/components/sales/pin-pad-modal';
 import { ProductGrid } from '@/components/sales/product-grid';
 import { QuoteCart } from '@/components/sales/quote-cart';
 import { SalesmanFollowupsView } from '@/components/sales/salesman-followups-view';
+import { WalkInSaleModal, WalkInSaleSubmitPayload } from '@/components/sales/walk-in-sale-modal';
 import { addProductStockAction, directMarkProductSoldAction } from '@/app/(sales)/sales/actions';
 import { formatINR, isLeadActiveForMorningShift } from '@/lib/utils';
 import { Lock, ShoppingBag, ChevronUp, Armchair, PhoneCall, Plus, Camera, X, ArrowLeft, Check } from 'lucide-react';
@@ -232,24 +233,14 @@ export function SalesFloorClient({
     );
   }, [selectedProducts, quantities]);
 
-  // Direct Walk-In Sale (Purchase without a Quote)
+  // Direct Walk-In Sale (Purchase with Customer Details & -1 Stock)
   const [directSaleProduct, setDirectSaleProduct] = useState<Product | null>(null);
-  const [walkInCustomerName, setWalkInCustomerName] = useState('');
-  const [walkInCustomerPhone, setWalkInCustomerPhone] = useState('');
-  const [walkInError, setWalkInError] = useState('');
   const [isDirectSalePending, startDirectSaleTransition] = useTransition();
   const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
-  const handleConfirmDirectSale = () => {
+  const handleConfirmDirectSale = (payload: WalkInSaleSubmitPayload) => {
     if (!directSaleProduct) return;
-    if (!walkInCustomerName.trim()) {
-      setWalkInError('Please enter the walk-in customer name.');
-      return;
-    }
-    setWalkInError('');
     const target = directSaleProduct;
-    const custName = walkInCustomerName.trim();
-    const custPhone = walkInCustomerPhone.trim();
 
     startDirectSaleTransition(async () => {
       const res = await directMarkProductSoldAction(
@@ -257,8 +248,14 @@ export function SalesFloorClient({
         1,
         activeStaff?.id,
         activeStaff?.name,
-        custName,
-        custPhone
+        payload.customerName,
+        payload.customerPhone,
+        {
+          discountType: payload.discountType,
+          discountValue: payload.discountValue,
+          orderNotes: payload.orderNotes,
+          advanceDeposit: payload.advanceDeposit,
+        }
       );
       if (res.success) {
         if (res.isSoldOut) {
@@ -266,7 +263,7 @@ export function SalesFloorClient({
           setProducts((prev) => prev.filter((p) => p.id !== target.id));
           handleRemoveProduct(target.id);
           setToastMessage({
-            text: `“${target.name}” marked as SOLD OUT! Inventory updated in Admin.`,
+            text: `“${target.name}” Walk-In Sale saved & marked SOLD OUT!`,
             type: 'success',
           });
         } else {
@@ -277,17 +274,14 @@ export function SalesFloorClient({
             )
           );
           setToastMessage({
-            text: `“${target.name}” direct sale recorded! ${res.remainingStock} copies left.`,
+            text: `“${target.name}” Walk-In Sale recorded for ${payload.customerName}! ${res.remainingStock} left.`,
             type: 'success',
           });
         }
         setDirectSaleProduct(null);
-        setWalkInCustomerName('');
-        setWalkInCustomerPhone('');
-        setWalkInError('');
         setTimeout(() => setToastMessage(null), 4000);
       } else {
-        alert(res.error || 'Failed to record direct sale.');
+        alert(res.error || 'Failed to record walk-in sale.');
       }
     });
   };
@@ -820,112 +814,13 @@ export function SalesFloorClient({
         </div>
       )}
 
-      {/* DIRECT WALK-IN SALE CONFIRMATION MODAL */}
-      {directSaleProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white w-full max-w-md rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-200 relative animate-in zoom-in-95 duration-200 text-center">
-            <div className="w-14 h-14 rounded-3xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto mb-4">
-              <ShoppingBag className="w-7 h-7 stroke-[2]" />
-            </div>
-
-            <span className="inline-block px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase tracking-wider mb-2">
-              Direct Walk-In Sale (No Quote)
-            </span>
-
-            <h3 className="font-display font-extrabold text-xl text-slate-900 mb-2">
-              Confirm Showroom Sale
-            </h3>
-
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
-              Mark 1 unit of{' '}
-              <strong className="text-slate-900 font-bold">
-                &ldquo;{directSaleProduct.name}&rdquo;
-              </strong>{' '}
-              as sold to a direct walk-in customer?
-            </p>
-
-            <div className="space-y-3 mb-4 text-left">
-              <div>
-                <label className="text-[11px] font-bold text-slate-700 block mb-1">
-                  Customer Name <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={walkInCustomerName}
-                  onChange={(e) => {
-                    setWalkInCustomerName(e.target.value);
-                    if (walkInError) setWalkInError('');
-                  }}
-                  placeholder="e.g. Imran Khan"
-                  autoFocus
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
-                />
-              </div>
-
-              <div>
-                <label className="text-[11px] font-bold text-slate-700 block mb-1">
-                  Phone Number <span className="text-slate-400 font-normal">(optional, 10 digits)</span>
-                </label>
-                <input
-                  type="tel"
-                  inputMode="numeric"
-                  value={walkInCustomerPhone}
-                  onChange={(e) => setWalkInCustomerPhone(e.target.value)}
-                  placeholder="e.g. 9876543210"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
-                />
-              </div>
-
-              {walkInError && (
-                <p className="text-xs font-semibold text-rose-600">{walkInError}</p>
-              )}
-            </div>
-
-            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1.5 mb-6 text-left">
-              <div className="flex justify-between items-center">
-                <span className="text-slate-500">Current Stock:</span>
-                <span className="font-mono font-bold text-slate-900">{directSaleProduct.stock_quantity ?? 1} units</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-500">After Sale:</span>
-                <span className="font-mono font-bold text-emerald-600">
-                  {Math.max(0, (directSaleProduct.stock_quantity ?? 1) - 1)} units
-                </span>
-              </div>
-              {(directSaleProduct.stock_quantity ?? 1) <= 1 && (
-                <p className="text-[11px] text-amber-800 bg-amber-50 p-2.5 rounded-xl border border-amber-200 font-medium mt-2 leading-relaxed">
-                  ⚠️ <strong>This is the last copy!</strong> Product will immediately disappear from the sales catalogue and mark as &ldquo;Sold&rdquo; in the Owner Admin Panel.
-                </p>
-              )}
-            </div>
-
-            <div className="flex gap-2.5 sm:gap-3">
-              <button
-                type="button"
-                disabled={isDirectSalePending}
-                onClick={() => {
-                  setDirectSaleProduct(null);
-                  setWalkInCustomerName('');
-                  setWalkInCustomerPhone('');
-                  setWalkInError('');
-                }}
-                className="flex-1 py-2.5 px-3 sm:px-4 rounded-xl sm:rounded-2xl border border-slate-200 text-slate-700 font-semibold text-xs hover:bg-slate-100 transition whitespace-nowrap text-center"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={isDirectSalePending}
-                onClick={handleConfirmDirectSale}
-                className="flex-1 py-2.5 px-3 sm:px-4 rounded-xl sm:rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 active:scale-95 transition flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50"
-              >
-                <Check className="w-3.5 h-3.5 shrink-0" />
-                <span>{isDirectSalePending ? 'Updating...' : 'Confirm Sale (-1)'}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* WALK-IN SALE MODAL (Customer Details, Discount, Advance, -1 Stock) */}
+      <WalkInSaleModal
+        product={directSaleProduct}
+        isSubmitting={isDirectSalePending}
+        onClose={() => setDirectSaleProduct(null)}
+        onConfirm={handleConfirmDirectSale}
+      />
     </div>
   );
 }

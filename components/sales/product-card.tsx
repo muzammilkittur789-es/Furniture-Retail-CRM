@@ -218,7 +218,7 @@ export function ProductCard({ product, isSelected, onToggle, onDirectSold }: Pro
                 )}
               </button>
 
-              {/* Button 2: Direct Showroom Walk-in Sale (-1 Stock) */}
+              {/* Button 2: Walk-In Sale (-1 Stock) */}
               <button
                 type="button"
                 onClick={(e) => {
@@ -226,10 +226,10 @@ export function ProductCard({ product, isSelected, onToggle, onDirectSold }: Pro
                   onDirectSold?.(product);
                 }}
                 className="w-full py-2.5 px-3 rounded-xl font-bold text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 transition-all flex items-center justify-center gap-1.5 shadow-2xs active:scale-[0.98]"
-                title="Direct walk-in purchase without quote (-1 Stock)"
+                title="Record Walk-In Sale & deduct 1 from stock"
               >
                 <ShoppingBag className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Mark Sold (-1 Stock)</span>
+                <span>Walk-In Sale (-1 Stock)</span>
               </button>
             </>
           )}

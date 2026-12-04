@@ -1,6 +1,7 @@
 'use server';
 
-import { CreateQuotePayload, StaffSession, QuoteStatus } from '@/lib/types/database';
+import { CreateQuotePayload, StaffSession, QuoteStatus, DiscountType } from '@/lib/types/database';
+import { computeShowroomFinancials, extractValidIndianPhone } from '@/lib/utils';
 import {
   dbGetShowroomBySlug,
   dbVerifyPin,
@@ -345,9 +346,16 @@ export async function directMarkProductSoldAction(
   staffId?: string,
   staffName?: string,
   customerName?: string,
-  customerPhone?: string
+  customerPhone?: string,
+  saleOptions?: {
+    discountType?: DiscountType;
+    discountValue?: number;
+    orderNotes?: string;
+    advanceDeposit?: number;
+  }
 ): Promise<{
   success: boolean;
+  quoteId?: string;
   remainingStock?: number;
   isSoldOut?: boolean;
   error?: string;
@@ -364,19 +372,25 @@ export async function directMarkProductSoldAction(
     }
 
     const product = res.product;
-    const saleAmount = Number(product.price) * cleanQty;
+    const rawSubtotal = Number(product.price) * cleanQty;
+    const discountType: DiscountType = saleOptions?.discountType || 'flat';
+    const math = computeShowroomFinancials(
+      rawSubtotal,
+      discountType,
+      saleOptions?.discountValue || 0,
+      saleOptions?.advanceDeposit
+    );
+
     const walkInQuoteId = `walkin-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const activeStaffId = staffId || 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22';
     const activeStaffName = staffName || 'Showroom Staff';
-    const cleanCustomerName = customerName?.trim() ? customerName.trim().slice(0, 80) : 'Walk-In Customer';
-
-    let cleanWhatsapp = '';
-    if (customerPhone) {
-      let digits = customerPhone.replace(/\D/g, '');
-      if (digits.startsWith('91') && digits.length === 12) digits = digits.slice(2);
-      else if (digits.startsWith('0') && digits.length === 11) digits = digits.slice(1);
-      if (/^[6-9]\d{9}$/.test(digits)) cleanWhatsapp = digits;
-    }
+    const cleanCustomerName = customerName?.trim()
+      ? customerName.trim().slice(0, 80)
+      : 'Walk-In Customer';
+    const cleanWhatsapp = extractValidIndianPhone(customerPhone) || '';
+    const cleanNotes = saleOptions?.orderNotes?.trim()
+      ? saleOptions.orderNotes.trim().slice(0, 500)
+      : undefined;
 
     const nowIso = new Date().toISOString();
 
@@ -387,12 +401,12 @@ export async function directMarkProductSoldAction(
         updated_at: nowIso,
         customer_name: cleanCustomerName,
         customer_whatsapp: cleanWhatsapp,
-        subtotal: saleAmount,
-        discount_type: 'flat',
-        discount_value: 0,
-        final_price: saleAmount,
-        advance_deposit: saleAmount,
-        order_notes: `Direct Walk-In Floor Purchase (${cleanQty} unit)`,
+        subtotal: math.subtotal,
+        discount_type: discountType,
+        discount_value: math.discountValue,
+        final_price: math.finalPrice,
+        advance_deposit: math.advanceDeposit > 0 ? math.advanceDeposit : undefined,
+        order_notes: cleanNotes,
         status: 'closed',
         staffName: activeStaffName,
         itemsSummary: `${product.name} (Walk-In Sale)`,
@@ -417,6 +431,16 @@ export async function directMarkProductSoldAction(
             },
           },
         ],
+        quote_items: [
+          {
+            id: `item-${Date.now()}`,
+            price_at_time: Number(product.price),
+            product: {
+              name: product.name,
+              image_url: product.image_url,
+            },
+          },
+        ],
       },
       activeStaffId,
       showroom.id
@@ -429,6 +453,7 @@ export async function directMarkProductSoldAction(
 
     return {
       success: true,
+      quoteId: walkInQuoteId,
       remainingStock: res.remainingStock,
       isSoldOut: res.isSoldOut,
     };

@@ -1061,6 +1061,46 @@ async function main() {
     assert.ok(q.updated_at);
   });
 
+  await runAsyncTest('Walk-In Sale action deducts -1 stock and creates full quote card with customer details', async () => {
+    const prod = store.addNewProduct({
+      name: 'Walk-In Royal Velvet Bench',
+      price: 50000,
+      material: 'Velvet & Brass',
+      dimensions: '150cm x 45cm x 45cm',
+      stock_quantity: 2,
+    });
+
+    const res = await salesActions.directMarkProductSoldAction(
+      prod.id,
+      1,
+      'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22',
+      'Arjun Verma',
+      'Zoya Siddiqui',
+      '9811223344',
+      {
+        discountType: 'percentage',
+        discountValue: 10,
+        orderNotes: 'Deliver before Sunday',
+        advanceDeposit: 20000,
+      }
+    );
+
+    assert.strictEqual(res.success, true);
+    assert.strictEqual(res.remainingStock, 1);
+    assert.strictEqual(res.isSoldOut, false);
+    assert.ok(res.quoteId);
+
+    const savedQuote = store.getQuoteById(res.quoteId!);
+    assert.ok(savedQuote);
+    assert.strictEqual(savedQuote.customer_name, 'Zoya Siddiqui');
+    assert.strictEqual(savedQuote.customer_whatsapp, '9811223344');
+    assert.strictEqual(savedQuote.final_price, 45000);
+    assert.strictEqual(savedQuote.advance_deposit, 20000);
+    assert.strictEqual(savedQuote.order_notes, 'Deliver before Sunday');
+    assert.strictEqual(savedQuote.status, 'closed');
+    assert.match(savedQuote.itemsSummary, /Walk-In Sale/);
+  });
+
   console.log('\n===============================================================');
   console.log(`🎉 ALL ${passedTests} OF ${totalTests} COMPREHENSIVE TESTS PASSED WITH 100% SUCCESS!`);
   console.log('===============================================================\n');
