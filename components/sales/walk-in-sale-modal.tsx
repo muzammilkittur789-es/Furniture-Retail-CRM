@@ -341,22 +341,22 @@ export function WalkInSaleModal({
               </span>
             </div>
 
-            <div className="flex gap-2.5">
+            <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 disabled={isSubmitting}
                 onClick={onClose}
-                className="flex-1 py-3 px-4 rounded-2xl border border-slate-200 bg-white text-slate-700 font-semibold text-xs hover:bg-slate-100 transition text-center"
+                className="h-10 px-4 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-100 text-slate-600 font-semibold text-xs whitespace-nowrap transition-colors shrink-0"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting || !customerName.trim() || !validPhone}
-                className="flex-[2] py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-lg shadow-emerald-600/25 active:scale-[0.98] transition flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed"
+                className="flex-1 h-10 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-semibold text-xs sm:text-sm tracking-wide shadow-sm shadow-emerald-600/20 active:scale-[0.98] transition-all flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed"
               >
-                <Check className="w-4 h-4 shrink-0" />
-                <span>{isSubmitting ? 'Recording Sale...' : 'Confirm Walk-In Sale (-1)'}</span>
+                <Check className="w-3.5 h-3.5 shrink-0 stroke-[2.5]" />
+                <span>{isSubmitting ? 'Recording...' : 'Confirm Sale'}</span>
               </button>
             </div>
           </div>

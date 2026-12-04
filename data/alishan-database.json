@@ -20,6 +20,70 @@
   ],
   "products": [
     {
+      "id": "prod-1796399561576-evfkg",
+      "name": "Walk-In Royal Velvet Bench",
+      "price": 50000,
+      "material": "Velvet & Brass",
+      "dimensions": "150cm x 45cm x 45cm",
+      "category": "Living Room",
+      "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80",
+      "stock_quantity": 1,
+      "is_active": true,
+      "created_at": "2026-12-04T15:52:41.576Z",
+      "updated_at": "2026-12-04T15:52:41.577Z"
+    },
+    {
+      "id": "prod-1796399561569-69cnv",
+      "name": "Bespoke Royal Velvet Chaise",
+      "price": 185000,
+      "material": "Royal Velvet & Teak",
+      "dimensions": "200cm x 90cm x 80cm",
+      "category": "Living Room",
+      "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80",
+      "stock_quantity": 2,
+      "is_active": true,
+      "created_at": "2026-12-04T15:52:41.569Z"
+    },
+    {
+      "id": "prod-1796399560898-kog93",
+      "name": "Artisan Solid Teak Accent Stool",
+      "price": 32000,
+      "material": "Reclaimed Teakwood",
+      "dimensions": "45cm x 45cm x 45cm",
+      "category": "Living Room",
+      "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80",
+      "stock_quantity": 0,
+      "is_active": false,
+      "created_at": "2026-12-04T15:52:40.898Z",
+      "updated_at": "2026-12-04T15:52:40.900Z"
+    },
+    {
+      "id": "prod-1796399560894-zdo9n",
+      "name": "Bespoke Royal Onyx Console Table",
+      "price": 210000,
+      "material": "Onyx & Brass",
+      "dimensions": "140cm x 40cm x 85cm",
+      "category": "Living Room",
+      "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80",
+      "stock_quantity": 1,
+      "is_active": true,
+      "created_at": "2026-12-04T15:52:40.894Z",
+      "updated_at": "2026-12-04T15:52:40.932Z"
+    },
+    {
+      "id": "prod-1796399560892-x1piy",
+      "name": "Verona Dining Chair (Set of 6)",
+      "price": 90000,
+      "material": "Velvet & Walnut",
+      "dimensions": "55cm x 60cm x 90cm",
+      "category": "Living Room",
+      "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80",
+      "stock_quantity": 2,
+      "is_active": true,
+      "created_at": "2026-12-04T15:52:40.892Z",
+      "updated_at": "2026-12-04T15:52:40.893Z"
+    },
+    {
       "id": "prod-1796399297025-3sxay",
       "name": "Walk-In Royal Velvet Bench",
       "price": 50000,
@@ -476,7 +540,7 @@
       "image_url": "https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=1200&q=80",
       "is_active": false,
       "stock_quantity": 0,
-      "updated_at": "2026-12-04T15:48:16.362Z"
+      "updated_at": "2026-12-04T15:52:40.921Z"
     },
     {
       "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a66",
@@ -489,7 +553,7 @@
       "image_url": "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=1200&q=80",
       "is_active": false,
       "stock_quantity": 0,
-      "updated_at": "2026-12-04T15:48:17.022Z"
+      "updated_at": "2026-12-04T15:52:41.573Z"
     },
     {
       "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a77",
@@ -502,7 +566,7 @@
       "image_url": "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=80",
       "is_active": false,
       "stock_quantity": 0,
-      "updated_at": "2026-12-04T15:48:17.023Z"
+      "updated_at": "2026-12-04T15:52:41.574Z"
     },
     {
       "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a88",
@@ -588,6 +652,177 @@
     }
   ],
   "quotes": [
+    {
+      "id": "walkin-1796399561578-v6o4",
+      "created_at": "2026-12-04T15:52:41.578Z",
+      "updated_at": "2026-12-04T15:52:41.579Z",
+      "customer_name": "Zoya Siddiqui",
+      "customer_whatsapp": "9811223344",
+      "subtotal": 50000,
+      "discount_type": "percentage",
+      "discount_value": 10,
+      "final_price": 45000,
+      "advance_deposit": 20000,
+      "order_notes": "Deliver before Sunday",
+      "status": "closed",
+      "staffName": "Arjun Verma",
+      "itemsSummary": "Walk-In Royal Velvet Bench (Walk-In Sale)",
+      "itemsCount": 1,
+      "staff": {
+        "id": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+        "name": "Arjun Verma",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-1796399561578",
+          "price_at_time": 50000,
+          "quantity": 1,
+          "product": {
+            "id": "prod-1796399561576-evfkg",
+            "name": "Walk-In Royal Velvet Bench",
+            "material": "Velvet & Brass",
+            "dimensions": "150cm x 45cm x 45cm",
+            "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-1796399561578",
+          "price_at_time": 50000,
+          "product": {
+            "name": "Walk-In Royal Velvet Bench",
+            "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ]
+    },
+    {
+      "id": "e0eebc99-9c0b-4ef8-bb6d-796399561564",
+      "created_at": "2026-12-04T15:52:41.564Z",
+      "updated_at": "2026-12-04T15:52:41.565Z",
+      "customer_name": "Test Integrity Customer",
+      "customer_whatsapp": "9988776655",
+      "subtotal": 100000,
+      "discount_type": "percentage",
+      "discount_value": 10,
+      "final_price": 90000,
+      "advance_deposit": 90000,
+      "status": "pending",
+      "staffName": "Arjun Verma",
+      "itemsSummary": "The Florence Bouclé Sectional",
+      "itemsCount": 1,
+      "staff": {
+        "id": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+        "name": "Arjun Verma",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-1796399561564-0-q5v",
+          "price_at_time": 100000,
+          "quantity": 1,
+          "product": {
+            "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44",
+            "name": "The Florence Bouclé Sectional",
+            "material": "Italian Bouclé & Smoked Oak Plinth",
+            "dimensions": "340cm x 180cm x 78cm",
+            "more_info": "3-Seater L-Shape with Left Chaise",
+            "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "quote_items": [
+        {
+          "id": "item-1796399561564-0-q5v",
+          "price_at_time": 100000,
+          "product": {
+            "name": "The Florence Bouclé Sectional",
+            "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ]
+    },
+    {
+      "id": "test-sync-stock-quote",
+      "created_at": "2026-12-04T15:52:40.930Z",
+      "customer_name": "Sync Verification Client",
+      "customer_whatsapp": "9877700000",
+      "subtotal": 210000,
+      "final_price": 210000,
+      "status": "closed",
+      "staffName": "Arjun Verma",
+      "itemsSummary": "Bespoke Royal Onyx Console Table",
+      "itemsCount": 1,
+      "items": [
+        {
+          "id": "test-sync-item-1",
+          "price_at_time": 210000,
+          "quantity": 1,
+          "product": {
+            "id": "prod-1796399560894-zdo9n",
+            "name": "Bespoke Royal Onyx Console Table",
+            "material": "Onyx & Brass",
+            "dimensions": "140cm x 40cm x 85cm",
+            "image_url": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80"
+          }
+        }
+      ],
+      "updated_at": "2026-12-04T15:52:40.931Z"
+    },
+    {
+      "id": "test-quote-status-1",
+      "created_at": "2026-12-04T15:52:40.924Z",
+      "customer_name": "Status Test Client",
+      "customer_whatsapp": "9888877776",
+      "subtotal": 100000,
+      "discount_type": "percentage",
+      "discount_value": 0,
+      "final_price": 100000,
+      "status": "closed",
+      "staffName": "Arjun Verma",
+      "itemsSummary": "Showroom Table",
+      "itemsCount": 1,
+      "items": [],
+      "quote_items": [],
+      "updated_at": "2026-12-04T15:52:40.929Z"
+    },
+    {
+      "id": "test-q-1796399560901",
+      "created_at": "2026-12-04T15:52:40.901Z",
+      "customer_name": "Farhan Akhtar",
+      "customer_whatsapp": "9876543210",
+      "subtotal": 195000,
+      "discount_type": "percentage",
+      "discount_value": 10,
+      "final_price": 175500,
+      "advance_deposit": 25000,
+      "order_notes": "Urgent delivery required by Saturday morning.",
+      "status": "closed",
+      "staffName": "Arjun Verma",
+      "itemsSummary": "Milanese Emerald Velvet Chaise",
+      "itemsCount": 1,
+      "staff": {
+        "id": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+        "name": "Arjun Verma",
+        "role": "sales"
+      },
+      "items": [
+        {
+          "id": "item-101",
+          "price_at_time": 195000,
+          "quantity": 1,
+          "product": {
+            "id": "prod-1796399560887-e30co",
+            "name": "Milanese Emerald Velvet Chaise",
+            "material": "Italian Emerald Velvet & Brushed Brass",
+            "dimensions": "190cm x 85cm x 75cm"
+          }
+        }
+      ],
+      "updated_at": "2026-12-04T15:52:40.908Z"
+    },
     {
       "id": "walkin-1796399297028-v5a0",
       "created_at": "2026-12-04T15:48:17.028Z",
@@ -1694,7 +1929,7 @@
           }
         }
       ],
-      "updated_at": "2026-12-04T15:48:17.017Z"
+      "updated_at": "2026-12-04T15:52:41.567Z"
     },
     {
       "id": "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
@@ -1737,7 +1972,7 @@
           }
         }
       ],
-      "updated_at": "2026-12-04T15:48:16.361Z"
+      "updated_at": "2026-12-04T15:52:40.917Z"
     },
     {
       "id": "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33",
@@ -1800,7 +2035,7 @@
           }
         }
       ],
-      "updated_at": "2026-12-04T15:48:17.021Z"
+      "updated_at": "2026-12-04T15:52:41.572Z"
     },
     {
       "id": "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44",
@@ -2738,12 +2973,102 @@
   ],
   "followups": [
     {
+      "id": "lead-1796399560925-y2ta0",
+      "customerName": "Status Test Client",
+      "customerWhatsapp": "9888877776",
+      "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+      "assignedStaffName": "Arjun Verma",
+      "quoteId": "test-quote-status-1",
+      "itemsSummary": "Furniture Package",
+      "quotedAmount": 100000,
+      "status": "deal_closed",
+      "priority": "high",
+      "managerNote": "Morning follow-up call assigned by manager.",
+      "scheduledFor": "Morning 10:30 AM",
+      "lastUpdated": "2026-12-04T15:52:40.929Z"
+    },
+    {
+      "id": "lead-1796399560916-bwjdc",
+      "customerName": "Persistent Pending Customer",
+      "customerWhatsapp": "9900112277",
+      "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+      "assignedStaffName": "Arjun Verma",
+      "quoteId": "quote-1796399560916-2vxak",
+      "itemsSummary": "Furniture Package",
+      "quotedAmount": 310000,
+      "status": "pending",
+      "priority": "high",
+      "managerNote": "Morning follow-up call assigned by manager.",
+      "scheduledFor": "Morning 10:30 AM",
+      "lastUpdated": "2026-12-01T15:52:40.916Z"
+    },
+    {
+      "id": "lead-1796399560915-mh1zb",
+      "customerName": "Today Active Lost Customer",
+      "customerWhatsapp": "9900112266",
+      "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+      "assignedStaffName": "Arjun Verma",
+      "quoteId": "quote-1796399560915-hvuze",
+      "itemsSummary": "Furniture Package",
+      "quotedAmount": 195000,
+      "status": "lost",
+      "priority": "high",
+      "managerNote": "Morning follow-up call assigned by manager.",
+      "scheduledFor": "Morning 10:30 AM",
+      "lastUpdated": "2026-12-04T15:52:40.915Z"
+    },
+    {
+      "id": "lead-1796399560914-uhd00",
+      "customerName": "Stale Lost Customer",
+      "customerWhatsapp": "9900112255",
+      "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+      "assignedStaffName": "Arjun Verma",
+      "quoteId": "quote-1796399560914-uaxbi",
+      "itemsSummary": "Furniture Package",
+      "quotedAmount": 140000,
+      "status": "lost",
+      "priority": "high",
+      "managerNote": "Morning follow-up call assigned by manager.",
+      "scheduledFor": "Morning 10:30 AM",
+      "lastUpdated": "2026-12-03T19:52:40.914Z"
+    },
+    {
+      "id": "lead-1796399560913-egxma",
+      "customerName": "Today Active Closed Customer",
+      "customerWhatsapp": "9900112244",
+      "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+      "assignedStaffName": "Arjun Verma",
+      "quoteId": "quote-1796399560913-fgeox",
+      "itemsSummary": "Furniture Package",
+      "quotedAmount": 220000,
+      "status": "deal_closed",
+      "priority": "high",
+      "managerNote": "Morning follow-up call assigned by manager.",
+      "scheduledFor": "Morning 10:30 AM",
+      "lastUpdated": "2026-12-04T15:52:40.913Z"
+    },
+    {
+      "id": "lead-1796399560911-f86vb",
+      "customerName": "Stale Yesterday Customer",
+      "customerWhatsapp": "9900112233",
+      "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+      "assignedStaffName": "Arjun Verma",
+      "quoteId": "quote-1796399560911-3zuzg",
+      "itemsSummary": "Furniture Package",
+      "quotedAmount": 180000,
+      "status": "deal_closed",
+      "priority": "high",
+      "managerNote": "Morning follow-up call assigned by manager.",
+      "scheduledFor": "Morning 10:30 AM",
+      "lastUpdated": "2026-12-03T19:52:40.911Z"
+    },
+    {
       "id": "lead-1796399297029-518wi",
       "customerName": "Zoya Siddiqui",
       "customerWhatsapp": "9811223344",
       "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
       "assignedStaffName": "Arjun Verma",
-      "quoteId": "walkin-1796399297028-v5a0",
+      "quoteId": "walkin-1796399561578-v6o4",
       "itemsSummary": "Walk-In Royal Velvet Bench (Walk-In Sale)",
       "quotedAmount": 45000,
       "status": "pending",
@@ -2752,7 +3077,7 @@
       "orderNotes": "Deliver before Sunday",
       "advanceDeposit": 20000,
       "scheduledFor": "Morning 10:30 AM",
-      "lastUpdated": "2026-12-04T15:48:17.029Z"
+      "lastUpdated": "2026-12-04T15:52:41.579Z"
     },
     {
       "id": "lead-1796399296364-rnudn",
@@ -3488,7 +3813,7 @@
       "priority": "high",
       "managerNote": "Customer loved the white bouclé fabric. Call at 10:30 AM to confirm delivery date and offer free cushion pairing.",
       "scheduledFor": "Morning 10:30 AM",
-      "lastUpdated": "2026-12-04T15:48:17.017Z",
+      "lastUpdated": "2026-12-04T15:52:41.567Z",
       "orderNotes": "Urgent delivery required by Saturday morning."
     },
     {
@@ -3505,7 +3830,7 @@
       "priority": "high",
       "managerNote": "Wife wanted to check with interior designer. Call this morning with special 5% package discount.",
       "scheduledFor": "Morning 11:15 AM",
-      "lastUpdated": "2026-12-04T15:48:16.362Z"
+      "lastUpdated": "2026-12-04T15:52:40.921Z"
     },
     {
       "id": "lead-3",
@@ -3521,7 +3846,7 @@
       "priority": "medium",
       "managerNote": "Urgent bedroom makeover for new flat. Call to confirm room measurement visit.",
       "scheduledFor": "Morning 10:45 AM",
-      "lastUpdated": "2026-12-04T15:48:17.022Z"
+      "lastUpdated": "2026-12-04T15:52:41.573Z"
     },
     {
       "id": "lead-4",
@@ -3529,7 +3854,7 @@
       "customerWhatsapp": "9988776655",
       "assignedStaffId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
       "assignedStaffName": "Arjun Verma",
-      "quoteId": "e0eebc99-9c0b-4ef8-bb6d-796399297014",
+      "quoteId": "e0eebc99-9c0b-4ef8-bb6d-796399561564",
       "itemsSummary": "The Florence Bouclé Sectional",
       "quotedAmount": 90000,
       "advanceDeposit": 90000,
@@ -3537,7 +3862,7 @@
       "priority": "high",
       "managerNote": "Spoke yesterday. Re-confirm payment token today morning before 12 PM.",
       "scheduledFor": "Morning 11:45 AM",
-      "lastUpdated": "2026-12-04T15:48:17.015Z"
+      "lastUpdated": "2026-12-04T15:52:41.565Z"
     }
   ],
   "holds": [
@@ -3549,5 +3874,5 @@
       "expiresAt": 1796107080942
     }
   ],
-  "lastSavedAt": "2026-12-04T15:48:17.029Z"
+  "lastSavedAt": "2026-12-04T15:52:41.579Z"
 }
