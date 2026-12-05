@@ -31,7 +31,7 @@ function getCategoryBadge(name: string, material: string) {
   if (lowerName.includes('bed')) {
     return {
       label: 'Bedroom',
-      className: 'bg-indigo-50 text-indigo-700 border-indigo-200/80',
+      className: 'bg-[#EEF2FF] text-[#4338CA] border-[#C7D2FE]/80',
     };
   }
   return {
@@ -128,7 +128,7 @@ export function ProductCard({ product, isSelected, onToggle, onDirectSold }: Pro
       <div className="p-5 sm:p-6 flex flex-col flex-1 justify-between bg-white">
         <div>
           {product.category && (
-            <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/60 px-2 py-0.5 rounded-md inline-block mb-1.5 w-fit whitespace-nowrap">
+            <span className="text-[10px] font-bold text-[#4338CA] bg-[#EEF2FF] border border-[#C7D2FE]/60 px-2 py-0.5 rounded-md inline-block mb-1.5 w-fit whitespace-nowrap">
               {product.category}
             </span>
           )}

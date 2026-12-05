@@ -421,7 +421,7 @@ export function ProductStockTable({ initialProducts }: ProductStockTableProps) {
                 </div>
                 <div className="flex-1 min-w-0">
                   {p.category && (
-                    <span className="inline-block px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-bold border border-indigo-100 whitespace-nowrap mb-1">
+                    <span className="inline-block px-2 py-0.5 rounded-md bg-[#EEF2FF] text-[#4338CA] text-[10px] font-bold border border-[#E0E7FF] whitespace-nowrap mb-1">
                       {p.category}
                     </span>
                   )}
@@ -532,7 +532,7 @@ export function ProductStockTable({ initialProducts }: ProductStockTableProps) {
                         </div>
                         <div>
                           {p.category && (
-                            <span className="inline-block px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-bold border border-indigo-100 whitespace-nowrap mb-1">
+                            <span className="inline-block px-2 py-0.5 rounded-md bg-[#EEF2FF] text-[#4338CA] text-[10px] font-bold border border-[#E0E7FF] whitespace-nowrap mb-1">
                               {p.category}
                             </span>
                           )}
