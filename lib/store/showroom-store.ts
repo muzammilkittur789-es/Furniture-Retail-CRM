@@ -2529,6 +2529,7 @@ export function createShowroomInStore(input: {
   owner_pin?: string;
   trial_days?: number;
   subscription_status?: SubscriptionStatus;
+  plan_name?: string;
 }): { showroom: ShowroomConfig; ownerStaff: StaffMember } {
   initStoresIfNeeded();
   const cleanSlug = input.slug
@@ -2546,12 +2547,24 @@ export function createShowroomInStore(input: {
       : input.name.trim().slice(0, 2).toUpperCase()) ||
     'SR';
 
-  const trialDays = Math.max(1, Math.min(365, input.trial_days ?? 14));
+  const durationDays = Math.max(1, Math.min(365, input.trial_days ?? 14));
   const status: SubscriptionStatus = input.subscription_status || 'trial';
-  const trialEndsAt =
+  const endDateIso = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
+  const trialEndsAt = status === 'trial' ? endDateIso : null;
+  const planEndsAt = status === 'active' ? endDateIso : null;
+
+  const defaultPlanName =
     status === 'trial'
-      ? new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000).toISOString()
-      : null;
+      ? `${durationDays}-Day Free Trial`
+      : durationDays === 30
+      ? '1 Month Plan (30 Days)'
+      : durationDays === 90
+      ? '3 Months Plan (90 Days)'
+      : durationDays === 180
+      ? '6 Months Plan (180 Days)'
+      : durationDays === 365
+      ? '1 Year Plan (365 Days)'
+      : `${durationDays}-Day Active Plan`;
 
   const showroom: ShowroomConfig = {
     id: showroomId,
@@ -2565,8 +2578,8 @@ export function createShowroomInStore(input: {
     owner_name: input.owner_name.trim(),
     subscription_status: status,
     trial_ends_at: trialEndsAt,
-    plan_ends_at: null,
-    plan_name: status === 'trial' ? `${trialDays}-Day Free Trial` : 'Standard Monthly Plan',
+    plan_ends_at: planEndsAt,
+    plan_name: input.plan_name || defaultPlanName,
     created_at: new Date().toISOString(),
   };
 

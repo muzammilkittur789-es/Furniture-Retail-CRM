@@ -247,6 +247,8 @@ export async function dbCreateTrialShowroom(input: {
   owner_name: string;
   owner_pin?: string;
   trial_days?: number;
+  subscription_status?: SubscriptionStatus;
+  plan_name?: string;
   seedStarterCatalog?: boolean;
 }): Promise<{ success: boolean; showroom?: ShowroomConfig; error?: string }> {
   const cleanSlug =

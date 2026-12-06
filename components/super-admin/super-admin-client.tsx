@@ -8,6 +8,7 @@ import {
   fetchSuperAdminOverviewAction,
   createTrialShowroomAction,
   updateShowroomStatusAction,
+  PlanActionType,
 } from '@/app/super-admin/actions';
 import {
   ShieldCheck,
@@ -55,7 +56,9 @@ export function SuperAdminClient({
   const [ownerName, setOwnerName] = useState('');
   const [phone, setPhone] = useState('');
   const [ownerPin, setOwnerPin] = useState('1234');
-  const [trialDays, setTrialDays] = useState('14');
+  const [selectedPlan, setSelectedPlan] = useState<
+    Exclude<PlanActionType, 'pause' | 'extend_trial_14d'>
+  >('trial_14d');
   const [seedCatalog, setSeedCatalog] = useState(true);
   const [formMsg, setFormMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -98,6 +101,15 @@ export function SuperAdminClient({
   const handleCreateTrial = (e: React.FormEvent) => {
     e.preventDefault();
     setFormMsg(null);
+    const planDaysMap: Record<Exclude<PlanActionType, 'pause' | 'extend_trial_14d'>, number> = {
+      trial_7d: 7,
+      trial_14d: 14,
+      activate_30d: 30,
+      activate_90d: 90,
+      activate_180d: 180,
+      activate_365d: 365,
+    };
+
     startTransition(async () => {
       const res = await createTrialShowroomAction({
         name,
@@ -105,7 +117,8 @@ export function SuperAdminClient({
         ownerName,
         phone,
         ownerPin,
-        trialDays: parseInt(trialDays) || 14,
+        trialDays: planDaysMap[selectedPlan],
+        planType: selectedPlan,
         seedStarterCatalog: seedCatalog,
       });
 
@@ -113,22 +126,19 @@ export function SuperAdminClient({
         setShowrooms((prev) => [...prev, res.showroom!]);
         setFormMsg({
           type: 'ok',
-          text: `Trial created for "${res.showroom.name}"! Share link: /s/${res.showroom.slug} (Owner PIN: ${ownerPin})`,
+          text: `Workspace created for "${res.showroom.name}" (${res.showroom.plan_name})! Share link: /s/${res.showroom.slug} (Owner PIN: ${ownerPin})`,
         });
         setName('');
         setSlug('');
         setOwnerName('');
         setPhone('');
       } else {
-        setFormMsg({ type: 'err', text: res.error || 'Could not create trial.' });
+        setFormMsg({ type: 'err', text: res.error || 'Could not create showroom workspace.' });
       }
     });
   };
 
-  const handleStatusChange = (
-    showroomId: string,
-    action: 'activate_30d' | 'activate_365d' | 'extend_trial_14d' | 'pause'
-  ) => {
+  const handleStatusChange = (showroomId: string, action: PlanActionType) => {
     startTransition(async () => {
       const res = await updateShowroomStatusAction(showroomId, action);
       if (res.success && res.showroom) {
@@ -362,16 +372,23 @@ export function SuperAdminClient({
 
             <div>
               <label className="text-[11px] font-bold text-slate-600 block mb-1">
-                Trial Length (Days)
+                Subscription Plan
               </label>
               <select
-                value={trialDays}
-                onChange={(e) => setTrialDays(e.target.value)}
+                value={selectedPlan}
+                onChange={(e) =>
+                  setSelectedPlan(
+                    e.target.value as Exclude<PlanActionType, 'pause' | 'extend_trial_14d'>
+                  )
+                }
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-indigo-600"
               >
-                <option value="7">7 Days Trial</option>
-                <option value="14">14 Days Trial</option>
-                <option value="30">30 Days Trial</option>
+                <option value="trial_7d">7 Days Trial</option>
+                <option value="trial_14d">14 Days Trial</option>
+                <option value="activate_30d">1 Month (30 Days)</option>
+                <option value="activate_90d">3 Months (90 Days)</option>
+                <option value="activate_180d">6 Months (180 Days)</option>
+                <option value="activate_365d">1 Year (365 Days)</option>
               </select>
             </div>
           </div>
@@ -420,11 +437,12 @@ export function SuperAdminClient({
             {showrooms.map((sr) => {
               const isPaid = sr.subscription_status === 'active';
               const isPaused = sr.subscription_status === 'paused';
-              const trialDaysLeft = sr.trial_ends_at
+              const activeEndIso = isPaid ? sr.plan_ends_at : sr.trial_ends_at;
+              const daysLeft = activeEndIso
                 ? Math.max(
                     0,
                     Math.ceil(
-                      (new Date(sr.trial_ends_at).getTime() - Date.now()) / (24 * 60 * 60 * 1000)
+                      (new Date(activeEndIso).getTime() - Date.now()) / (24 * 60 * 60 * 1000)
                     )
                   )
                 : null;
@@ -447,15 +465,17 @@ export function SuperAdminClient({
                           isPaused
                             ? 'bg-rose-50 text-rose-700 border-rose-200'
                             : isPaid
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            ? daysLeft !== null && daysLeft <= 3
+                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                              : 'bg-emerald-50 text-emerald-800 border-emerald-200'
                             : 'bg-amber-50 text-amber-800 border-amber-200'
                         }`}
                       >
                         {isPaused
                           ? 'Paused'
                           : isPaid
-                          ? `Paid • ${sr.plan_name}`
-                          : `Trial • ${trialDaysLeft ?? 14}d remaining`}
+                          ? `Paid • ${sr.plan_name}${daysLeft !== null ? ` (${daysLeft}d left)` : ''}`
+                          : `Trial • ${daysLeft ?? 14}d remaining`}
                       </span>
                     </div>
 
@@ -501,30 +521,58 @@ export function SuperAdminClient({
                     <button
                       type="button"
                       disabled={isPending}
-                      onClick={() => handleStatusChange(sr.id, 'activate_30d')}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                      onClick={() => handleStatusChange(sr.id, 'trial_7d')}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition cursor-pointer disabled:opacity-50"
                     >
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      <span>Paid (30d)</span>
+                      <Clock className="w-3 h-3" />
+                      <span>7d Trial</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => handleStatusChange(sr.id, 'trial_14d')}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                    >
+                      <Clock className="w-3 h-3" />
+                      <span>14d Trial</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => handleStatusChange(sr.id, 'activate_30d')}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                    >
+                      <span>1M (30d)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => handleStatusChange(sr.id, 'activate_90d')}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                    >
+                      <span>3M (90d)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => handleStatusChange(sr.id, 'activate_180d')}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                    >
+                      <span>6M (180d)</span>
                     </button>
 
                     <button
                       type="button"
                       disabled={isPending}
                       onClick={() => handleStatusChange(sr.id, 'activate_365d')}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
                     >
-                      <span>Paid (1Yr)</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onClick={() => handleStatusChange(sr.id, 'extend_trial_14d')}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold transition cursor-pointer disabled:opacity-50"
-                    >
-                      <Clock className="w-3.5 h-3.5" />
-                      <span>+14d Trial</span>
+                      <ShieldCheck className="w-3 h-3" />
+                      <span>1Y (365d)</span>
                     </button>
 
                     {sr.slug !== 'alishan' && (

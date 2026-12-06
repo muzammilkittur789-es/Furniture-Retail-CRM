@@ -82,6 +82,16 @@ export async function fetchSuperAdminOverviewAction(): Promise<{
   return { showrooms, health };
 }
 
+export type PlanActionType =
+  | 'trial_7d'
+  | 'trial_14d'
+  | 'activate_30d'
+  | 'activate_90d'
+  | 'activate_180d'
+  | 'activate_365d'
+  | 'extend_trial_14d'
+  | 'pause';
+
 export async function createTrialShowroomAction(input: {
   name: string;
   slug: string;
@@ -89,6 +99,7 @@ export async function createTrialShowroomAction(input: {
   phone: string;
   ownerPin: string;
   trialDays: number;
+  planType?: Exclude<PlanActionType, 'pause' | 'extend_trial_14d'>;
   address?: string;
   seedStarterCatalog?: boolean;
 }): Promise<{ success: boolean; showroom?: ShowroomConfig; error?: string }> {
@@ -96,6 +107,37 @@ export async function createTrialShowroomAction(input: {
   if (!auth.ok) {
     return { success: false, error: auth.error };
   }
+
+  let status: SubscriptionStatus = 'trial';
+  let durationDays = input.trialDays || 14;
+  let planName: string | undefined;
+
+  if (input.planType === 'trial_7d') {
+    status = 'trial';
+    durationDays = 7;
+    planName = '7-Day Free Trial';
+  } else if (input.planType === 'trial_14d') {
+    status = 'trial';
+    durationDays = 14;
+    planName = '14-Day Free Trial';
+  } else if (input.planType === 'activate_30d') {
+    status = 'active';
+    durationDays = 30;
+    planName = '1 Month Plan (30 Days)';
+  } else if (input.planType === 'activate_90d') {
+    status = 'active';
+    durationDays = 90;
+    planName = '3 Months Plan (90 Days)';
+  } else if (input.planType === 'activate_180d') {
+    status = 'active';
+    durationDays = 180;
+    planName = '6 Months Plan (180 Days)';
+  } else if (input.planType === 'activate_365d') {
+    status = 'active';
+    durationDays = 365;
+    planName = '1 Year Plan (365 Days)';
+  }
+
   const res = await dbCreateTrialShowroom({
     name: input.name,
     slug: input.slug,
@@ -103,7 +145,9 @@ export async function createTrialShowroomAction(input: {
     phone: input.phone,
     whatsapp_number: input.phone,
     owner_pin: input.ownerPin || '1234',
-    trial_days: input.trialDays || 14,
+    trial_days: durationDays,
+    subscription_status: status,
+    plan_name: planName,
     address: input.address,
     seedStarterCatalog: input.seedStarterCatalog ?? true,
   });
@@ -116,30 +160,43 @@ export async function createTrialShowroomAction(input: {
 
 export async function updateShowroomStatusAction(
   showroomId: string,
-  actionType: 'activate_30d' | 'activate_365d' | 'extend_trial_14d' | 'pause'
+  actionType: PlanActionType
 ): Promise<{ success: boolean; showroom?: ShowroomConfig; error?: string }> {
   const auth = await assertServerSuperAdminSession();
   if (!auth.ok) {
     return { success: false, error: auth.error };
   }
   const now = Date.now();
+  const dayMs = 24 * 60 * 60 * 1000;
   let status: SubscriptionStatus = 'active';
   let trialEndsAt: string | null = null;
   let planEndsAt: string | null = null;
-  let planName = 'Paid Monthly Plan';
+  let planName = '1 Month Plan (30 Days)';
 
-  if (actionType === 'activate_30d') {
+  if (actionType === 'trial_7d') {
+    status = 'trial';
+    trialEndsAt = new Date(now + 7 * dayMs).toISOString();
+    planName = '7-Day Free Trial';
+  } else if (actionType === 'trial_14d' || actionType === 'extend_trial_14d') {
+    status = 'trial';
+    trialEndsAt = new Date(now + 14 * dayMs).toISOString();
+    planName = '14-Day Free Trial';
+  } else if (actionType === 'activate_30d') {
     status = 'active';
-    planEndsAt = new Date(now + 30 * 24 * 60 * 60 * 1000).toISOString();
-    planName = 'Pro Monthly (30 Days)';
+    planEndsAt = new Date(now + 30 * dayMs).toISOString();
+    planName = '1 Month Plan (30 Days)';
+  } else if (actionType === 'activate_90d') {
+    status = 'active';
+    planEndsAt = new Date(now + 90 * dayMs).toISOString();
+    planName = '3 Months Plan (90 Days)';
+  } else if (actionType === 'activate_180d') {
+    status = 'active';
+    planEndsAt = new Date(now + 180 * dayMs).toISOString();
+    planName = '6 Months Plan (180 Days)';
   } else if (actionType === 'activate_365d') {
     status = 'active';
-    planEndsAt = new Date(now + 365 * 24 * 60 * 60 * 1000).toISOString();
-    planName = 'Pro Yearly (1 Year)';
-  } else if (actionType === 'extend_trial_14d') {
-    status = 'trial';
-    trialEndsAt = new Date(now + 14 * 24 * 60 * 60 * 1000).toISOString();
-    planName = '14-Day Free Trial';
+    planEndsAt = new Date(now + 365 * dayMs).toISOString();
+    planName = '1 Year Plan (365 Days)';
   } else if (actionType === 'pause') {
     status = 'paused';
     planName = 'Paused';
