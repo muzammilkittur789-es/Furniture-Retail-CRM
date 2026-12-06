@@ -40,8 +40,8 @@ export function SalesFloorClient({
   const sessionKey = `showroom_sales_session_${showroomSlug}`;
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [activeStaff, setActiveStaff] = useState<StaffSession | null>(initialStaffSession);
-  const [isClientMounted, setIsClientMounted] = useState(false);
-  const isLocked = activeStaff === null;
+  const [unlockedThisMount, setUnlockedThisMount] = useState(false);
+  const isLocked = !unlockedThisMount || !activeStaff;
 
   const [activeTab, setActiveTab] = useState<'catalog' | 'followups'>('catalog');
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
@@ -61,7 +61,7 @@ export function SalesFloorClient({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isAddingPending, startAddTransition] = useTransition();
 
-  // Show "Back to Admin" button ONLY when verified server-side as Admin arriving from ?from=admin
+  // Never auto-bypass PIN via URL query params; require explicit PIN on every portal open
   const [isAdmin] = useState(isAdminOrigin);
 
   React.useEffect(() => {
@@ -72,13 +72,10 @@ export function SalesFloorClient({
     setActiveStaff(initialStaffSession);
   }, [initialStaffSession]);
 
-  React.useEffect(() => {
-    setIsClientMounted(true);
-  }, []);
-
   const handleLockTerminal = async () => {
-    await logoutSalesAction();
+    setUnlockedThisMount(false);
     setActiveStaff(null);
+    await logoutSalesAction();
     try {
       localStorage.removeItem(sessionKey);
     } catch {}
@@ -295,13 +292,11 @@ export function SalesFloorClient({
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans pb-24 lg:pb-12 text-slate-900">
       {/* 1. Terminal PIN Pad Modal */}
       <PinPadModal
-        isOpen={isClientMounted && isLocked}
+        isOpen={isLocked}
         isAdminUser={isAdmin}
         onSuccess={(staff) => {
           setActiveStaff(staff);
-          try {
-            localStorage.setItem(sessionKey, JSON.stringify(staff));
-          } catch {}
+          setUnlockedThisMount(true);
           router.refresh();
         }}
       />

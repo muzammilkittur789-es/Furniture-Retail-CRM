@@ -89,7 +89,7 @@ function getRequestCookieStore(): { cookieStore: any | null; outsideHttpContext:
   }
 }
 
-function writeHttpCookie(name: string, value: string, maxAge: number) {
+function writeHttpCookie(name: string, value: string, maxAge?: number) {
   const { cookieStore } = getRequestCookieStore();
   if (!cookieStore || typeof cookieStore.set !== 'function') return;
   try {
@@ -98,7 +98,7 @@ function writeHttpCookie(name: string, value: string, maxAge: number) {
       sameSite: 'lax',
       secure: process.env.NODE_ENV === 'production',
       path: '/',
-      maxAge,
+      ...(maxAge !== undefined ? { maxAge } : {}),
     });
   } catch {
     // Setting cookies is ignored in read-only Server Component render contexts
@@ -113,7 +113,8 @@ export function setAdminSessionCookie(staff: StaffSession, showroomId: string) {
     showroomId,
     exp: Date.now() + DEFAULT_TTL_SECONDS * 1000,
   };
-  writeHttpCookie(ADMIN_SESSION_COOKIE, signPayload(payload), DEFAULT_TTL_SECONDS);
+  // Omit maxAge -> browser session cookie (clears when browser closes)
+  writeHttpCookie(ADMIN_SESSION_COOKIE, signPayload(payload));
 }
 
 export function setSalesSessionCookie(staff: StaffSession, showroomId: string) {
@@ -124,7 +125,8 @@ export function setSalesSessionCookie(staff: StaffSession, showroomId: string) {
     showroomId,
     exp: Date.now() + DEFAULT_TTL_SECONDS * 1000,
   };
-  writeHttpCookie(SALES_SESSION_COOKIE, signPayload(payload), DEFAULT_TTL_SECONDS);
+  // Omit maxAge -> browser session cookie (clears when browser closes)
+  writeHttpCookie(SALES_SESSION_COOKIE, signPayload(payload));
 }
 
 export function setSuperAdminSessionCookie() {

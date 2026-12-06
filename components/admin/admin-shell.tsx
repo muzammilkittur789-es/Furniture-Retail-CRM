@@ -50,6 +50,7 @@ export function AdminShell({ children, showroom, initialSession = null }: AdminS
   const pathname = usePathname();
   const router = useRouter();
   const [adminSession, setAdminSession] = useState<StaffSession | null>(initialSession);
+  const [unlockedThisMount, setUnlockedThisMount] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -58,18 +59,14 @@ export function AdminShell({ children, showroom, initialSession = null }: AdminS
 
   const handleAdminSuccess = (admin: StaffSession) => {
     setAdminSession(admin);
-    try {
-      localStorage.setItem('atelier_admin_session', JSON.stringify(admin));
-      sessionStorage.setItem('atelier_admin_session', JSON.stringify(admin));
-    } catch (e) {
-      console.warn(e);
-    }
+    setUnlockedThisMount(true);
     router.refresh();
   };
 
   const handleLogout = async () => {
-    await logoutAdminAction();
+    setUnlockedThisMount(false);
     setAdminSession(null);
+    await logoutAdminAction();
     try {
       localStorage.removeItem('atelier_admin_session');
       sessionStorage.removeItem('atelier_admin_session');
@@ -79,7 +76,7 @@ export function AdminShell({ children, showroom, initialSession = null }: AdminS
     router.refresh();
   };
 
-  const isLocked = !adminSession;
+  const isLocked = !unlockedThisMount || !adminSession;
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row text-slate-900 font-sans">
@@ -186,18 +183,8 @@ export function AdminShell({ children, showroom, initialSession = null }: AdminS
 
         {/* Footer / Floor Tablet Link & Admin Profile */}
         <div className="p-6 border-t border-slate-800 space-y-4">
-          <Link
-            href="/sales?from=admin"
-            onClick={() => {
-              if (adminSession) {
-                try {
-                  localStorage.setItem('atelier_admin_session', JSON.stringify(adminSession));
-                  sessionStorage.setItem('atelier_admin_session', JSON.stringify(adminSession));
-                } catch (e) {
-                  console.warn(e);
-                }
-              }
-            }}
+          <a
+            href={`/api/workspace/select?slug=${encodeURIComponent(showroom?.slug || 'alishan')}&fresh=1&redirect=/sales`}
             className="flex items-center justify-between px-4 py-3 rounded-2xl border border-slate-700/80 bg-slate-800/40 hover:bg-slate-800 text-xs font-semibold text-slate-300 transition"
           >
             <div className="flex items-center gap-2.5">
@@ -205,7 +192,7 @@ export function AdminShell({ children, showroom, initialSession = null }: AdminS
               <span>Open Sales Screen</span>
             </div>
             <ChevronRight className="w-3.5 h-3.5 opacity-50" />
-          </Link>
+          </a>
 
           {adminSession && (
             <div className="pt-2 flex items-center justify-between">
@@ -234,7 +221,7 @@ export function AdminShell({ children, showroom, initialSession = null }: AdminS
       {/* 4. Main Executive View Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-y-auto overflow-x-hidden">
         <main className="flex-1 p-3.5 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          {adminSession ? children : null}
+          {unlockedThisMount && adminSession ? children : null}
         </main>
       </div>
     </div>

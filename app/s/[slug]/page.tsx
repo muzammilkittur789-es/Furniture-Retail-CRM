@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { Tablet, LayoutDashboard, ArrowRight, Sparkles, Clock } from 'lucide-react';
 import { dbGetShowroomBySlug, evaluateShowroomAccess } from '@/lib/store/db';
 import { SubscriptionLockScreen } from '@/components/common/subscription-lock-screen';
@@ -67,8 +66,8 @@ export default async function ShowroomSlugEntryPage({
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-left max-w-3xl mx-auto">
-          <Link
-            href={`/api/workspace/select?slug=${encodeURIComponent(showroom.slug)}&redirect=/sales`}
+          <a
+            href={`/api/workspace/select?slug=${encodeURIComponent(showroom.slug)}&fresh=1&redirect=/sales`}
             className="group relative bg-white hover:bg-white border-2 border-slate-200/80 hover:border-indigo-500 rounded-3xl p-8 sm:p-10 transition-all duration-300 shadow-card hover:shadow-card-hover flex flex-col justify-between hover:-translate-y-1"
           >
             <div>
@@ -87,10 +86,10 @@ export default async function ShowroomSlugEntryPage({
               <span>Open Sales Floor</span>
               <ArrowRight className="w-4 h-4" />
             </div>
-          </Link>
+          </a>
 
-          <Link
-            href={`/api/workspace/select?slug=${encodeURIComponent(showroom.slug)}&redirect=/admin`}
+          <a
+            href={`/api/workspace/select?slug=${encodeURIComponent(showroom.slug)}&fresh=1&redirect=/admin`}
             className="group relative bg-white hover:bg-white border-2 border-slate-200/80 hover:border-indigo-500 rounded-3xl p-8 sm:p-10 transition-all duration-300 shadow-card hover:shadow-card-hover flex flex-col justify-between hover:-translate-y-1"
           >
             <div>
@@ -109,7 +108,7 @@ export default async function ShowroomSlugEntryPage({
               <span>Open Admin Dashboard</span>
               <ArrowRight className="w-4 h-4" />
             </div>
-          </Link>
+          </a>
         </div>
       </main>
 

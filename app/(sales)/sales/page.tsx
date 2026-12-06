@@ -23,10 +23,7 @@ export default async function SalesFloorPage({
 
   const serverAdminSession = getServerAdminSession(showroom.id);
   const serverSalesSession = getServerSalesSession(showroom.id);
-  const fromAdmin = searchParams?.from === 'admin' && Boolean(serverAdminSession);
-  const activeSession = fromAdmin
-    ? serverAdminSession
-    : serverSalesSession || serverAdminSession;
+  const activeSession = serverSalesSession || serverAdminSession;
 
   const [allProducts, followUps] = await Promise.all([
     dbGetAllProducts(showroom.id),
@@ -43,7 +40,7 @@ export default async function SalesFloorPage({
       initialFollowUps={followUps}
       showroom={showroom}
       initialStaffSession={activeSession}
-      isAdminOrigin={fromAdmin}
+      isAdminOrigin={false}
     />
   );
 }
