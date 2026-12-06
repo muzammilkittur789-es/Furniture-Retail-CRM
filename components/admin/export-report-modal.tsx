@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { formatINR } from '@/lib/utils';
 import { FullQuoteRecord, SoldProductItem } from './admin-dashboard-client';
-import type { StaffMember } from '@/lib/types/database';
+import type { StaffMember, ShowroomConfig } from '@/lib/types/database';
 import {
   generateExecutiveReportPdfBlob,
   ExecutiveReportPayload,
@@ -28,6 +28,7 @@ interface ExportReportModalProps {
   onClose: () => void;
   quotes: FullQuoteRecord[];
   staffList?: StaffMember[];
+  showroom?: ShowroomConfig;
   ownerName?: string;
 }
 
@@ -68,8 +69,12 @@ export function ExportReportModal({
   onClose,
   quotes,
   staffList = [],
-  ownerName = 'Muzammil (Owner)',
+  showroom,
+  ownerName,
 }: ExportReportModalProps) {
+  const showroomName = showroom?.name || 'Alishan Furnitures';
+  const showroomShortCode = showroom?.short_code || 'AF';
+  const resolvedOwnerName = ownerName || showroom?.owner_name || 'Showroom Owner';
   // Helpers to get YYYY-MM-DD
   const formatDateToInput = (d: Date) => {
     const year = d.getFullYear();
@@ -330,10 +335,13 @@ export function ExportReportModal({
       });
 
       const payload: ExecutiveReportPayload = {
+        showroomName,
+        showroomShortCode,
+        showroomTagline: showroom?.tagline,
         fromDateFormatted: formatDateLabel(fromObj),
         toDateFormatted: formatDateLabel(toObj),
         generatedAtFormatted: nowFormatted,
-        ownerName,
+        ownerName: resolvedOwnerName,
         totalRevenue: filteredData.totalRevenue,
         totalVisitors: filteredData.totalVisitors,
         quotesCount: filteredData.quotesCount,
@@ -348,8 +356,9 @@ export function ExportReportModal({
       const pdfBlob = await generateExecutiveReportPdfBlob(payload);
       const url = URL.createObjectURL(pdfBlob);
       const a = document.createElement('a');
+      const fileSlug = showroomName.replace(/[^a-zA-Z0-9]+/g, '_');
       a.href = url;
-      a.download = `Alishan_Executive_Report_${fromDate}_to_${toDate}.pdf`;
+      a.download = `${fileSlug}_Executive_Report_${fromDate}_to_${toDate}.pdf`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);

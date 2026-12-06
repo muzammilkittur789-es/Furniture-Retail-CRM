@@ -10,6 +10,7 @@ import {
   evaluateShowroomAccess,
 } from '@/lib/store/db';
 import { SubscriptionLockScreen } from '@/components/common/subscription-lock-screen';
+import { getServerAdminSession } from '@/lib/security/session';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,10 +21,25 @@ export default async function AdminDashboardPage() {
     return <SubscriptionLockScreen showroom={showroom} reason={access.reason} />;
   }
 
+  const adminSession = getServerAdminSession(showroom.id);
+  if (!adminSession) {
+    return (
+      <AdminDashboardClient
+        quotes={[]}
+        staffList={[]}
+        showroom={showroom}
+        ownerName={showroom.owner_name}
+      />
+    );
+  }
+
   const [storeQuotes, staffList] = await Promise.all([
     dbGetAllQuotes(showroom.id),
     dbGetAllStaff(showroom.id),
   ]);
+
+  // Never serialize plaintext staff PINs into dashboard RSC payload
+  const sanitizedStaff = staffList.map((s) => ({ ...s, pin: '' }));
 
   const quotes: FullQuoteRecord[] = storeQuotes.map((q) => ({
     id: q.id,
@@ -54,5 +70,12 @@ export default async function AdminDashboardPage() {
       })),
   }));
 
-  return <AdminDashboardClient quotes={quotes} staffList={staffList} />;
+  return (
+    <AdminDashboardClient
+      quotes={quotes}
+      staffList={sanitizedStaff}
+      showroom={showroom}
+      ownerName={adminSession.name}
+    />
+  );
 }

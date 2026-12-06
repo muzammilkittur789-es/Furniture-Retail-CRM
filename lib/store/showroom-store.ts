@@ -37,6 +37,7 @@ export interface StoredQuoteItem {
 
 export interface StoredQuote {
   id: string;
+  showroom_id?: string;
   created_at: string;
   updated_at?: string;
   customer_name?: string;
@@ -48,6 +49,7 @@ export interface StoredQuote {
   advance_deposit?: number;
   order_notes?: string;
   status: QuoteStatus;
+  inventoryDeducted?: boolean;
   staffName: string;
   itemsSummary: string;
   itemsCount: number;
@@ -119,6 +121,8 @@ function getNodePath(): typeof import('path') | null {
 }
 
 function getDatabaseFilePath(): string | null {
+  const customPath = process.env.SHOWROOM_DB_PATH?.trim();
+  if (customPath) return customPath;
   const p = getNodePath();
   if (!p) return null;
   return p.join(process.cwd(), 'data', 'alishan-database.json');
@@ -2293,8 +2297,27 @@ export function updateQuoteStatusInStore(quoteId: string, newStatus: QuoteStatus
   );
   if (index === -1) return false;
 
-  global.__ALISHAN_QUOTES_STORE__[index].status = newStatus;
-  global.__ALISHAN_QUOTES_STORE__[index].updated_at = new Date().toISOString();
+  const previousStatus = global.__ALISHAN_QUOTES_STORE__[index].status;
+  const targetQuote = global.__ALISHAN_QUOTES_STORE__[index];
+
+  targetQuote.status = newStatus;
+  targetQuote.updated_at = new Date().toISOString();
+
+  // Restore inventory only if a closed sale whose inventory was deducted is reopened/cancelled
+  if (previousStatus === 'closed' && newStatus !== 'closed' && targetQuote.inventoryDeducted) {
+    const restoreItems =
+      (targetQuote.items && targetQuote.items.length > 0
+        ? targetQuote.items
+        : targetQuote.quote_items) || [];
+    for (const it of restoreItems) {
+      const pId = (it as any).product?.id || (it as any).product_id;
+      const qty = (it as any).quantity && (it as any).quantity > 0 ? (it as any).quantity : 1;
+      if (pId) {
+        restockProduct(pId, qty);
+      }
+    }
+    targetQuote.inventoryDeducted = false;
+  }
 
   // Also sync associated follow-up lead in __ALISHAN_FOLLOWUPS_STORE__
   if (global.__ALISHAN_FOLLOWUPS_STORE__) {
@@ -2359,9 +2382,18 @@ export function closeQuoteAndDeductInventory(
       null;
   }
 
+  // Prevent double stock deduction if inventory was already deducted for this quote
+  if (quote && quote.inventoryDeducted) {
+    return { success: true, affectedProducts: [] };
+  }
+  if (!quote && targetLead && targetLead.status === 'deal_closed') {
+    return { success: true, affectedProducts: [] };
+  }
+
   // 1. Mark quote status as closed if quote found
   if (quote) {
     updateQuoteStatusInStore(quote.id, 'closed');
+    quote.inventoryDeducted = true;
   }
 
   // 2. Mark any related follow up as deal_closed

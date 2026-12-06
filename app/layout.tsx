@@ -9,11 +9,13 @@ const outfit = Outfit({
   weight: ['300', '400', '500', '600', '700', '800'],
 });
 
+const APP_BASE_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://alishan-furnitures01.vercel.app';
+
 export const metadata: Metadata = {
   title: 'Alishan Furnitures | Showroom Management Operating System',
   description:
     'Operating System for Alishan Furnitures Showroom: Luxury furniture catalog, instant WhatsApp quotations, 24-hour stock holds, and staff attribution.',
-  metadataBase: new URL('https://alishanfurnitures.com'),
+  metadataBase: new URL(APP_BASE_URL),
   robots: {
     index: true,
     follow: true,
@@ -31,7 +33,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Alishan Furnitures | Showroom Management Operating System',
     description: 'Luxury furniture catalog and digital quotation system.',
-    url: 'https://alishanfurnitures.com',
+    url: APP_BASE_URL,
     siteName: 'Alishan Furnitures',
     locale: 'en_IN',
     type: 'website',

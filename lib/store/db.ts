@@ -179,6 +179,34 @@ export async function dbGetShowroomBySlug(slug?: string): Promise<ShowroomConfig
   return localDefault;
 }
 
+export async function dbGetShowroomById(showroomId?: string): Promise<ShowroomConfig> {
+  const targetId = showroomId || DEFAULT_SHOWROOM_ID;
+  const localMatch =
+    localStore.getAllShowroomsFromStore().find((s) => s.id === targetId) ||
+    localStore.getShowroomBySlugFromStore(DEFAULT_SHOWROOM_SLUG)!;
+
+  if (!isSupabaseConfigured()) {
+    return localMatch;
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { data, error } = await supabase
+      .from('showrooms')
+      .select('*')
+      .eq('id', targetId)
+      .maybeSingle();
+
+    if (!error && data) {
+      return data as ShowroomConfig;
+    }
+  } catch (err) {
+    console.warn('Supabase dbGetShowroomById fallback:', err);
+  }
+
+  return localMatch;
+}
+
 export async function dbGetAllShowrooms(): Promise<ShowroomConfig[]> {
   if (!isSupabaseConfigured()) {
     return localStore.getAllShowroomsFromStore();
@@ -479,7 +507,8 @@ export async function dbUpdateStaffPin(
     const { error } = await supabase
       .from('staff')
       .update({ pin: newPin, updated_at: new Date().toISOString() })
-      .eq('id', id);
+      .eq('id', id)
+      .eq('showroom_id', showroomId);
     if (error) return { success: false, error: error.message };
     return { success: true };
   } catch (err: any) {
@@ -518,6 +547,7 @@ export async function dbUpdateStaffMember(
         updated_at: new Date().toISOString(),
       })
       .eq('id', id)
+      .eq('showroom_id', showroomId)
       .select('*')
       .single();
 
@@ -548,7 +578,8 @@ export async function dbToggleStaffStatus(
     const { error } = await supabase
       .from('staff')
       .update({ is_active: isActive, updated_at: new Date().toISOString() })
-      .eq('id', id);
+      .eq('id', id)
+      .eq('showroom_id', showroomId);
     if (error) return { success: false, error: error.message };
     return { success: true };
   } catch (err: any) {
@@ -572,7 +603,11 @@ export async function dbDeleteStaff(
 
   try {
     const supabase = createServerClient();
-    const { error } = await supabase.from('staff').delete().eq('id', id);
+    const { error } = await supabase
+      .from('staff')
+      .delete()
+      .eq('id', id)
+      .eq('showroom_id', showroomId);
     if (error) return { success: false, error: error.message };
     return { success: true };
   } catch (err: any) {
@@ -700,6 +735,7 @@ export async function dbUpdateProduct(
       .from('products')
       .update(updatePayload)
       .eq('id', productId)
+      .eq('showroom_id', showroomId)
       .select('*')
       .single();
 
@@ -713,13 +749,20 @@ export async function dbUpdateProduct(
   }
 }
 
-export async function dbDeleteProduct(productId: string): Promise<{ success: boolean; error?: string }> {
+export async function dbDeleteProduct(
+  productId: string,
+  showroomId: string = DEFAULT_SHOWROOM_ID
+): Promise<{ success: boolean; error?: string }> {
   localStore.deleteProduct(productId);
   if (!isSupabaseConfigured()) return { success: true };
 
   try {
     const supabase = createServerClient();
-    const { error } = await supabase.from('products').delete().eq('id', productId);
+    const { error } = await supabase
+      .from('products')
+      .delete()
+      .eq('id', productId)
+      .eq('showroom_id', showroomId);
     if (error) return { success: false, error: error.message };
     return { success: true };
   } catch (err: any) {
@@ -729,7 +772,8 @@ export async function dbDeleteProduct(productId: string): Promise<{ success: boo
 
 export async function dbToggleProductActive(
   productId: string,
-  isActive: boolean
+  isActive: boolean,
+  showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<{ success: boolean; error?: string }> {
   localStore.toggleProductActive(productId, isActive);
   if (!isSupabaseConfigured()) return { success: true };
@@ -743,7 +787,8 @@ export async function dbToggleProductActive(
         ...(isActive ? {} : { stock_quantity: 0 }),
         updated_at: new Date().toISOString(),
       })
-      .eq('id', productId);
+      .eq('id', productId)
+      .eq('showroom_id', showroomId);
 
     if (error) return { success: false, error: error.message };
     return { success: true };
@@ -754,7 +799,8 @@ export async function dbToggleProductActive(
 
 export async function dbRestockProduct(
   productId: string,
-  quantityToAdd: number
+  quantityToAdd: number,
+  showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<{ success: boolean; newStock?: number; error?: string }> {
   const localRes = localStore.restockProduct(productId, quantityToAdd);
   if (!isSupabaseConfigured()) {
@@ -767,6 +813,7 @@ export async function dbRestockProduct(
       .from('products')
       .select('stock_quantity')
       .eq('id', productId)
+      .eq('showroom_id', showroomId)
       .single();
 
     if (fetchErr || !prod) {
@@ -781,7 +828,8 @@ export async function dbRestockProduct(
         is_active: nextStock > 0,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', productId);
+      .eq('id', productId)
+      .eq('showroom_id', showroomId);
 
     if (updErr) return { success: false, error: updErr.message };
     return { success: true, newStock: nextStock };
@@ -792,7 +840,8 @@ export async function dbRestockProduct(
 
 export async function dbDecrementProductStock(
   productId: string,
-  quantityToDeduct: number = 1
+  quantityToDeduct: number = 1,
+  showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<{
   success: boolean;
   remainingStock: number;
@@ -810,6 +859,7 @@ export async function dbDecrementProductStock(
       .from('products')
       .select('*')
       .eq('id', productId)
+      .eq('showroom_id', showroomId)
       .single();
 
     if (fetchErr || !prod) {
@@ -827,7 +877,8 @@ export async function dbDecrementProductStock(
         is_active: !isSoldOut,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', productId);
+      .eq('id', productId)
+      .eq('showroom_id', showroomId);
 
     return {
       success: true,
@@ -878,6 +929,7 @@ function mapSupabaseQuoteRow(q: any): localStore.StoredQuote {
 
   return {
     id: q.id,
+    showroom_id: q.showroom_id || DEFAULT_SHOWROOM_ID,
     created_at: q.created_at,
     updated_at: q.updated_at,
     customer_name: q.customer_name || 'Walk-in Customer',
@@ -1133,12 +1185,14 @@ export async function dbAssignQuoteToStaff(
         staff_name: staffName,
         updated_at: nowIso,
       })
-      .eq('id', quoteId);
+      .eq('id', quoteId)
+      .eq('showroom_id', showroomId);
 
     const { data: existingFu } = await supabase
       .from('followups')
       .select('id')
       .eq('quote_id', quoteId)
+      .eq('showroom_id', showroomId)
       .maybeSingle();
 
     if (existingFu) {
@@ -1150,7 +1204,8 @@ export async function dbAssignQuoteToStaff(
           manager_note: `Reassigned by Owner to ${staffName} — ${itemsSummary}`,
           last_updated: nowIso,
         })
-        .eq('id', existingFu.id);
+        .eq('id', existingFu.id)
+        .eq('showroom_id', showroomId);
     } else {
       await supabase.from('followups').insert({
         id: `fu-${quoteId}`,
@@ -1181,7 +1236,8 @@ export async function dbAssignQuoteToStaff(
 export async function dbUpdateQuoteAndFollowUpStatus(
   quoteId: string,
   status: QuoteStatus,
-  leadId?: string
+  leadId?: string,
+  showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<{
   success: boolean;
   affectedProducts?: { id: string; name: string; remainingStock: number; isSoldOut: boolean }[];
@@ -1194,7 +1250,10 @@ export async function dbUpdateQuoteAndFollowUpStatus(
     }
     if (quoteId) localStore.updateQuoteStatusInStore(quoteId, status);
     if (leadId) {
-      localStore.updateFollowUpStatus(leadId, status === 'no_deal' ? 'lost' : 'pending');
+      localStore.updateFollowUpStatus(
+        leadId,
+        status === 'no_deal' ? 'lost' : status === 'contacted' ? 'called_interested' : 'pending'
+      );
     }
     return { success: true };
   }
@@ -1209,15 +1268,26 @@ export async function dbUpdateQuoteAndFollowUpStatus(
         .from('followups')
         .select('quote_id')
         .eq('id', leadId)
+        .eq('showroom_id', showroomId)
         .maybeSingle();
       if (fu?.quote_id) resolvedQuoteId = fu.quote_id;
     }
 
+    let previousStatus: QuoteStatus | null = null;
     if (resolvedQuoteId) {
+      const { data: existingQuote } = await supabase
+        .from('quotes')
+        .select('status')
+        .eq('id', resolvedQuoteId)
+        .eq('showroom_id', showroomId)
+        .maybeSingle();
+      previousStatus = (existingQuote?.status as QuoteStatus) || null;
+
       await supabase
         .from('quotes')
         .update({ status, updated_at: nowIso })
-        .eq('id', resolvedQuoteId);
+        .eq('id', resolvedQuoteId)
+        .eq('showroom_id', showroomId);
     }
 
     const followUpStatus: FollowUpStatus =
@@ -1233,18 +1303,20 @@ export async function dbUpdateQuoteAndFollowUpStatus(
       await supabase
         .from('followups')
         .update({ status: followUpStatus, last_updated: nowIso })
-        .eq('id', leadId);
+        .eq('id', leadId)
+        .eq('showroom_id', showroomId);
     }
     if (resolvedQuoteId) {
       await supabase
         .from('followups')
         .update({ status: followUpStatus, last_updated: nowIso })
-        .eq('quote_id', resolvedQuoteId);
+        .eq('quote_id', resolvedQuoteId)
+        .eq('showroom_id', showroomId);
     }
 
-    let affectedProducts: { id: string; name: string; remainingStock: number; isSoldOut: boolean }[] = [];
+    const affectedProducts: { id: string; name: string; remainingStock: number; isSoldOut: boolean }[] = [];
 
-    if (status === 'closed' && resolvedQuoteId) {
+    if (resolvedQuoteId && previousStatus !== 'closed' && status === 'closed') {
       const { data: qItems } = await supabase
         .from('quote_items')
         .select('product_id, product_name, quantity')
@@ -1253,7 +1325,7 @@ export async function dbUpdateQuoteAndFollowUpStatus(
       if (qItems && qItems.length > 0) {
         for (const it of qItems) {
           if (it.product_id) {
-            const dec = await dbDecrementProductStock(it.product_id, it.quantity || 1);
+            const dec = await dbDecrementProductStock(it.product_id, it.quantity || 1, showroomId);
             if (dec.success && dec.product) {
               affectedProducts.push({
                 id: dec.product.id,
@@ -1262,6 +1334,19 @@ export async function dbUpdateQuoteAndFollowUpStatus(
                 isSoldOut: dec.isSoldOut,
               });
             }
+          }
+        }
+      }
+    } else if (resolvedQuoteId && previousStatus === 'closed' && status !== 'closed') {
+      const { data: qItems } = await supabase
+        .from('quote_items')
+        .select('product_id, quantity')
+        .eq('quote_id', resolvedQuoteId);
+
+      if (qItems && qItems.length > 0) {
+        for (const it of qItems) {
+          if (it.product_id) {
+            await dbRestockProduct(it.product_id, it.quantity || 1, showroomId);
           }
         }
       }
@@ -1276,7 +1361,8 @@ export async function dbUpdateQuoteAndFollowUpStatus(
 export async function dbUpdateFollowUpStatus(
   leadId: string,
   newStatus: FollowUpStatus,
-  notes?: string
+  notes?: string,
+  showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<{ success: boolean; error?: string }> {
   localStore.updateFollowUpStatus(leadId, newStatus, notes);
   if (!isSupabaseConfigured()) return { success: true };
@@ -1292,6 +1378,7 @@ export async function dbUpdateFollowUpStatus(
         last_updated: nowIso,
       })
       .eq('id', leadId)
+      .eq('showroom_id', showroomId)
       .select('quote_id')
       .maybeSingle();
 
@@ -1306,10 +1393,7 @@ export async function dbUpdateFollowUpStatus(
           : newStatus === 'called_interested' || newStatus === 'called_no_answer'
           ? 'contacted'
           : 'pending';
-      await supabase
-        .from('quotes')
-        .update({ status: mappedQuoteStatus, updated_at: nowIso })
-        .eq('id', updatedLead.quote_id);
+      await dbUpdateQuoteAndFollowUpStatus(updatedLead.quote_id, mappedQuoteStatus, leadId, showroomId);
     }
 
     return { success: true };

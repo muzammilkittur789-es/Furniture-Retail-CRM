@@ -4,6 +4,14 @@
  */
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+// Isolate test persistence so running npm test never mutates tracked data/alishan-database.json
+const TEMP_TEST_DB_PATH = path.join(os.tmpdir(), `showroom-os-test-db-${Date.now()}.json`);
+process.env.SHOWROOM_DB_PATH = TEMP_TEST_DB_PATH;
+
 import * as store from '../lib/store/showroom-store';
 import * as pdfModule from '../lib/pdf/quote-pdf';
 import * as cronModule from '../app/api/cron/nightly-report/route';
@@ -1101,12 +1109,81 @@ async function main() {
     assert.match(savedQuote.itemsSummary, /Walk-In Sale/);
   });
 
+  await runAsyncTest('Double-close guard prevents duplicate stock deduction and status revert restores stock', async () => {
+    const prod = store.addNewProduct({
+      name: 'Guarded Teak Console',
+      price: 75000,
+      material: 'Solid Teak',
+      dimensions: '140cm x 40cm x 75cm',
+      stock_quantity: 3,
+    });
+
+    const q = store.saveNewQuote({
+      id: `test-guard-${Date.now()}`,
+      created_at: new Date().toISOString(),
+      customer_name: 'Guard Tester',
+      customer_whatsapp: '9876501234',
+      subtotal: 75000,
+      final_price: 75000,
+      status: 'pending',
+      staffName: 'Arjun Verma',
+      itemsSummary: prod.name,
+      itemsCount: 1,
+      items: [
+        {
+          id: `item-guard-${Date.now()}`,
+          price_at_time: 75000,
+          quantity: 1,
+          product: { id: prod.id, name: prod.name },
+        },
+      ],
+    });
+
+    store.closeQuoteAndDeductInventory(q.id);
+    assert.strictEqual(store.getProductById(prod.id)?.stock_quantity, 2);
+
+    // Calling close again on an already-closed quote must NOT deduct stock a second time
+    store.closeQuoteAndDeductInventory(q.id);
+    assert.strictEqual(store.getProductById(prod.id)?.stock_quantity, 2);
+
+    // Reverting closed quote back to pending restores stock (+1)
+    store.updateQuoteStatusInStore(q.id, 'pending');
+    assert.strictEqual(store.getProductById(prod.id)?.stock_quantity, 3);
+  });
+
+  await runAsyncTest('Cron endpoint rejects unauthorized requests when CRON_SECRET is set', async () => {
+    const prevSecret = process.env.CRON_SECRET;
+    process.env.CRON_SECRET = 'test-cron-secret-123';
+    try {
+      const unauthReq = new Request('http://localhost:3000/api/cron/nightly-report');
+      const unauthRes = await cronModule.GET(unauthReq);
+      assert.strictEqual(unauthRes.status, 401);
+
+      const authReq = new Request('http://localhost:3000/api/cron/nightly-report', {
+        headers: { authorization: 'Bearer test-cron-secret-123' },
+      });
+      const authRes = await cronModule.GET(authReq);
+      assert.strictEqual(authRes.status, 200);
+    } finally {
+      if (prevSecret === undefined) delete process.env.CRON_SECRET;
+      else process.env.CRON_SECRET = prevSecret;
+    }
+  });
+
   console.log('\n===============================================================');
   console.log(`🎉 ALL ${passedTests} OF ${totalTests} COMPREHENSIVE TESTS PASSED WITH 100% SUCCESS!`);
   console.log('===============================================================\n');
 }
 
-main().catch((err) => {
-  console.error('\n❌ Test execution encountered a critical failure:', err);
-  process.exit(1);
-});
+main()
+  .finally(() => {
+    try {
+      if (fs.existsSync(TEMP_TEST_DB_PATH)) {
+        fs.unlinkSync(TEMP_TEST_DB_PATH);
+      }
+    } catch {}
+  })
+  .catch((err) => {
+    console.error('\n❌ Test execution encountered a critical failure:', err);
+    process.exit(1);
+  });

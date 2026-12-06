@@ -25,6 +25,9 @@ export interface QuotePdfPayload {
   discountType: 'percentage' | 'flat';
   discountValue: number;
   finalPrice: number;
+  showroomName?: string;
+  showroomShortCode?: string;
+  showroomTagline?: string;
 }
 
 // Official Lucide Indian Rupee SVG vector path
@@ -227,7 +230,11 @@ export async function generateQuotePdfBytes(data: QuotePdfPayload): Promise<Uint
     color: colorIndigo,
   });
 
-  page.drawText('AF', {
+  const showroomName = (data.showroomName || 'Alishan Furnitures').toUpperCase();
+  const showroomCode = (data.showroomShortCode || 'AF').slice(0, 3).toUpperCase();
+  const showroomSub = (data.showroomTagline || 'FURNITURE SHOWROOM').toUpperCase();
+
+  page.drawText(showroomCode, {
     x: margin + 10,
     y: currentY - logoSize + 23,
     size: 16,
@@ -235,7 +242,7 @@ export async function generateQuotePdfBytes(data: QuotePdfPayload): Promise<Uint
     color: colorWhite,
   });
 
-  page.drawText('ALISHAN FURNITURES', {
+  page.drawText(showroomName, {
     x: margin + logoSize + 12,
     y: currentY + 3,
     size: 17,
@@ -243,7 +250,7 @@ export async function generateQuotePdfBytes(data: QuotePdfPayload): Promise<Uint
     color: colorNavy,
   });
 
-  page.drawText('FURNITURE SHOWROOM', {
+  page.drawText(showroomSub, {
     x: margin + logoSize + 12,
     y: currentY - 9,
     size: 8,
@@ -445,7 +452,7 @@ export async function generateQuotePdfBytes(data: QuotePdfPayload): Promise<Uint
         borderColor: rgb(226 / 255, 232 / 255, 240 / 255),
         borderWidth: 1,
       });
-      page.drawText('AF', {
+      page.drawText(showroomCode, {
         x: thumbX + 17,
         y: thumbY + 19,
         size: 14,
@@ -828,7 +835,7 @@ export async function generateQuotePdfBytes(data: QuotePdfPayload): Promise<Uint
     borderWidth: 1,
   });
 
-  const thankYouText = 'Thank you for visiting Alishan Furnitures!';
+  const thankYouText = `Thank you for visiting ${data.showroomName || 'Alishan Furnitures'}!`;
   page.drawText(thankYouText, {
     x: margin + (contentWidth - fontBold.widthOfTextAtSize(thankYouText, 10.5)) / 2,
     y: currentY - 20,
@@ -871,7 +878,10 @@ export async function generateQuotePdfBlob(data: QuotePdfPayload): Promise<Blob>
 /**
  * Normalizes any StoredQuote or DB quote record into a complete QuotePdfPayload.
  */
-export function formatQuoteToPdfPayload(quote: any): QuotePdfPayload {
+export function formatQuoteToPdfPayload(
+  quote: any,
+  showroom?: { name?: string; short_code?: string; tagline?: string }
+): QuotePdfPayload {
   const shortRef = (quote.id || 'REF00000').slice(0, 8).toUpperCase();
   const createdDate = quote.created_at ? new Date(quote.created_at) : new Date();
 
@@ -887,7 +897,7 @@ export function formatQuoteToPdfPayload(quote: any): QuotePdfPayload {
     year: 'numeric',
   });
 
-  const staffName = quote.staffName || quote.staff?.name || 'Muzammil (Owner)';
+  const staffName = quote.staffName || quote.staff?.name || 'Showroom Staff';
   const customerName = quote.customer_name || quote.customerName || 'Walk-in Customer';
   const customerWhatsapp = quote.customer_whatsapp || quote.customerWhatsapp || '';
 
@@ -942,5 +952,8 @@ export function formatQuoteToPdfPayload(quote: any): QuotePdfPayload {
     discountType,
     discountValue,
     finalPrice,
+    showroomName: showroom?.name,
+    showroomShortCode: showroom?.short_code,
+    showroomTagline: showroom?.tagline,
   };
 }

@@ -2,10 +2,11 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { StaffSession, ShowroomConfig } from '@/lib/types/database';
 import { AdminPinModal } from './admin-pin-modal';
 import { LiveClock } from '@/components/common/live-clock';
+import { logoutAdminAction } from '@/app/(admin)/admin/actions';
 import {
   LayoutDashboard,
   BarChart3,
@@ -22,6 +23,7 @@ import {
 interface AdminShellProps {
   children: React.ReactNode;
   showroom?: ShowroomConfig;
+  initialSession?: StaffSession | null;
 }
 
 const NAV_ITEMS = [
@@ -42,28 +44,17 @@ const NAV_ITEMS = [
   },
 ];
 
-export function AdminShell({ children, showroom }: AdminShellProps) {
+export function AdminShell({ children, showroom, initialSession = null }: AdminShellProps) {
   const showroomName = showroom?.name || 'Alishan Furnitures';
   const showroomCode = showroom?.short_code || 'AF';
   const pathname = usePathname();
-  const [adminSession, setAdminSession] = useState<StaffSession | null>(null);
-  const [isInitialized, setIsInitialized] = useState(false);
+  const router = useRouter();
+  const [adminSession, setAdminSession] = useState<StaffSession | null>(initialSession);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    try {
-      const stored =
-        localStorage.getItem('atelier_admin_session') ||
-        sessionStorage.getItem('atelier_admin_session');
-      if (stored) {
-        setAdminSession(JSON.parse(stored));
-      }
-    } catch (e) {
-      console.warn('Failed to parse admin session:', e);
-    } finally {
-      setIsInitialized(true);
-    }
-  }, []);
+    setAdminSession(initialSession);
+  }, [initialSession]);
 
   const handleAdminSuccess = (admin: StaffSession) => {
     setAdminSession(admin);
@@ -73,9 +64,11 @@ export function AdminShell({ children, showroom }: AdminShellProps) {
     } catch (e) {
       console.warn(e);
     }
+    router.refresh();
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await logoutAdminAction();
     setAdminSession(null);
     try {
       localStorage.removeItem('atelier_admin_session');
@@ -83,9 +76,10 @@ export function AdminShell({ children, showroom }: AdminShellProps) {
     } catch (e) {
       console.warn(e);
     }
+    router.refresh();
   };
 
-  const isLocked = isInitialized && !adminSession;
+  const isLocked = !adminSession;
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row text-slate-900 font-sans">

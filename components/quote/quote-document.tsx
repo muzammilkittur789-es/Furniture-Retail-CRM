@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { formatINR } from '@/lib/utils';
+import type { ShowroomConfig } from '@/lib/types/database';
 import { PrintButton } from './print-button';
 import { Sparkles, UserCheck, Clock, MessageCircle, Phone, Truck, ShieldCheck, CheckCircle2 } from 'lucide-react';
 
@@ -44,9 +45,19 @@ export interface PopulatedQuote {
 
 interface QuoteDocumentProps {
   quote: PopulatedQuote;
+  showroom?: ShowroomConfig;
 }
 
-export function QuoteDocument({ quote }: QuoteDocumentProps) {
+export function QuoteDocument({ quote, showroom }: QuoteDocumentProps) {
+  const showroomName = showroom?.name || 'Alishan Furnitures';
+  const showroomCode = showroom?.short_code || 'AF';
+  const showroomPhone = (
+    showroom?.whatsapp_number ||
+    showroom?.phone ||
+    '7676482481'
+  )
+    .replace(/\D/g, '')
+    .slice(-10);
   const formattedDate = new Date(quote.created_at).toLocaleDateString('en-IN', {
     day: 'numeric',
     month: 'long',
@@ -74,20 +85,20 @@ export function QuoteDocument({ quote }: QuoteDocumentProps) {
 
   let whatsappBtnLabel = 'Confirm Booking on WhatsApp';
   let whatsappMsg =
-    `Hello Alishan Furnitures! I would like to confirm my booking for Quote #${shortRef}.\n` +
+    `Hello ${showroomName}! I would like to confirm my booking for Quote #${shortRef}.\n` +
     `Items: ${itemNames}\n` +
     `Final Total: ${formatINR(quote.final_price)}\n\n` +
     `Please share the payment details and delivery schedule.`;
 
   if (isClosed) {
     whatsappBtnLabel = 'Track Order / Delivery on WhatsApp';
-    whatsappMsg = `Hello Alishan Furnitures! I am following up on my confirmed order for Quote #${shortRef} (${itemNames}). Please share the dispatch schedule and delivery updates.`;
+    whatsappMsg = `Hello ${showroomName}! I am following up on my confirmed order for Quote #${shortRef} (${itemNames}). Please share the dispatch schedule and delivery updates.`;
   } else if (isNoDeal) {
     whatsappBtnLabel = 'Contact Showroom on WhatsApp';
-    whatsappMsg = `Hello Alishan Furnitures! Regarding Quote #${shortRef}, I would like to ask a question or explore alternative pieces.`;
+    whatsappMsg = `Hello ${showroomName}! Regarding Quote #${shortRef}, I would like to ask a question or explore alternative pieces.`;
   }
 
-  const whatsappConfirmUrl = `https://wa.me/917676482481?text=${encodeURIComponent(whatsappMsg)}`;
+  const whatsappConfirmUrl = `https://wa.me/91${showroomPhone}?text=${encodeURIComponent(whatsappMsg)}`;
 
   return (
     <div className="w-full max-w-2xl mx-auto bg-white border border-slate-200/90 rounded-[2rem] sm:rounded-[2.5rem] shadow-[0_4px_24px_-4px_rgba(15,23,42,0.06)] overflow-hidden text-slate-900 my-2 sm:my-6 md:my-10 print:border-none print:shadow-none print:my-0 print:p-0 relative">
@@ -106,11 +117,11 @@ export function QuoteDocument({ quote }: QuoteDocumentProps) {
       <header className="p-5 sm:p-8 md:p-12 border-b border-slate-100 flex items-center justify-between gap-3 sm:gap-6">
         <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
           <span className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-800 text-white flex items-center justify-center font-display text-base sm:text-xl font-bold shadow-md shadow-indigo-600/25 shrink-0">
-            AF
+            {showroomCode}
           </span>
           <div className="min-w-0">
             <span className="font-display text-base sm:text-2xl tracking-wide font-extrabold text-slate-900 uppercase block truncate">
-              Alishan Furnitures
+              {showroomName}
             </span>
             <span className="text-[9px] sm:text-[10px] uppercase tracking-[0.18em] text-indigo-600 font-bold block">
               Furniture Showroom
@@ -351,7 +362,7 @@ export function QuoteDocument({ quote }: QuoteDocumentProps) {
       <footer className="p-6 sm:p-8 md:p-12 bg-slate-50 border-t border-slate-100 flex flex-col items-center text-center space-y-5 sm:space-y-6">
         <div className="space-y-1.5 max-w-md">
           <p className="text-sm font-display font-bold text-slate-900">
-            Thank you for visiting Alishan Furnitures!
+            Thank you for visiting {showroomName}!
           </p>
           <p className="text-xs text-slate-500 leading-relaxed font-normal">
             This quote was prepared for{' '}
@@ -388,11 +399,11 @@ export function QuoteDocument({ quote }: QuoteDocumentProps) {
           </a>
 
           <a
-            href="tel:+917676482481"
+            href={`tel:+91${showroomPhone}`}
             className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-800 font-bold text-xs sm:text-sm shadow-xs active:scale-98 transition"
           >
             <Phone className="w-4 h-4 text-indigo-600 shrink-0" />
-            <span>Call Showroom (+91 7676482481)</span>
+            <span>Call Showroom (+91 {showroomPhone})</span>
           </a>
         </div>
 

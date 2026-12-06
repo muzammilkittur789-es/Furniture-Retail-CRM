@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useTransition } from 'react';
-import type { StaffMember } from '@/lib/types/database';
+import React, { useState, useTransition, useEffect } from 'react';
+import type { StaffMember, ShowroomConfig } from '@/lib/types/database';
 import {
   createStaffAction,
   updateStaffPinAction,
@@ -30,10 +30,16 @@ import {
 
 interface StaffCredentialsClientProps {
   initialStaff: StaffMember[];
+  showroom?: ShowroomConfig;
 }
 
-export function StaffCredentialsClient({ initialStaff }: StaffCredentialsClientProps) {
+export function StaffCredentialsClient({ initialStaff, showroom }: StaffCredentialsClientProps) {
+  const showroomName = showroom?.name || 'Alishan Furnitures';
   const [staffList, setStaffList] = useState<StaffMember[]>(initialStaff);
+
+  useEffect(() => {
+    setStaffList(initialStaff);
+  }, [initialStaff]);
   const [showPins, setShowPins] = useState<{ [id: string]: boolean }>({});
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingStaffMember, setEditingStaffMember] = useState<StaffMember | null>(null);
@@ -178,7 +184,7 @@ export function StaffCredentialsClient({ initialStaff }: StaffCredentialsClientP
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <span className="text-[10px] uppercase tracking-[0.25em] text-indigo-600 font-bold block mb-1">
-            Alishan Furnitures • Security
+            {showroomName} • Security
           </span>
           <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-slate-900 tracking-tight">
             Sales Staff &amp; PIN Controls

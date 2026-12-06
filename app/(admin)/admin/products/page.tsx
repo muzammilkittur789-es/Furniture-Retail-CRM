@@ -2,6 +2,7 @@ import React from 'react';
 import { ProductStockTable } from '@/components/admin/product-stock-table';
 import { dbGetShowroomBySlug, dbGetAllProducts, evaluateShowroomAccess } from '@/lib/store/db';
 import { SubscriptionLockScreen } from '@/components/common/subscription-lock-screen';
+import { getServerAdminSession } from '@/lib/security/session';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,7 +13,8 @@ export default async function AdminProductsPage() {
     return <SubscriptionLockScreen showroom={showroom} reason={access.reason} />;
   }
 
-  const products = await dbGetAllProducts(showroom.id);
+  const adminSession = getServerAdminSession(showroom.id);
+  const products = adminSession ? await dbGetAllProducts(showroom.id) : [];
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -28,7 +30,7 @@ export default async function AdminProductsPage() {
         </p>
       </div>
 
-      <ProductStockTable initialProducts={products} />
+      <ProductStockTable initialProducts={products} showroom={showroom} />
     </div>
   );
 }

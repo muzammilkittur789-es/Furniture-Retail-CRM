@@ -4,6 +4,7 @@ import React, { useState, useTransition } from 'react';
 import { ShowroomConfig } from '@/lib/types/database';
 import {
   verifySuperAdminPinAction,
+  logoutSuperAdminAction,
   fetchSuperAdminOverviewAction,
   createTrialShowroomAction,
   updateShowroomStatusAction,
@@ -32,13 +33,15 @@ interface SuperAdminClientProps {
     showroomCount: number;
     error?: string;
   };
+  initialUnlocked?: boolean;
 }
 
 export function SuperAdminClient({
   initialShowrooms,
   initialHealth,
+  initialUnlocked = false,
 }: SuperAdminClientProps) {
-  const [unlocked, setUnlocked] = useState(false);
+  const [unlocked, setUnlocked] = useState(initialUnlocked);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
 
@@ -63,6 +66,9 @@ export function SuperAdminClient({
     startTransition(async () => {
       const res = await verifySuperAdminPinAction(pinInput);
       if (res.success) {
+        const fresh = await fetchSuperAdminOverviewAction();
+        setShowrooms(fresh.showrooms);
+        setHealth(fresh.health);
         setUnlocked(true);
         setPinInput('');
       } else {
@@ -206,15 +212,31 @@ export function SuperAdminClient({
               Create branded showroom trials in 10 seconds and convert clients from Trial to Paid with 1 click.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={refreshData}
-            disabled={isPending}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700 transition cursor-pointer shrink-0"
-          >
-            <RefreshCw className={`w-4 h-4 ${isPending ? 'animate-spin' : ''}`} />
-            <span>Refresh Cloud Status</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={refreshData}
+              disabled={isPending}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700 transition cursor-pointer"
+            >
+              <RefreshCw className={`w-4 h-4 ${isPending ? 'animate-spin' : ''}`} />
+              <span>Refresh Cloud Status</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                startTransition(async () => {
+                  await logoutSuperAdminAction();
+                  setUnlocked(false);
+                  setShowrooms([]);
+                });
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 text-rose-200 text-xs font-bold border border-rose-800/70 transition cursor-pointer"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>Lock</span>
+            </button>
+          </div>
         </div>
 
         {/* Supabase Connection Status Card */}

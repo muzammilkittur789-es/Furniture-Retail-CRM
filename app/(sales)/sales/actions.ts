@@ -7,13 +7,20 @@ import {
   dbVerifyPin,
   dbGetAllProducts,
   dbGetAllStaff,
+  dbGetAllFollowUps,
   dbSaveQuoteAndFollowUp,
   dbUpdateQuoteAndFollowUpStatus,
+  dbUpdateFollowUpStatus,
   dbDecrementProductStock,
+  dbAddProduct,
 } from '@/lib/store/db';
-import { markFollowUpContacted } from '@/lib/store/showroom-store';
 import { revalidatePath } from 'next/cache';
 import { checkRateLimit, recordFailedAttempt, resetRateLimit } from '@/lib/security/rate-limit';
+import {
+  setSalesSessionCookie,
+  clearSalesSessionCookie,
+  assertServerSalesOrAdminSession,
+} from '@/lib/security/session';
 
 function safeRevalidate(path: string) {
   try {
@@ -47,6 +54,7 @@ export async function verifyPin(
 
     if (res.success && res.staff) {
       resetRateLimit('sales_terminal');
+      setSalesSessionCookie(res.staff, showroom.id);
       return res;
     }
 
@@ -66,6 +74,11 @@ export async function verifyPin(
     console.error('Error verifying PIN:', error);
     return { success: false, error: 'Failed to verify PIN.' };
   }
+}
+
+export async function logoutSalesAction(): Promise<{ success: boolean }> {
+  clearSalesSessionCookie();
+  return { success: true };
 }
 
 /**
@@ -128,6 +141,11 @@ export async function createQuote(
       : 0;
 
     const showroom = await dbGetShowroomBySlug();
+    const auth = assertServerSalesOrAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
+    const verifiedStaffId = auth.session?.id || staffId;
 
     // 1. Sold Out Stock Check
     const allProducts = await dbGetAllProducts(showroom.id);
@@ -146,8 +164,8 @@ export async function createQuote(
       .join(' + ');
 
     const allStaff = await dbGetAllStaff(showroom.id);
-    const currentStaff = allStaff.find((s) => s.id === staffId);
-    const dynamicStaffName = currentStaff?.name || 'Sales Staff';
+    const currentStaff = allStaff.find((s) => s.id === verifiedStaffId);
+    const dynamicStaffName = currentStaff?.name || auth.session?.name || 'Sales Staff';
 
     const quoteId = 'e0eebc99-9c0b-4ef8-bb6d-' + Date.now().toString().slice(-12);
     const nowIso = new Date().toISOString();
@@ -203,7 +221,7 @@ export async function createQuote(
           },
         })),
       },
-      staffId,
+      verifiedStaffId,
       showroom.id
     );
 
@@ -240,9 +258,23 @@ export async function markFollowUpContactedAction(
   leadId: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const ok = markFollowUpContacted(leadId);
+    const showroom = await dbGetShowroomBySlug();
+    const auth = assertServerSalesOrAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
+
+    const leads = await dbGetAllFollowUps(showroom.id);
+    const target = leads.find((l) => l.id === leadId);
+    if (!target) {
+      return { success: false, error: 'Follow-up lead not found.' };
+    }
+
+    const nextStatus = target.status === 'called_interested' ? 'pending' : 'called_interested';
+    const res = await dbUpdateFollowUpStatus(leadId, nextStatus, undefined, showroom.id);
     safeRevalidate('/sales');
-    return { success: ok };
+    safeRevalidate('/admin');
+    return { success: res.success, error: res.error };
   } catch (err) {
     console.error('Error in markFollowUpContactedAction:', err);
     return { success: false, error: 'Failed to update follow-up.' };
@@ -262,7 +294,12 @@ export async function markQuoteSoldAction(
 }> {
   try {
     if (!quoteId && !leadId) return { success: false, error: 'Quote or lead reference missing.' };
-    const res = await dbUpdateQuoteAndFollowUpStatus(quoteId, 'closed', leadId);
+    const showroom = await dbGetShowroomBySlug();
+    const auth = assertServerSalesOrAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
+    const res = await dbUpdateQuoteAndFollowUpStatus(quoteId, 'closed', leadId, showroom.id);
     safeRevalidate('/sales');
     safeRevalidate('/admin');
     safeRevalidate('/admin/products');
@@ -292,7 +329,13 @@ export async function updateSalesQuoteStatusAction(
       return { success: false, status, error: 'Quote or lead reference missing.' };
     }
 
-    const res = await dbUpdateQuoteAndFollowUpStatus(quoteId, status, leadId);
+    const showroom = await dbGetShowroomBySlug();
+    const auth = assertServerSalesOrAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, status, error: auth.error };
+    }
+
+    const res = await dbUpdateQuoteAndFollowUpStatus(quoteId, status, leadId, showroom.id);
     if (!res.success) {
       return {
         success: false,
@@ -333,8 +376,45 @@ export async function addProductStockAction(productData: {
   is_active?: boolean;
   stock_quantity?: number;
 }) {
-  const { addProductStockAction: adminAdd } = await import('@/app/(admin)/admin/actions');
-  return adminAdd(productData);
+  try {
+    if (!productData.name || !productData.price || !productData.material || !productData.dimensions) {
+      return {
+        success: false,
+        error: 'Please fill in all furniture details (Name, Price, Material, Dimensions).',
+      };
+    }
+
+    const showroom = await dbGetShowroomBySlug();
+    const auth = assertServerSalesOrAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
+
+    const cleanName = productData.name.trim().slice(0, 100);
+    const cleanPrice = Math.max(0, Number(productData.price) || 0);
+    const cleanStock = Math.max(1, Math.min(999, parseInt(String(productData.stock_quantity || 1)) || 1));
+
+    const res = await dbAddProduct(
+      {
+        ...productData,
+        name: cleanName,
+        price: cleanPrice,
+        stock_quantity: cleanStock,
+      },
+      showroom.id
+    );
+
+    if (!res.success) {
+      return { success: false, error: res.error || 'Failed to add furniture product.' };
+    }
+
+    safeRevalidate('/admin/products');
+    safeRevalidate('/sales');
+    return { success: true, product: res.product };
+  } catch (err) {
+    console.error('Error adding product from sales floor:', err);
+    return { success: false, error: 'Failed to add new furniture product.' };
+  }
 }
 
 /**
@@ -365,7 +445,11 @@ export async function directMarkProductSoldAction(
 
     const cleanQty = Math.max(1, Math.min(50, Math.floor(quantityToDeduct) || 1));
     const showroom = await dbGetShowroomBySlug();
-    const res = await dbDecrementProductStock(productId, cleanQty);
+    const auth = assertServerSalesOrAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
+    const res = await dbDecrementProductStock(productId, cleanQty, showroom.id);
 
     if (!res.success || !res.product) {
       return { success: false, error: 'Product not found or already sold out.' };

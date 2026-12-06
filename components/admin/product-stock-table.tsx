@@ -11,7 +11,7 @@ import {
   deleteProductStockAction,
   restockProductStockAction,
 } from '@/app/(admin)/admin/actions';
-import { Product } from '@/lib/types/database';
+import { Product, ShowroomConfig } from '@/lib/types/database';
 import {
   Plus,
   Trash2,
@@ -32,6 +32,7 @@ import { ImageCropModal } from '@/components/common/image-crop-modal';
 
 interface ProductStockTableProps {
   initialProducts: Product[];
+  showroom?: ShowroomConfig;
 }
 
 const CATEGORIES = [
@@ -42,7 +43,8 @@ const CATEGORIES = [
   { id: 'Coffee Tables & Storage', label: 'Coffee & Storage' },
 ];
 
-export function ProductStockTable({ initialProducts }: ProductStockTableProps) {
+export function ProductStockTable({ initialProducts, showroom }: ProductStockTableProps) {
+  const showroomName = showroom?.name || 'Alishan Furnitures';
   const router = useRouter();
   const [products, setProducts] = useState<Product[]>(initialProducts);
 
@@ -645,7 +647,7 @@ export function ProductStockTable({ initialProducts }: ProductStockTableProps) {
                   Add New Furniture Stock
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Add a new furniture item to the Alishan Furnitures inventory.
+                  Add a new furniture item to the {showroomName} inventory.
                 </p>
               </div>
             </div>
@@ -1114,7 +1116,7 @@ export function ProductStockTable({ initialProducts }: ProductStockTableProps) {
               <strong className="text-slate-900 font-bold">
                 &ldquo;{deleteConfirmProduct.name}&rdquo;
               </strong>{' '}
-              from Alishan Furnitures catalog? This action cannot be undone.
+              from {showroomName} catalog? This action cannot be undone.
             </p>
 
             <div className="flex gap-2.5 sm:gap-3">

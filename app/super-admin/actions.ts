@@ -8,6 +8,11 @@ import {
   dbTestSupabaseHealth,
 } from '@/lib/store/db';
 import { checkRateLimit, recordFailedAttempt, resetRateLimit } from '@/lib/security/rate-limit';
+import {
+  setSuperAdminSessionCookie,
+  clearSuperAdminSessionCookie,
+  assertServerSuperAdminSession,
+} from '@/lib/security/session';
 import { ShowroomConfig, SubscriptionStatus } from '@/lib/types/database';
 
 function safeRevalidate(path: string) {
@@ -31,6 +36,7 @@ export async function verifySuperAdminPinAction(pin: string): Promise<{
   const expectedPin = (process.env.SUPER_ADMIN_PIN || '7860').trim();
   if (pin.trim() === expectedPin) {
     resetRateLimit('super_admin_portal');
+    setSuperAdminSessionCookie();
     return { success: true };
   }
 
@@ -45,10 +51,24 @@ export async function verifySuperAdminPinAction(pin: string): Promise<{
   return { success: false, error: 'Incorrect Master PIN.' };
 }
 
+export async function logoutSuperAdminAction(): Promise<{ success: boolean }> {
+  clearSuperAdminSessionCookie();
+  return { success: true };
+}
+
 export async function fetchSuperAdminOverviewAction(): Promise<{
   showrooms: ShowroomConfig[];
   health: Awaited<ReturnType<typeof dbTestSupabaseHealth>>;
+  error?: string;
 }> {
+  const auth = assertServerSuperAdminSession();
+  if (!auth.ok) {
+    return {
+      showrooms: [],
+      health: { envConfigured: false, tablesReady: false, showroomCount: 0 },
+      error: auth.error,
+    };
+  }
   const [showrooms, health] = await Promise.all([
     dbGetAllShowrooms(),
     dbTestSupabaseHealth(),
@@ -66,6 +86,10 @@ export async function createTrialShowroomAction(input: {
   address?: string;
   seedStarterCatalog?: boolean;
 }): Promise<{ success: boolean; showroom?: ShowroomConfig; error?: string }> {
+  const auth = assertServerSuperAdminSession();
+  if (!auth.ok) {
+    return { success: false, error: auth.error };
+  }
   const res = await dbCreateTrialShowroom({
     name: input.name,
     slug: input.slug,
@@ -88,6 +112,10 @@ export async function updateShowroomStatusAction(
   showroomId: string,
   actionType: 'activate_30d' | 'activate_365d' | 'extend_trial_14d' | 'pause'
 ): Promise<{ success: boolean; showroom?: ShowroomConfig; error?: string }> {
+  const auth = assertServerSuperAdminSession();
+  if (!auth.ok) {
+    return { success: false, error: auth.error };
+  }
   const now = Date.now();
   let status: SubscriptionStatus = 'active';
   let trialEndsAt: string | null = null;

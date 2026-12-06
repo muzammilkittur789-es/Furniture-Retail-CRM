@@ -25,6 +25,9 @@ export interface ExecutiveReportPayload {
   toDateFormatted: string;
   generatedAtFormatted: string;
   ownerName: string;
+  showroomName?: string;
+  showroomShortCode?: string;
+  showroomTagline?: string;
   totalRevenue: number;
   totalVisitors: number;
   quotesCount: number;
@@ -327,6 +330,10 @@ export async function generateExecutiveReportPdfBlob(
     })
   );
 
+  const showroomTitle = payload.showroomName || 'Alishan Furnitures';
+  const showroomShort = (payload.showroomShortCode || 'AF').slice(0, 3).toUpperCase();
+  const showroomTag = (payload.showroomTagline || 'LUXURY LIVING & BESPOKE INTERIORS').toUpperCase();
+
   let currentPage = pdfDoc.addPage([PAGE_W, PAGE_H]);
   let y = PAGE_H - 44;
 
@@ -352,7 +359,7 @@ export async function generateExecutiveReportPdfBlob(
         color: cNavy,
       });
 
-      page.drawText('AF', {
+      page.drawText(showroomShort, {
         x: MARGIN + 9,
         y: y - logoSize + 22,
         size: 15,
@@ -362,7 +369,7 @@ export async function generateExecutiveReportPdfBlob(
 
       // Left Brand Typography
       const brandX = MARGIN + logoSize + 12;
-      page.drawText('ALISHAN FURNITURES', {
+      page.drawText(showroomTitle.toUpperCase(), {
         x: brandX,
         y: y + 2,
         size: 16,
@@ -370,7 +377,7 @@ export async function generateExecutiveReportPdfBlob(
         color: cDark,
       });
 
-      page.drawText('LUXURY LIVING & BESPOKE INTERIORS', {
+      page.drawText(showroomTag, {
         x: brandX,
         y: y - 10,
         size: 7.5,
@@ -1015,7 +1022,7 @@ export async function generateExecutiveReportPdfBlob(
       color: cBorder,
     });
 
-    p.drawText('Alishan Furnitures Showroom Management System • Strictly Confidential & Proprietary', {
+    p.drawText(`${showroomTitle} Showroom Management System • Strictly Confidential & Proprietary`, {
       x: MARGIN,
       y: MARGIN + 4,
       size: 6.5,

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useTransition } from 'react';
 import Link from 'next/link';
 import { formatINR, extractValidIndianPhone, isWalkInSaleRecord } from '@/lib/utils';
 import { updateQuoteStatus, assignQuoteToStaffAction } from '@/app/(admin)/admin/actions';
-import type { StaffMember, QuoteStatus, DiscountType } from '@/lib/types/database';
+import type { StaffMember, QuoteStatus, DiscountType, ShowroomConfig } from '@/lib/types/database';
 import { QuotePdfModal } from './quote-pdf-modal';
 import {
   Phone,
@@ -40,38 +40,15 @@ export interface PendingQuoteRow {
 interface PendingQuotesTableProps {
   initialQuotes: PendingQuoteRow[];
   staffList?: StaffMember[];
+  showroom?: ShowroomConfig;
 }
 
-const DEFAULT_STAFF_OPTIONS: StaffMember[] = [
-  {
-    id: 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22',
-    name: 'Arjun Verma',
-    pin: '1111',
-    role: 'sales',
-    is_active: true,
-    created_at: '',
-  },
-  {
-    id: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33',
-    name: 'Karan Kapoor',
-    pin: '2222',
-    role: 'sales',
-    is_active: true,
-    created_at: '',
-  },
-  {
-    id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
-    name: 'Muzammil (Owner)',
-    pin: '1234',
-    role: 'admin',
-    is_active: true,
-    created_at: '',
-  },
-];
+const DEFAULT_STAFF_OPTIONS: StaffMember[] = [];
 
 export function PendingQuotesTable({
   initialQuotes,
   staffList = [],
+  showroom,
 }: PendingQuotesTableProps) {
   const [quotes, setQuotes] = useState<PendingQuoteRow[]>(initialQuotes);
   const [statusFilter, setStatusFilter] = useState<'all' | QuoteStatus>('all');
@@ -499,6 +476,7 @@ export function PendingQuotesTable({
       {/* Interactive Official Quotation PDF Modal */}
       <QuotePdfModal
         quote={selectedPdfQuote}
+        showroom={showroom}
         onClose={() => setSelectedPdfQuote(null)}
       />
     </div>

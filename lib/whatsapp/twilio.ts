@@ -1,9 +1,12 @@
 import {
-  getAllQuotes,
-  getAllFollowUps,
-  getAllStaffMembers,
-  getAllProducts,
-} from '@/lib/store/showroom-store';
+  dbGetAllQuotes,
+  dbGetAllFollowUps,
+  dbGetAllStaff,
+  dbGetAllProducts,
+  dbGetAllShowrooms,
+  dbGetShowroomBySlug,
+} from '@/lib/store/db';
+import type { ShowroomConfig } from '@/lib/types/database';
 import { formatINR } from '@/lib/utils';
 
 export interface TwilioSendResult {
@@ -104,17 +107,19 @@ export async function sendTwilioWhatsAppMessage({
 }
 
 /**
- * Compiles dynamic 10:00 PM Daily Closing Report from live showroom store
+ * Compiles dynamic 10:00 PM Daily Closing Report from live showroom data (Supabase-backed)
  */
-export function compileDaily10pmClosingReport(): {
+export async function compileDaily10pmClosingReport(showroomInput?: ShowroomConfig): Promise<{
   message: string;
+  showroom: ShowroomConfig;
   summary: {
     todayRevenue: number;
     pendingAmount: number;
     totalQuotesCount: number;
     priorityCallsCount: number;
   };
-} {
+}> {
+  const showroom = showroomInput || (await dbGetShowroomBySlug());
   const today = new Date();
   const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
   const todayEnd = todayStart + 24 * 60 * 60 * 1000;
@@ -126,22 +131,23 @@ export function compileDaily10pmClosingReport(): {
     year: 'numeric',
   });
 
-  const quotes = getAllQuotes();
-  const followUps = getAllFollowUps();
-  const staff = getAllStaffMembers();
-  const products = getAllProducts();
+  const [quotes, followUps, staff, products] = await Promise.all([
+    dbGetAllQuotes(showroom.id),
+    dbGetAllFollowUps(showroom.id),
+    dbGetAllStaff(showroom.id),
+    dbGetAllProducts(showroom.id),
+  ]);
 
-  // 1. Identify today's quotes & closed sales
+  // 1. Identify today's quotes & closed sales (strictly today's shift, zero stale fallback)
   const todayQuotes = quotes.filter((q) => {
-    const qTime = new Date(q.created_at).getTime();
+    const cTime = new Date(q.created_at).getTime();
+    const uTime = q.updated_at ? new Date(q.updated_at).getTime() : 0;
+    const qTime = Math.max(cTime, uTime);
     return qTime >= todayStart && qTime < todayEnd;
   });
 
-  // Active pool for today (fallback to recent demo items if accessed during night/early hours)
-  const activeQuotes = todayQuotes.length > 0 ? todayQuotes : quotes.slice(0, 7);
-
-  const closedQuotes = activeQuotes.filter((q) => q.status === 'closed');
-  const pendingQuotes = activeQuotes.filter((q) => q.status === 'pending');
+  const closedQuotes = todayQuotes.filter((q) => q.status === 'closed');
+  const pendingQuotesToday = todayQuotes.filter((q) => q.status === 'pending');
 
   const todayRevenue = closedQuotes.reduce((acc, q) => acc + (q.final_price || 0), 0);
   const totalPendingPipeline = quotes
@@ -150,7 +156,7 @@ export function compileDaily10pmClosingReport(): {
 
   const advanceCollected =
     closedQuotes.reduce((acc, q) => acc + (q.advance_deposit || 0), 0) +
-    pendingQuotes.reduce((acc, q) => acc + (q.advance_deposit || 0), 0);
+    pendingQuotesToday.reduce((acc, q) => acc + (q.advance_deposit || 0), 0);
 
   const totalUnitsSold = closedQuotes.reduce(
     (acc, q) => acc + (q.itemsCount || q.quote_items?.length || 1),
@@ -162,7 +168,7 @@ export function compileDaily10pmClosingReport(): {
   if (closedQuotes.length > 0) {
     closedQuotes.forEach((q, idx) => {
       const rep = q.staffName || q.staff?.name || 'Sales Staff';
-      const customer = q.customer_name || `+91 ${q.customer_whatsapp}`;
+      const customer = q.customer_name || (q.customer_whatsapp ? `+91 ${q.customer_whatsapp}` : 'Walk-In Customer');
       soldPiecesDetails.push(
         `${idx + 1}. *${q.itemsSummary}*\n   └ ${formatINR(q.final_price)} • ${customer} • Sold by ${rep}`
       );
@@ -187,7 +193,7 @@ export function compileDaily10pmClosingReport(): {
     };
   }
 
-  for (const q of activeQuotes) {
+  for (const q of todayQuotes) {
     const sName = q.staffName || q.staff?.name;
     if (sName && staffPerfMap[sName]) {
       if (q.status === 'closed') {
@@ -226,7 +232,7 @@ export function compileDaily10pmClosingReport(): {
       );
     });
   } else {
-    staffPerformanceDetails.push(`• All staff active on showroom floor`);
+    staffPerformanceDetails.push(`• No quotes or closed sales logged today`);
   }
 
   // 4. Priority Client Action Targets for Tomorrow Morning
@@ -267,10 +273,11 @@ export function compileDaily10pmClosingReport(): {
   }
 
   const appBaseUrl =
-    process.env.NEXT_PUBLIC_APP_URL || 'https://alishanfurnitures.vercel.app';
+    process.env.NEXT_PUBLIC_APP_URL || 'https://alishan-furnitures01.vercel.app';
   const adminUrl = `${appBaseUrl}/admin`;
+  const showroomTitle = showroom.name || 'Alishan Furnitures';
 
-  const message = `🏛️ *Alishan Furnitures - Daily Closing Report*
+  const message = `🏛️ *${showroomTitle} - Daily Closing Report*
 📅 *${todayStr}*
 ━━━━━━━━━━━━━━━━━━━━━━
 
@@ -278,7 +285,8 @@ export function compileDaily10pmClosingReport(): {
 • 💵 *Revenue Closed Today:* ${formatINR(todayRevenue)} (${closedQuotes.length} Deals)
 • 💳 *Advance Tokens Collected:* ${formatINR(advanceCollected)}
 • 🛋️ *Showroom Pieces Sold:* ${totalUnitsSold} ${totalUnitsSold === 1 ? 'Unit' : 'Units'}
-• 📋 *New Quotes Sent Today:* ${todayQuotes.length || activeQuotes.length} Quotes
+• 📋 *Pending Open Pipeline:* ${formatINR(totalPendingPipeline)}
+• 🧾 *Quotes Active Today:* ${todayQuotes.length} Quotes
 
 ━━━━━━━━━━━━━━━━━━━━━━
 🛋️ *PIECES CLEARED OFF THE FLOOR TODAY*
@@ -297,34 +305,81 @@ ${adminUrl}`;
 
   return {
     message,
+    showroom,
     summary: {
       todayRevenue,
       pendingAmount: totalPendingPipeline,
-      totalQuotesCount: todayQuotes.length || activeQuotes.length,
+      totalQuotesCount: todayQuotes.length,
       priorityCallsCount: activeLeads.length,
     },
   };
 }
 
 /**
- * Dispatches the 10:00 PM Daily Closing WhatsApp report to the Showroom Owner
+ * Dispatches the 10:00 PM Daily Closing WhatsApp report to Showroom Owner(s)
  */
-export async function dispatchDaily10pmWhatsAppReport(): Promise<{
+export async function dispatchDaily10pmWhatsAppReport(
+  targetShowroom?: ShowroomConfig
+): Promise<{
   success: boolean;
   result: TwilioSendResult;
   message: string;
+  dispatchedTo?: string;
+  dispatchedCount?: number;
 }> {
-  const { message } = compileDaily10pmClosingReport();
-  const ownerNumber = process.env.OWNER_WHATSAPP_NUMBER || '7676482481';
+  if (targetShowroom) {
+    const { message } = await compileDaily10pmClosingReport(targetShowroom);
+    const ownerNumber =
+      targetShowroom.whatsapp_number ||
+      targetShowroom.phone ||
+      process.env.OWNER_WHATSAPP_NUMBER ||
+      '7676482481';
 
-  const result = await sendTwilioWhatsAppMessage({
-    to: ownerNumber,
-    message,
-  });
+    const result = await sendTwilioWhatsAppMessage({
+      to: ownerNumber,
+      message,
+    });
+
+    return {
+      success: result.success,
+      result,
+      message,
+      dispatchedTo: result.dispatchedTo,
+      dispatchedCount: 1,
+    };
+  }
+
+  const allShowrooms = await dbGetAllShowrooms();
+  const activeShowrooms = allShowrooms.filter((s) => s.subscription_status !== 'paused');
+  const queue = activeShowrooms.length > 0 ? activeShowrooms : [await dbGetShowroomBySlug()];
+
+  let primaryResult: TwilioSendResult = { success: true, simulated: true };
+  let primaryMessage = '';
+  let sentCount = 0;
+
+  for (let i = 0; i < queue.length; i++) {
+    const sr = queue[i];
+    const compiled = await compileDaily10pmClosingReport(sr);
+    const ownerNumber =
+      sr.whatsapp_number || sr.phone || process.env.OWNER_WHATSAPP_NUMBER || '7676482481';
+
+    const res = await sendTwilioWhatsAppMessage({
+      to: ownerNumber,
+      message: compiled.message,
+    });
+
+    if (res.success) sentCount++;
+    if (i === 0) {
+      primaryResult = res;
+      primaryMessage = compiled.message;
+    }
+  }
 
   return {
-    success: result.success,
-    result,
-    message,
+    success: sentCount > 0,
+    result: primaryResult,
+    message: primaryMessage,
+    dispatchedTo: primaryResult.dispatchedTo,
+    dispatchedCount: sentCount,
   };
 }

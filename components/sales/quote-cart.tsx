@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useTransition } from 'react';
 import Image from 'next/image';
-import { Product, StaffSession, DiscountType, QuoteStatus } from '@/lib/types/database';
+import { Product, StaffSession, DiscountType, QuoteStatus, ShowroomConfig } from '@/lib/types/database';
 import { formatINR } from '@/lib/utils';
 import { createQuote, markQuoteSoldAction, updateSalesQuoteStatusAction } from '@/app/(sales)/sales/actions';
 import {
@@ -28,6 +28,7 @@ interface QuoteCartProps {
   quantities?: Record<string, number>;
   onUpdateQuantity?: (productId: string, delta: number) => void;
   staff: StaffSession;
+  showroom?: ShowroomConfig;
   onRemoveProduct: (productId: string) => void;
   onClearCart: () => void;
   onCloseMobile?: () => void;
@@ -39,11 +40,15 @@ export function QuoteCart({
   quantities,
   onUpdateQuantity,
   staff,
+  showroom,
   onRemoveProduct,
   onClearCart,
   onCloseMobile,
   onDealClosed,
 }: QuoteCartProps) {
+  const showroomName = showroom?.name || 'Alishan Furnitures';
+  const showroomShortCode = showroom?.short_code || 'AF';
+  const showroomTagline = showroom?.tagline;
   const [discountType, setDiscountType] = useState<DiscountType>('percentage');
   const [discountValueInput, setDiscountValueInput] = useState<string>('0');
   const [customerName, setCustomerName] = useState<string>('');
@@ -172,7 +177,7 @@ export function QuoteCart({
       const advanceLine = advanceDeposit > 0
         ? `\nAdvance Token Paid: ${formatINR(advanceDeposit)}\nBalance Due on Delivery: ${formatINR(balanceDue)}`
         : '';
-      const message = `${greeting} Thank you for visiting Alishan Furnitures today.
+      const message = `${greeting} Thank you for visiting ${showroomName} today.
 
 Please find attached your official furniture quotation (Quote #${shortRef}) for ${formattedPrice}.${advanceLine}${notesLine}
 
@@ -183,12 +188,15 @@ Note: Prices are valid for 7 days, subject to showroom stock availability.
 
 Thank you,
 ${staff.name}
-Alishan Furnitures`;
+${showroomName}`;
 
       // 1. Generate official branded PDF Blob matching the Quote Document layout
       const pdfBlob = await generateQuotePdfBlob({
         quoteId: result.quoteId,
         shortRef,
+        showroomName,
+        showroomShortCode,
+        showroomTagline,
         dateFormatted: new Date().toLocaleDateString('en-IN', {
           day: 'numeric',
           month: 'long',
@@ -219,7 +227,8 @@ Alishan Furnitures`;
         finalPrice,
       });
 
-      const pdfFileName = `Alishan_Furnitures_Quote_${shortRef}.pdf`;
+      const filePrefix = showroomName.replace(/[^a-zA-Z0-9]+/g, '_');
+      const pdfFileName = `${filePrefix}_Quote_${shortRef}.pdf`;
       const pdfFile = new File([pdfBlob], pdfFileName, { type: 'application/pdf' });
       const pdfBlobUrl = URL.createObjectURL(pdfBlob);
 

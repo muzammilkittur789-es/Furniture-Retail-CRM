@@ -3,13 +3,18 @@
 import React, { useState, useMemo, useRef, useTransition } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Product, StaffSession, FollowUpLead, ShowroomConfig } from '@/lib/types/database';
 import { PinPadModal } from '@/components/sales/pin-pad-modal';
 import { ProductGrid } from '@/components/sales/product-grid';
 import { QuoteCart } from '@/components/sales/quote-cart';
 import { SalesmanFollowupsView } from '@/components/sales/salesman-followups-view';
 import { WalkInSaleModal, WalkInSaleSubmitPayload } from '@/components/sales/walk-in-sale-modal';
-import { addProductStockAction, directMarkProductSoldAction } from '@/app/(sales)/sales/actions';
+import {
+  addProductStockAction,
+  directMarkProductSoldAction,
+  logoutSalesAction,
+} from '@/app/(sales)/sales/actions';
 import { formatINR, isLeadActiveForMorningShift } from '@/lib/utils';
 import { Lock, ShoppingBag, ChevronUp, Armchair, PhoneCall, Plus, Camera, X, ArrowLeft, Check } from 'lucide-react';
 
@@ -17,19 +22,24 @@ interface SalesFloorClientProps {
   initialProducts: Product[];
   initialFollowUps?: FollowUpLead[];
   showroom?: ShowroomConfig;
+  initialStaffSession?: StaffSession | null;
+  isAdminOrigin?: boolean;
 }
 
 export function SalesFloorClient({
   initialProducts,
   initialFollowUps = [],
   showroom,
+  initialStaffSession = null,
+  isAdminOrigin = false,
 }: SalesFloorClientProps) {
+  const router = useRouter();
   const showroomSlug = showroom?.slug || 'alishan';
   const showroomName = showroom?.name || 'Alishan Furnitures';
   const showroomCode = showroom?.short_code || 'AF';
   const sessionKey = `showroom_sales_session_${showroomSlug}`;
   const [products, setProducts] = useState<Product[]>(initialProducts);
-  const [activeStaff, setActiveStaff] = useState<StaffSession | null>(null);
+  const [activeStaff, setActiveStaff] = useState<StaffSession | null>(initialStaffSession);
   const [isClientMounted, setIsClientMounted] = useState(false);
   const isLocked = activeStaff === null;
 
@@ -51,55 +61,29 @@ export function SalesFloorClient({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isAddingPending, startAddTransition] = useTransition();
 
-  // Show "Back to Admin" button and auto-login ONLY if viewer explicitly opened from the Showroom Owner Admin Panel (?from=admin)
-  const [isAdmin, setIsAdmin] = useState(false);
+  // Show "Back to Admin" button ONLY when verified server-side as Admin arriving from ?from=admin
+  const [isAdmin] = useState(isAdminOrigin);
 
   React.useEffect(() => {
     setProducts(initialProducts);
   }, [initialProducts]);
 
   React.useEffect(() => {
-    setIsClientMounted(true);
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      // Strictly require ?from=admin in the URL. If accessed from "Open sales floor", it's purely for sales staff.
-      const hasAdminParam = params.get('from') === 'admin';
+    setActiveStaff(initialStaffSession);
+  }, [initialStaffSession]);
 
-      if (hasAdminParam) {
-        setIsAdmin(true);
-        const rawAdminSession =
-          localStorage.getItem('atelier_admin_session') ||
-          sessionStorage.getItem('atelier_admin_session');
-        let adminObj: StaffSession | null = null;
-        if (rawAdminSession) {
-          try {
-            adminObj = JSON.parse(rawAdminSession);
-          } catch (e) {
-            console.warn('Failed to parse admin session:', e);
-          }
-        }
-        // Direct auto-login for Owner when navigated from inside the admin panel
-        const ownerSession: StaffSession = adminObj || {
-          id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
-          name: 'Muzammil (Owner)',
-          role: 'admin',
-        };
-        setActiveStaff(ownerSession);
-      } else {
-        // Opened via "Open sales floor" or direct link: strictly for sales staff.
-        // Never show "Back to Admin" button, regardless of who logs in.
-        setIsAdmin(false);
-        try {
-          const savedStaff = localStorage.getItem(sessionKey);
-          if (savedStaff) {
-            setActiveStaff(JSON.parse(savedStaff));
-          }
-        } catch (e) {
-          console.warn('Failed to restore sales session:', e);
-        }
-      }
-    }
-  }, [sessionKey]);
+  React.useEffect(() => {
+    setIsClientMounted(true);
+  }, []);
+
+  const handleLockTerminal = async () => {
+    await logoutSalesAction();
+    setActiveStaff(null);
+    try {
+      localStorage.removeItem(sessionKey);
+    } catch {}
+    router.refresh();
+  };
 
   const handleImageFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -318,6 +302,7 @@ export function SalesFloorClient({
           try {
             localStorage.setItem(sessionKey, JSON.stringify(staff));
           } catch {}
+          router.refresh();
         }}
       />
 
@@ -372,12 +357,7 @@ export function SalesFloorClient({
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setActiveStaff(null);
-                    try {
-                      localStorage.removeItem(sessionKey);
-                    } catch {}
-                  }}
+                  onClick={handleLockTerminal}
                   className="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-xs font-semibold text-slate-700 transition flex items-center gap-1.5 shadow-2xs active:scale-95"
                   title="Lock Tablet"
                 >
@@ -404,12 +384,7 @@ export function SalesFloorClient({
             ) : activeStaff ? (
               <button
                 type="button"
-                onClick={() => {
-                  setActiveStaff(null);
-                  try {
-                    localStorage.removeItem(sessionKey);
-                  } catch {}
-                }}
+                onClick={handleLockTerminal}
                 className="p-1.5 px-2.5 rounded-xl border border-slate-200 hover:bg-rose-50 hover:text-rose-600 text-xs font-semibold text-slate-700 transition flex items-center gap-1 shadow-2xs active:scale-95"
                 title="Lock Tablet"
               >
@@ -442,7 +417,7 @@ export function SalesFloorClient({
             {isAdmin && (
               <button
                 type="button"
-                onClick={() => setActiveStaff(null)}
+                onClick={handleLockTerminal}
                 className="text-slate-500 hover:text-rose-600 active:text-rose-700 text-[11px] font-semibold flex items-center gap-1 shrink-0 ml-2 py-0.5 px-2 rounded-lg hover:bg-rose-50 transition"
                 title="Lock Tablet"
               >
@@ -495,6 +470,7 @@ export function SalesFloorClient({
           <SalesmanFollowupsView
             staff={activeStaff}
             initialLeads={staffFollowUps}
+            showroomName={showroomName}
             onDealClosed={handleQuoteDealClosed}
           />
         ) : (
@@ -541,6 +517,7 @@ export function SalesFloorClient({
                   quantities={quantities}
                   onUpdateQuantity={handleUpdateQuantity}
                   staff={activeStaff}
+                  showroom={showroom}
                   onRemoveProduct={handleRemoveProduct}
                   onClearCart={handleClearCart}
                   onDealClosed={handleQuoteDealClosed}
@@ -597,6 +574,7 @@ export function SalesFloorClient({
               quantities={quantities}
               onUpdateQuantity={handleUpdateQuantity}
               staff={activeStaff}
+              showroom={showroom}
               onRemoveProduct={handleRemoveProduct}
               onClearCart={handleClearCart}
               onCloseMobile={() => setIsMobileCartOpen(false)}

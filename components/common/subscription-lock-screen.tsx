@@ -26,6 +26,10 @@ export function SubscriptionLockScreen({ showroom, reason }: SubscriptionLockScr
     `Hello! I would like to activate/renew the ShowroomOS subscription for "${showroom.name}" (Code: ${showroom.slug}).`
   );
 
+  const supportWhatsapp = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || '7676482481')
+    .replace(/\D/g, '')
+    .slice(-10);
+
   return (
     <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-6">
       <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 text-center space-y-6 shadow-2xl">
@@ -42,7 +46,7 @@ export function SubscriptionLockScreen({ showroom, reason }: SubscriptionLockScr
         </div>
 
         <a
-          href={`https://wa.me/917676482481?text=${whatsappMsg}`}
+          href={`https://wa.me/91${supportWhatsapp}?text=${whatsappMsg}`}
           target="_blank"
           rel="noopener noreferrer"
           className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition shadow-lg shadow-emerald-600/25"

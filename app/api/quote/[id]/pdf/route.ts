@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { dbGetQuoteById, dbGetShowroomBySlug } from '@/lib/store/db';
+import { dbGetQuoteById, dbGetShowroomById, dbGetShowroomBySlug } from '@/lib/store/db';
 import { generateQuotePdfBytes, formatQuoteToPdfPayload } from '@/lib/pdf/quote-pdf';
 
 export const dynamic = 'force-dynamic';
@@ -13,17 +13,18 @@ export async function GET(
     return NextResponse.json({ error: 'Quote ID is required' }, { status: 400 });
   }
 
-  const [quote, showroom] = await Promise.all([
-    dbGetQuoteById(id),
-    dbGetShowroomBySlug(),
-  ]);
+  const quote = await dbGetQuoteById(id);
 
   if (!quote) {
     return NextResponse.json({ error: 'Quote not found' }, { status: 404 });
   }
 
+  const showroom = quote.showroom_id
+    ? await dbGetShowroomById(quote.showroom_id)
+    : await dbGetShowroomBySlug();
+
   try {
-    const payload = formatQuoteToPdfPayload(quote);
+    const payload = formatQuoteToPdfPayload(quote, showroom);
     const pdfBytes = await generateQuotePdfBytes(payload);
     const shortRef = (quote.id || 'REF00000').slice(0, 8).toUpperCase();
     const filePrefix = (showroom.name || 'Showroom').replace(/[^a-zA-Z0-9]+/g, '_');

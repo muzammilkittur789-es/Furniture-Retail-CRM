@@ -2,6 +2,7 @@ import React from 'react';
 import { Metadata } from 'next';
 import { AdminShell } from '@/components/admin/admin-shell';
 import { dbGetShowroomBySlug } from '@/lib/store/db';
+import { getServerAdminSession } from '@/lib/security/session';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,5 +20,10 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   const showroom = await dbGetShowroomBySlug();
-  return <AdminShell showroom={showroom}>{children}</AdminShell>;
+  const initialSession = getServerAdminSession(showroom.id);
+  return (
+    <AdminShell showroom={showroom} initialSession={initialSession}>
+      {children}
+    </AdminShell>
+  );
 }

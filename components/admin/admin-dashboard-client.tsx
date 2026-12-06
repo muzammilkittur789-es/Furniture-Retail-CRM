@@ -5,7 +5,8 @@ import Image from 'next/image';
 import { formatINR, extractValidIndianPhone, isWalkInSaleRecord } from '@/lib/utils';
 import { PendingQuotesTable, PendingQuoteRow } from './pending-quotes-table';
 import { ExportReportModal } from './export-report-modal';
-import type { StaffMember } from '@/lib/types/database';
+import { Daily10pmReportModal } from './daily-10pm-report-modal';
+import type { StaffMember, QuoteStatus, DiscountType, ShowroomConfig } from '@/lib/types/database';
 import { LiveClock } from '@/components/common/live-clock';
 import {
   IndianRupee,
@@ -51,9 +52,17 @@ export interface FullQuoteRecord extends PendingQuoteRow {
 interface AdminDashboardClientProps {
   quotes: FullQuoteRecord[];
   staffList?: StaffMember[];
+  showroom?: ShowroomConfig;
+  ownerName?: string;
 }
 
-export function AdminDashboardClient({ quotes, staffList = [] }: AdminDashboardClientProps) {
+export function AdminDashboardClient({
+  quotes,
+  staffList = [],
+  showroom,
+  ownerName,
+}: AdminDashboardClientProps) {
+  const showroomName = showroom?.name || 'Alishan Furnitures';
   const [timeFilter, setTimeFilter] = useState<TimeFilter>('today');
   const [isSoldModalOpen, setIsSoldModalOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
@@ -78,8 +87,8 @@ export function AdminDashboardClient({ quotes, staffList = [] }: AdminDashboardC
         return true;
       });
 
-      // Period quotes for revenue/closed stats
-      const periodDisplayList = periodQuotes.length > 0 ? periodQuotes : quotes.slice(0, 7);
+      // Period quotes strictly match the selected time filter (no fallback to stale older dates)
+      const periodDisplayList = periodQuotes;
       const closedQuotes = periodDisplayList.filter((q) => q.status === 'closed');
 
       // Requirement 3: Pending status quotes persist on admin dashboard until marked sold or no deal
@@ -148,10 +157,12 @@ export function AdminDashboardClient({ quotes, staffList = [] }: AdminDashboardC
         }
       });
 
-      // Direct calculations for the selected period (today, week, month, year)
+      // Direct calculations strictly for the selected period (today, week, month, year)
       const rev = closedQuotes.reduce((acc, q) => acc + q.final_price, 0);
-      const quotesGen = displayList.length;
-      const distinctCustomers = new Set(displayList.map((q) => q.customer_whatsapp)).size;
+      const quotesGen = periodDisplayList.length;
+      const distinctCustomers = new Set(
+        periodDisplayList.map((q) => q.customer_whatsapp || q.customer_name || q.id)
+      ).size;
       const pendingTotal = pendingList.reduce((acc, q) => acc + q.final_price, 0);
       const piecesCount = soldItems.reduce((acc, it) => acc + (it.quantity || 1), 0);
 
@@ -188,7 +199,7 @@ export function AdminDashboardClient({ quotes, staffList = [] }: AdminDashboardC
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <span className="text-[10px] uppercase tracking-[0.25em] text-indigo-600 font-bold block mb-1">
-            Alishan Furnitures
+            {showroomName}
           </span>
           <h1 className="text-2xl sm:text-4xl font-display font-extrabold tracking-tight text-slate-900">
             Dashboard
@@ -201,6 +212,13 @@ export function AdminDashboardClient({ quotes, staffList = [] }: AdminDashboardC
         {/* Time Filter Segmented Tabs, Download PDF Button & Live Clock */}
         <div className="flex flex-col sm:items-end gap-2.5">
           <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+            <Daily10pmReportModal
+              quotes={quotes}
+              showroom={showroom}
+              totalPendingAmount={pendingAmount}
+              totalPendingCount={pendingQuotes.length}
+              todayClosedAmount={revenue}
+            />
             <button
               type="button"
               onClick={() => setIsExportModalOpen(true)}
@@ -378,7 +396,11 @@ export function AdminDashboardClient({ quotes, staffList = [] }: AdminDashboardC
           </span>
         </div>
 
-        <PendingQuotesTable initialQuotes={allPeriodQuotes} staffList={staffList} />
+        <PendingQuotesTable
+          initialQuotes={allPeriodQuotes}
+          staffList={staffList}
+          showroom={showroom}
+        />
       </div>
 
       {/* Modal: Which Products Got Sold (Opens when Revenue Card is tapped) */}
@@ -514,6 +536,8 @@ export function AdminDashboardClient({ quotes, staffList = [] }: AdminDashboardC
         onClose={() => setIsExportModalOpen(false)}
         quotes={quotes}
         staffList={staffList}
+        showroom={showroom}
+        ownerName={ownerName || showroom?.owner_name}
       />
     </div>
   );

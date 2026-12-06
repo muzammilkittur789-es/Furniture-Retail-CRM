@@ -9,12 +9,14 @@ import { updateSalesQuoteStatusAction, markQuoteSoldAction } from '@/app/(sales)
 interface SalesmanFollowupsViewProps {
   staff: StaffSession;
   initialLeads: FollowUpLead[];
+  showroomName?: string;
   onDealClosed?: (affectedProducts?: { id: string; name: string; remainingStock: number; isSoldOut: boolean }[]) => void;
 }
 
 export function SalesmanFollowupsView({
   staff,
   initialLeads,
+  showroomName = 'Alishan Furnitures',
   onDealClosed,
 }: SalesmanFollowupsViewProps) {
   // Only leads active for current shift
@@ -154,7 +156,7 @@ export function SalesmanFollowupsView({
             const isClosed = lead.status === 'deal_closed';
             const isNoDeal = lead.status === 'lost';
             const whatsappMsg = encodeURIComponent(
-              `Hello ${lead.customerName}! This is ${staff.name.split(' ')[0]} from Alishan Furnitures.\n\nRegarding your quote for ${lead.itemsSummary} (${formatINR(lead.quotedAmount)}).\n\nPlease let us know if you need any help.\n\nThank you!`
+              `Hello ${lead.customerName}! This is ${staff.name.split(' ')[0]} from ${showroomName}.\n\nRegarding your quote for ${lead.itemsSummary} (${formatINR(lead.quotedAmount)}).\n\nPlease let us know if you need any help.\n\nThank you!`
             );
 
             return (

@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { QuoteDocument, PopulatedQuote } from '@/components/quote/quote-document';
 import { Metadata } from 'next';
-import { dbGetQuoteById, dbGetShowroomBySlug } from '@/lib/store/db';
+import { dbGetQuoteById, dbGetShowroomById, dbGetShowroomBySlug } from '@/lib/store/db';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -16,7 +16,10 @@ export async function generateMetadata({
   params,
 }: QuotePageProps): Promise<Metadata> {
   const shortId = params.id ? params.id.slice(0, 8).toUpperCase() : '';
-  const showroom = await dbGetShowroomBySlug();
+  const stored = params.id ? await dbGetQuoteById(params.id) : null;
+  const showroom = stored?.showroom_id
+    ? await dbGetShowroomById(stored.showroom_id)
+    : await dbGetShowroomBySlug();
   return {
     title: `Official Quote #${shortId} | ${showroom.name}`,
     description: 'Personalized furniture quotation and specifications.',
@@ -30,14 +33,15 @@ export default async function CustomerQuotePage({ params }: QuotePageProps) {
     notFound();
   }
 
-  const [stored, showroom] = await Promise.all([
-    dbGetQuoteById(id),
-    dbGetShowroomBySlug(),
-  ]);
+  const stored = await dbGetQuoteById(id);
 
   if (!stored) {
     notFound();
   }
+
+  const showroom = stored.showroom_id
+    ? await dbGetShowroomById(stored.showroom_id)
+    : await dbGetShowroomBySlug();
 
   const formattedQuote: PopulatedQuote = {
     id: stored.id,
@@ -76,7 +80,7 @@ export default async function CustomerQuotePage({ params }: QuotePageProps) {
   return (
     <div className="min-h-screen bg-slate-100/80 py-4 sm:py-8 px-2.5 sm:px-6 flex flex-col justify-between print:p-0 print:bg-white">
       <main className="flex-1 flex items-center justify-center">
-        <QuoteDocument quote={formattedQuote} />
+        <QuoteDocument quote={formattedQuote} showroom={showroom} />
       </main>
 
       <footer className="text-center py-4 sm:py-6 text-xs text-slate-400 no-print font-normal flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-3">

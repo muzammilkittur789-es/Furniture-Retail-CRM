@@ -21,14 +21,21 @@ import {
   Truck,
   Check,
 } from 'lucide-react';
+import type { ShowroomConfig } from '@/lib/types/database';
 import { PendingQuoteRow } from './pending-quotes-table';
 
 interface QuotePdfModalProps {
   quote: PendingQuoteRow | null;
+  showroom?: ShowroomConfig;
   onClose: () => void;
 }
 
-export function QuotePdfModal({ quote, onClose }: QuotePdfModalProps) {
+export function QuotePdfModal({ quote, showroom, onClose }: QuotePdfModalProps) {
+  const showroomName = showroom?.name || 'Alishan Furnitures';
+  const showroomShortCode = showroom?.short_code || 'AF';
+  const showroomTagline = showroom?.tagline || 'Luxury Living • Dining • Bedroom Collections';
+  const showroomAddress = showroom?.address || 'Old Hubli Road, Karnataka';
+  const showroomPhone = showroom?.phone || showroom?.whatsapp_number || '7676482481';
   const [viewMode, setViewMode] = useState<'document' | 'raw_pdf'>('document');
   const [isPdfLoading, setIsPdfLoading] = useState(true);
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -49,7 +56,8 @@ export function QuotePdfModal({ quote, onClose }: QuotePdfModalProps) {
 
   const shortRef = (quote.id || 'REF00000').slice(0, 8).toUpperCase();
   const pdfUrl = `/api/quote/${quote.id}/pdf`;
-  const pdfFileName = `Alishan_Furnitures_Quote_${shortRef}.pdf`;
+  const pdfPrefix = showroomName.replace(/[^a-zA-Z0-9]+/g, '_');
+  const pdfFileName = `${pdfPrefix}_Quote_${shortRef}.pdf`;
 
   const formattedDate = new Date(quote.created_at).toLocaleDateString('en-IN', {
     day: 'numeric',
@@ -278,17 +286,17 @@ export function QuotePdfModal({ quote, onClose }: QuotePdfModalProps) {
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-display font-extrabold text-sm shadow-xs">
-                        AF
+                        {showroomShortCode}
                       </div>
-                      <span className="font-display font-extrabold text-lg sm:text-xl text-slate-900 tracking-tight">
-                        ALISHAN FURNITURES
+                      <span className="font-display font-extrabold text-lg sm:text-xl text-slate-900 tracking-tight uppercase">
+                        {showroomName}
                       </span>
                     </div>
                     <p className="text-xs text-slate-500 font-medium">
-                      Luxury Living • Dining • Bedroom Collections
+                      {showroomTagline}
                     </p>
                     <p className="text-[11px] text-slate-400">
-                      Showroom: Old Hubli Road, Karnataka • Phone: +91 7676482481
+                      Showroom: {showroomAddress} • Phone: +91 {showroomPhone}
                     </p>
                   </div>
 

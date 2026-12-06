@@ -29,8 +29,12 @@ import {
   dbGetAllFollowUps,
   dbUpdateFollowUpStatus,
 } from '@/lib/store/db';
-import { assignFollowUpLead, getFollowUpsForStaff } from '@/lib/store/showroom-store';
 import { checkRateLimit, recordFailedAttempt, resetRateLimit } from '@/lib/security/rate-limit';
+import {
+  setAdminSessionCookie,
+  clearAdminSessionCookie,
+  assertServerAdminSession,
+} from '@/lib/security/session';
 
 function safeRevalidatePath(path: string) {
   try {
@@ -61,6 +65,7 @@ export async function verifyAdminPin(
 
     if (res.success && res.staff) {
       resetRateLimit('admin_terminal');
+      setAdminSessionCookie(res.staff, showroom.id);
       return res;
     }
 
@@ -82,6 +87,11 @@ export async function verifyAdminPin(
   }
 }
 
+export async function logoutAdminAction(): Promise<{ success: boolean }> {
+  clearAdminSessionCookie();
+  return { success: true };
+}
+
 export async function updateQuoteStatus(
   quoteId: string,
   newStatus: QuoteStatus
@@ -91,7 +101,13 @@ export async function updateQuoteStatus(
       return { success: false, error: 'Missing quote identifier or status.' };
     }
 
-    const res = await dbUpdateQuoteAndFollowUpStatus(quoteId, newStatus);
+    const showroom = await dbGetShowroomBySlug();
+    const auth = assertServerAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
+
+    const res = await dbUpdateQuoteAndFollowUpStatus(quoteId, newStatus, undefined, showroom.id);
     if (!res.success) {
       return { success: false, error: res.error || 'Failed to update quote status.' };
     }
@@ -117,7 +133,13 @@ export async function toggleProductStockStatus(
       return { success: false, error: 'Missing product identifier.' };
     }
 
-    const res = await dbToggleProductActive(productId, isActive);
+    const showroom = await dbGetShowroomBySlug();
+    const auth = assertServerAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
+
+    const res = await dbToggleProductActive(productId, isActive, showroom.id);
     if (!res.success) {
       return { success: false, error: res.error || 'Failed to update product stock status.' };
     }
@@ -156,6 +178,11 @@ export async function addProductStockAction(productData: {
     const cleanStock = Math.max(1, Math.min(999, parseInt(String(productData.stock_quantity || 1)) || 1));
 
     const showroom = await dbGetShowroomBySlug();
+    const auth = assertServerAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
+
     const res = await dbAddProduct(
       {
         ...productData,
@@ -200,6 +227,11 @@ export async function updateProductStockAction(
     }
 
     const showroom = await dbGetShowroomBySlug();
+    const auth = assertServerAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
+
     const res = await dbUpdateProduct(productId, productData, showroom.id);
     if (!res.success) {
       return { success: false, error: res.error || 'Product not found in stock.' };
@@ -223,7 +255,13 @@ export async function deleteProductStockAction(
       return { success: false, error: 'Missing product ID.' };
     }
 
-    const res = await dbDeleteProduct(productId);
+    const showroom = await dbGetShowroomBySlug();
+    const auth = assertServerAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
+
+    const res = await dbDeleteProduct(productId, showroom.id);
     if (!res.success) {
       return { success: false, error: res.error || 'Failed to delete product.' };
     }
@@ -248,7 +286,13 @@ export async function restockProductStockAction(
     }
 
     const cleanQty = Math.max(1, Math.min(500, Math.floor(quantityToAdd) || 1));
-    const res = await dbRestockProduct(productId, cleanQty);
+    const showroom = await dbGetShowroomBySlug();
+    const auth = assertServerAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
+
+    const res = await dbRestockProduct(productId, cleanQty, showroom.id);
 
     safeRevalidatePath('/admin/products');
     safeRevalidatePath('/sales');
@@ -272,9 +316,13 @@ export async function getStaffFollowUpsAction(staffId: string): Promise<{
 }> {
   try {
     const showroom = await dbGetShowroomBySlug();
+    const auth = assertServerAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, leads: [], error: auth.error };
+    }
     const all = await dbGetAllFollowUps(showroom.id);
     const filtered = all.filter((f) => f.assignedStaffId === staffId);
-    return { success: true, leads: filtered.length > 0 ? filtered : getFollowUpsForStaff(staffId) };
+    return { success: true, leads: filtered };
   } catch (err) {
     console.error('Error getting follow-ups:', err);
     return { success: false, leads: [], error: 'Failed to fetch follow-ups.' };
@@ -287,7 +335,12 @@ export async function updateFollowUpStatusAction(
   notes?: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const res = await dbUpdateFollowUpStatus(leadId, newStatus, notes);
+    const showroom = await dbGetShowroomBySlug();
+    const auth = assertServerAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
+    const res = await dbUpdateFollowUpStatus(leadId, newStatus, notes, showroom.id);
     if (!res.success) {
       return { success: false, error: res.error || 'Follow-up lead not found.' };
     }
@@ -306,10 +359,30 @@ export async function assignFollowUpLeadAction(
   leadData: Partial<FollowUpLead>
 ): Promise<{ success: boolean; lead?: FollowUpLead; error?: string }> {
   try {
-    const lead = assignFollowUpLead(leadData);
+    const showroom = await dbGetShowroomBySlug();
+    const auth = assertServerAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
+
+    const res = await dbAssignQuoteToStaff(
+      leadData.quoteId || leadData.id || `quote-${Date.now()}`,
+      leadData.assignedStaffId || '',
+      leadData.assignedStaffName || 'Showroom Staff',
+      leadData.customerWhatsapp || '',
+      leadData.itemsSummary || 'Furniture Consultation',
+      Number(leadData.quotedAmount || 0),
+      leadData.customerName,
+      leadData.orderNotes,
+      leadData.advanceDeposit,
+      showroom.id
+    );
+    if (!res.success) {
+      return { success: false, error: res.error || 'Failed to assign lead.' };
+    }
     safeRevalidatePath('/sales');
     safeRevalidatePath('/admin');
-    return { success: true, lead };
+    return { success: true };
   } catch (err) {
     console.error('Error assigning lead:', err);
     return { success: false, error: 'Failed to assign lead.' };
@@ -329,6 +402,10 @@ export async function assignQuoteToStaffAction(
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const showroom = await dbGetShowroomBySlug();
+    const auth = assertServerAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
     const res = await dbAssignQuoteToStaff(
       quoteId,
       staffId,
@@ -367,6 +444,10 @@ export async function getStaffListAction(): Promise<{
 }> {
   try {
     const showroom = await dbGetShowroomBySlug();
+    const auth = assertServerAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, staff: [], error: auth.error };
+    }
     const list = await dbGetAllStaff(showroom.id);
     return { success: true, staff: list };
   } catch (err) {
@@ -391,6 +472,10 @@ export async function createStaffAction(
     }
 
     const showroom = await dbGetShowroomBySlug();
+    const auth = assertServerAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
     const res = await dbCreateStaff(name.trim().slice(0, 80), cleanPin, role, showroom.id);
 
     if (!res.success) {
@@ -418,6 +503,10 @@ export async function updateStaffPinAction(
     }
 
     const showroom = await dbGetShowroomBySlug();
+    const auth = assertServerAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
     const res = await dbUpdateStaffPin(id, cleanPin, showroom.id);
 
     if (!res.success) {
@@ -441,6 +530,10 @@ export async function updateStaffDetailsAction(
 ): Promise<{ success: boolean; staff?: StaffMember; error?: string }> {
   try {
     const showroom = await dbGetShowroomBySlug();
+    const auth = assertServerAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
     const res = await dbUpdateStaffMember(id, name, pin, showroom.id);
     if (!res.success) {
       return res;
@@ -462,6 +555,10 @@ export async function toggleStaffStatusAction(
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const showroom = await dbGetShowroomBySlug();
+    const auth = assertServerAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
     const res = await dbToggleStaffStatus(id, isActive, showroom.id);
     if (!res.success) {
       return res;
@@ -482,6 +579,10 @@ export async function deleteStaffAction(
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const showroom = await dbGetShowroomBySlug();
+    const auth = assertServerAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
     const res = await dbDeleteStaff(id, showroom.id);
     if (!res.success) {
       return res;
@@ -502,6 +603,11 @@ export async function dispatchTest10pmReportAction(): Promise<{
   result: any;
   message: string;
 }> {
+  const showroom = await dbGetShowroomBySlug();
+  const auth = assertServerAdminSession(showroom.id);
+  if (!auth.ok) {
+    return { success: false, result: { error: auth.error }, message: auth.error };
+  }
   const { dispatchDaily10pmWhatsAppReport } = await import('@/lib/whatsapp/twilio');
-  return dispatchDaily10pmWhatsAppReport();
+  return dispatchDaily10pmWhatsAppReport(showroom);
 }
