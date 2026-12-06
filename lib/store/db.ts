@@ -23,6 +23,7 @@ export interface ShowroomAccessCheck {
   isAllowed: boolean;
   reason?: 'trial_expired' | 'plan_expired' | 'paused';
   daysRemaining?: number;
+  isExpiringSoon?: boolean;
 }
 
 /**
@@ -63,10 +64,12 @@ export function evaluateShowroomAccess(showroom: ShowroomConfig): ShowroomAccess
       if (diffMs <= 0) {
         return { showroom, isAllowed: false, reason: 'trial_expired', daysRemaining: 0 };
       }
+      const daysRemaining = Math.ceil(diffMs / (24 * 60 * 60 * 1000));
       return {
         showroom,
         isAllowed: true,
-        daysRemaining: Math.ceil(diffMs / (24 * 60 * 60 * 1000)),
+        daysRemaining,
+        isExpiringSoon: daysRemaining <= 3,
       };
     }
   }
@@ -78,10 +81,12 @@ export function evaluateShowroomAccess(showroom: ShowroomConfig): ShowroomAccess
       if (diffMs <= 0) {
         return { showroom, isAllowed: false, reason: 'plan_expired', daysRemaining: 0 };
       }
+      const daysRemaining = Math.ceil(diffMs / (24 * 60 * 60 * 1000));
       return {
         showroom,
         isAllowed: true,
-        daysRemaining: Math.ceil(diffMs / (24 * 60 * 60 * 1000)),
+        daysRemaining,
+        isExpiringSoon: daysRemaining <= 3,
       };
     }
   }

@@ -1,8 +1,9 @@
 import React from 'react';
 import { Metadata } from 'next';
 import { AdminShell } from '@/components/admin/admin-shell';
-import { dbGetShowroomBySlug } from '@/lib/store/db';
+import { dbGetShowroomBySlug, evaluateShowroomAccess } from '@/lib/store/db';
 import { getServerAdminSession } from '@/lib/security/session';
+import { SubscriptionLockScreen } from '@/components/common/subscription-lock-screen';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,9 +21,18 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   const showroom = await dbGetShowroomBySlug();
+  const access = evaluateShowroomAccess(showroom);
+  if (!access.isAllowed) {
+    return <SubscriptionLockScreen showroom={showroom} reason={access.reason} />;
+  }
+
   const initialSession = await getServerAdminSession(showroom.id);
   return (
-    <AdminShell showroom={showroom} initialSession={initialSession}>
+    <AdminShell
+      showroom={showroom}
+      initialSession={initialSession}
+      daysRemaining={access.daysRemaining}
+    >
       {children}
     </AdminShell>
   );

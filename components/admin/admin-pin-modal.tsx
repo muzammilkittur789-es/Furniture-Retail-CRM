@@ -151,22 +151,12 @@ export function AdminPinModal({ isOpen, onSuccess }: AdminPinModalProps) {
           </button>
         </div>
 
-        {/* Demo Quick Access */}
+        {/* Security Footnote */}
         <div className="w-full pt-4 border-t border-slate-100 text-center">
-          <p className="text-[10px] uppercase tracking-[0.2em] text-slate-400 font-bold mb-2">
-            Showroom Owner Demo Fast-Key
+          <p className="text-[11px] text-slate-400 font-medium flex items-center justify-center gap-1.5">
+            <Lock className="w-3.5 h-3.5 text-indigo-500" />
+            <span>Authorized Showroom Owner Only</span>
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              setPin('1234');
-              submitPin('1234');
-            }}
-            className="text-xs px-4 py-2 rounded-xl bg-slate-50 border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50 text-slate-800 hover:text-indigo-700 transition shadow-2xs font-bold flex items-center justify-center gap-2 mx-auto"
-          >
-            <ShieldCheck className="w-4 h-4 text-indigo-600" />
-            <span>Muzammil (PIN: 1234)</span>
-          </button>
         </div>
       </div>
     </div>

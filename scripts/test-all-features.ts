@@ -1205,6 +1205,40 @@ async function main() {
     );
   });
 
+  await runAsyncTest('Subscription 3-day expiry warning triggers cleanly for trial and paid plans', async () => {
+    const db = await import('../lib/store/db');
+    const baseShowroom = store.getShowroomBySlugFromStore('alishan')!;
+    const dayMs = 24 * 60 * 60 * 1000;
+
+    // 2 days left in paid plan -> allowed + 3-day warning active
+    const twoDaysPaid = db.evaluateShowroomAccess({
+      ...baseShowroom,
+      subscription_status: 'active',
+      plan_ends_at: new Date(Date.now() + 2 * dayMs).toISOString(),
+    });
+    assert.strictEqual(twoDaysPaid.isAllowed, true);
+    assert.strictEqual(twoDaysPaid.daysRemaining, 2);
+    assert.strictEqual(twoDaysPaid.isExpiringSoon, true);
+
+    // 10 days left in trial -> allowed, no warning
+    const tenDaysTrial = db.evaluateShowroomAccess({
+      ...baseShowroom,
+      subscription_status: 'trial',
+      trial_ends_at: new Date(Date.now() + 10 * dayMs).toISOString(),
+    });
+    assert.strictEqual(tenDaysTrial.isAllowed, true);
+    assert.strictEqual(tenDaysTrial.isExpiringSoon, false);
+
+    // Expired paid plan -> locked
+    const expiredPaid = db.evaluateShowroomAccess({
+      ...baseShowroom,
+      subscription_status: 'active',
+      plan_ends_at: new Date(Date.now() - 1000).toISOString(),
+    });
+    assert.strictEqual(expiredPaid.isAllowed, false);
+    assert.strictEqual(expiredPaid.reason, 'plan_expired');
+  });
+
   console.log('\n===============================================================');
   console.log(`🎉 ALL ${passedTests} OF ${totalTests} COMPREHENSIVE TESTS PASSED WITH 100% SUCCESS!`);
   console.log('===============================================================\n');

@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { StaffSession, ShowroomConfig } from '@/lib/types/database';
 import { AdminPinModal } from './admin-pin-modal';
 import { LiveClock } from '@/components/common/live-clock';
+import { SubscriptionExpiryBanner } from '@/components/common/subscription-expiry-banner';
 import { logoutAdminAction } from '@/app/(admin)/admin/actions';
 import {
   LayoutDashboard,
@@ -24,6 +25,7 @@ interface AdminShellProps {
   children: React.ReactNode;
   showroom?: ShowroomConfig;
   initialSession?: StaffSession | null;
+  daysRemaining?: number;
 }
 
 const NAV_ITEMS = [
@@ -44,7 +46,12 @@ const NAV_ITEMS = [
   },
 ];
 
-export function AdminShell({ children, showroom, initialSession = null }: AdminShellProps) {
+export function AdminShell({
+  children,
+  showroom,
+  initialSession = null,
+  daysRemaining,
+}: AdminShellProps) {
   const showroomName = showroom?.name || 'Alishan Furnitures';
   const showroomCode = showroom?.short_code || 'AF';
   const pathname = usePathname();
@@ -221,7 +228,12 @@ export function AdminShell({ children, showroom, initialSession = null }: AdminS
       {/* 4. Main Executive View Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-y-auto overflow-x-hidden">
         <main className="flex-1 p-3.5 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          {unlockedThisMount && adminSession ? children : null}
+          {unlockedThisMount && adminSession ? (
+            <div className="space-y-4 sm:space-y-6">
+              <SubscriptionExpiryBanner showroom={showroom} daysRemaining={daysRemaining} />
+              {children}
+            </div>
+          ) : null}
         </main>
       </div>
     </div>

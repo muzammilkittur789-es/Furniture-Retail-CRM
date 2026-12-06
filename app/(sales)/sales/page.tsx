@@ -51,6 +51,7 @@ export default async function SalesFloorPage() {
       initialStaffSession={activeSession}
       autoUnlockOwner={ownerUnlockedFromAdmin}
       isAdminOrigin={ownerUnlockedFromAdmin}
+      daysRemaining={access.daysRemaining}
     />
   );
 }
