@@ -851,6 +851,14 @@ ${showroomName}`;
               </div>
             )}
 
+            <p className="text-[10px] text-slate-500 text-center leading-snug">
+              Customer details are used only to send this estimate &amp; showroom follow-ups (
+              <a href="/privacy" target="_blank" className="underline hover:text-slate-700">
+                Privacy Policy
+              </a>
+              ).
+            </p>
+
             {/* Submit Button */}
             <button
               type="button"

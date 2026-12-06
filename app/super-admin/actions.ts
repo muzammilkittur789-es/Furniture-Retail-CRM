@@ -7,7 +7,12 @@ import {
   dbUpdateShowroomSubscription,
   dbTestSupabaseHealth,
 } from '@/lib/store/db';
-import { checkRateLimit, recordFailedAttempt, resetRateLimit } from '@/lib/security/rate-limit';
+import {
+  checkRateLimit,
+  recordFailedAttempt,
+  resetRateLimit,
+  getScopedRateLimitKey,
+} from '@/lib/security/rate-limit';
 import {
   setSuperAdminSessionCookie,
   clearSuperAdminSessionCookie,
@@ -25,7 +30,8 @@ export async function verifySuperAdminPinAction(pin: string): Promise<{
   success: boolean;
   error?: string;
 }> {
-  const rateCheck = checkRateLimit('super_admin_portal');
+  const rateKey = await getScopedRateLimitKey('super_admin_portal');
+  const rateCheck = checkRateLimit(rateKey);
   if (!rateCheck.allowed) {
     return {
       success: false,
@@ -35,12 +41,12 @@ export async function verifySuperAdminPinAction(pin: string): Promise<{
 
   const expectedPin = (process.env.SUPER_ADMIN_PIN || '7860').trim();
   if (pin.trim() === expectedPin) {
-    resetRateLimit('super_admin_portal');
-    setSuperAdminSessionCookie();
+    resetRateLimit(rateKey);
+    await setSuperAdminSessionCookie();
     return { success: true };
   }
 
-  const fail = recordFailedAttempt('super_admin_portal');
+  const fail = recordFailedAttempt(rateKey);
   if (fail.isLocked) {
     return {
       success: false,
@@ -52,7 +58,7 @@ export async function verifySuperAdminPinAction(pin: string): Promise<{
 }
 
 export async function logoutSuperAdminAction(): Promise<{ success: boolean }> {
-  clearSuperAdminSessionCookie();
+  await clearSuperAdminSessionCookie();
   return { success: true };
 }
 
@@ -61,7 +67,7 @@ export async function fetchSuperAdminOverviewAction(): Promise<{
   health: Awaited<ReturnType<typeof dbTestSupabaseHealth>>;
   error?: string;
 }> {
-  const auth = assertServerSuperAdminSession();
+  const auth = await assertServerSuperAdminSession();
   if (!auth.ok) {
     return {
       showrooms: [],
@@ -86,7 +92,7 @@ export async function createTrialShowroomAction(input: {
   address?: string;
   seedStarterCatalog?: boolean;
 }): Promise<{ success: boolean; showroom?: ShowroomConfig; error?: string }> {
-  const auth = assertServerSuperAdminSession();
+  const auth = await assertServerSuperAdminSession();
   if (!auth.ok) {
     return { success: false, error: auth.error };
   }
@@ -112,7 +118,7 @@ export async function updateShowroomStatusAction(
   showroomId: string,
   actionType: 'activate_30d' | 'activate_365d' | 'extend_trial_14d' | 'pause'
 ): Promise<{ success: boolean; showroom?: ShowroomConfig; error?: string }> {
-  const auth = assertServerSuperAdminSession();
+  const auth = await assertServerSuperAdminSession();
   if (!auth.ok) {
     return { success: false, error: auth.error };
   }

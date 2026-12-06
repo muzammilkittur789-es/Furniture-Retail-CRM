@@ -325,6 +325,13 @@ export function WalkInSaleModal({
                 <span>{formError}</span>
               </div>
             )}
+            <p className="text-[10px] text-slate-500 leading-snug">
+              Customer details are used solely to record this purchase &amp; showroom updates (
+              <a href="/privacy" target="_blank" className="underline hover:text-slate-700">
+                Privacy Policy
+              </a>
+              ).
+            </p>
           </div>
 
           {/* Sticky Bottom Total + Confirm Button */}

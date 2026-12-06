@@ -161,6 +161,28 @@ async function fetchAndEmbedImage(doc: PDFDocument, urlOrBase64?: string): Promi
     }
 
     const sanitizedUrl = sanitizeImageUrlForPdf(urlOrBase64);
+    try {
+      const parsed = new URL(sanitizedUrl);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+      const host = parsed.hostname.toLowerCase();
+      if (
+        host === 'localhost' ||
+        host === '::1' ||
+        host.endsWith('.local') ||
+        host.endsWith('.internal') ||
+        /^127\./.test(host) ||
+        /^10\./.test(host) ||
+        /^169\.254\./.test(host) ||
+        /^192\.168\./.test(host) ||
+        /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+        host.startsWith('[fd') ||
+        host.startsWith('[fe80')
+      ) {
+        return null;
+      }
+    } catch {
+      return null;
+    }
 
     // 1. In browser environment: Use an HTMLImageElement + Canvas to transcode any format (AVIF, WebP, etc.) to standard JPEG
     if (typeof window !== 'undefined' && typeof document !== 'undefined') {

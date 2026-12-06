@@ -12,6 +12,7 @@ import {
   StaffSession,
 } from '@/lib/types/database';
 import * as localStore from '@/lib/store/showroom-store';
+import { hashPin, isHashedPin, verifyPinAgainstStored } from '@/lib/security/pin';
 
 export const SHOWROOM_COOKIE_NAME = 'showroom_workspace_slug';
 export const DEFAULT_SHOWROOM_SLUG = 'alishan';
@@ -27,14 +28,15 @@ export interface ShowroomAccessCheck {
 /**
  * Safely reads the active showroom slug from request cookies (defaults to 'alishan').
  */
-export function getActiveShowroomSlug(explicitSlug?: string): string {
+export async function getActiveShowroomSlug(explicitSlug?: string): Promise<string> {
   if (explicitSlug && explicitSlug.trim()) {
     return explicitSlug.trim().toLowerCase();
   }
   try {
     // Dynamic import avoids breaking standalone test scripts outside Next.js HTTP context
     const { cookies } = require('next/headers');
-    const cookieVal = cookies().get(SHOWROOM_COOKIE_NAME)?.value;
+    const cookieStore = await cookies();
+    const cookieVal = cookieStore.get(SHOWROOM_COOKIE_NAME)?.value;
     if (cookieVal && typeof cookieVal === 'string' && cookieVal.trim()) {
       return cookieVal.trim().toLowerCase();
     }
@@ -142,7 +144,7 @@ export async function uploadProductImageIfNeeded(
  * ===================================================================== */
 
 export async function dbGetShowroomBySlug(slug?: string): Promise<ShowroomConfig> {
-  const targetSlug = getActiveShowroomSlug(slug);
+  const targetSlug = await getActiveShowroomSlug(slug);
   const localDefault =
     localStore.getShowroomBySlugFromStore(targetSlug) ||
     localStore.getShowroomBySlugFromStore(DEFAULT_SHOWROOM_SLUG)!;
@@ -295,7 +297,7 @@ export async function dbCreateTrialShowroom(input: {
       id: localRes.ownerStaff.id,
       showroom_id: localRes.showroom.id,
       name: localRes.ownerStaff.name,
-      pin: localRes.ownerStaff.pin,
+      pin: hashPin(input.owner_pin || '1234'),
       role: 'admin',
       is_active: true,
     });
@@ -402,10 +404,13 @@ export async function dbVerifyPin(
 ): Promise<{ success: boolean; staff?: StaffSession; error?: string }> {
   if (!isSupabaseConfigured()) {
     const staffList = await dbGetAllStaff(showroomId);
-    const match = staffList.find((s) => s.pin === pin && s.is_active);
+    const match = staffList.find((s) => s.is_active && verifyPinAgainstStored(pin, s.pin));
     if (match) {
       if (requireAdmin && match.role !== 'admin') {
         return { success: false, error: 'Unauthorized. This PIN does not have Admin privileges.' };
+      }
+      if (!isHashedPin(match.pin)) {
+        localStore.updateStaffPin(match.id, pin);
       }
       return {
         success: true,
@@ -424,10 +429,18 @@ export async function dbVerifyPin(
       .eq('is_active', true);
 
     if (!error && Array.isArray(data)) {
-      const found = data.find((s: any) => s.pin === pin);
+      const found = data.find((s: any) => verifyPinAgainstStored(pin, s.pin));
       if (found) {
         if (requireAdmin && found.role !== 'admin') {
           return { success: false, error: 'Unauthorized. This PIN does not have Admin privileges.' };
+        }
+        // Auto-upgrade legacy plaintext PIN row in Supabase to scrypt hash transparently
+        if (!isHashedPin(found.pin)) {
+          await supabase
+            .from('staff')
+            .update({ pin: hashPin(pin), updated_at: new Date().toISOString() })
+            .eq('id', found.id)
+            .eq('showroom_id', showroomId);
         }
         return {
           success: true,
@@ -450,7 +463,7 @@ export async function dbCreateStaff(
   showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<{ success: boolean; staff?: StaffMember; error?: string }> {
   const existing = await dbGetAllStaff(showroomId);
-  const conflict = existing.find((s) => s.pin === pin && s.is_active);
+  const conflict = existing.find((s) => s.is_active && verifyPinAgainstStored(pin, s.pin));
   if (conflict) {
     return {
       success: false,
@@ -460,9 +473,10 @@ export async function dbCreateStaff(
 
   const created = localStore.addStaffMember(name, pin, role);
   created.showroom_id = showroomId;
+  const maskedStaff: StaffMember = { ...created, pin: '••••' };
 
   if (!isSupabaseConfigured()) {
-    return { success: true, staff: created };
+    return { success: true, staff: maskedStaff };
   }
 
   try {
@@ -476,7 +490,7 @@ export async function dbCreateStaff(
       is_active: true,
     });
     if (error) return { success: false, error: error.message };
-    return { success: true, staff: created };
+    return { success: true, staff: maskedStaff };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to save staff member.' };
   }
@@ -488,7 +502,9 @@ export async function dbUpdateStaffPin(
   showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<{ success: boolean; error?: string }> {
   const existing = await dbGetAllStaff(showroomId);
-  const conflict = existing.find((s) => s.pin === newPin && s.is_active && s.id !== id);
+  const conflict = existing.find(
+    (s) => s.is_active && s.id !== id && verifyPinAgainstStored(newPin, s.pin)
+  );
   if (conflict) {
     return {
       success: false,
@@ -506,7 +522,7 @@ export async function dbUpdateStaffPin(
     const supabase = createServerClient();
     const { error } = await supabase
       .from('staff')
-      .update({ pin: newPin, updated_at: new Date().toISOString() })
+      .update({ pin: hashPin(newPin), updated_at: new Date().toISOString() })
       .eq('id', id)
       .eq('showroom_id', showroomId);
     if (error) return { success: false, error: error.message };
@@ -522,37 +538,48 @@ export async function dbUpdateStaffMember(
   pin: string,
   showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<{ success: boolean; staff?: StaffMember; error?: string }> {
-  const existing = await dbGetAllStaff(showroomId);
-  const conflict = existing.find((s) => s.pin === pin.trim() && s.is_active && s.id !== id);
-  if (conflict) {
-    return {
-      success: false,
-      error: `PIN ${pin.trim()} is already in use by "${conflict.name}".`,
-    };
+  const cleanPin = (pin || '').trim();
+  if (cleanPin) {
+    const existing = await dbGetAllStaff(showroomId);
+    const conflict = existing.find(
+      (s) => s.is_active && s.id !== id && verifyPinAgainstStored(cleanPin, s.pin)
+    );
+    if (conflict) {
+      return {
+        success: false,
+        error: `PIN ${cleanPin} is already in use by "${conflict.name}".`,
+      };
+    }
   }
 
-  const localRes = localStore.updateStaffMember(id, name, pin);
+  const localRes = localStore.updateStaffMember(id, name, cleanPin);
 
   if (!isSupabaseConfigured()) {
-    return localRes;
+    return localRes.success && localRes.staff
+      ? { success: true, staff: { ...localRes.staff, pin: '••••' } }
+      : localRes;
   }
 
   try {
     const supabase = createServerClient();
+    const updates: Record<string, any> = {
+      name: name.trim(),
+      updated_at: new Date().toISOString(),
+    };
+    if (cleanPin) {
+      updates.pin = hashPin(cleanPin);
+    }
+
     const { data, error } = await supabase
       .from('staff')
-      .update({
-        name: name.trim(),
-        pin: pin.trim(),
-        updated_at: new Date().toISOString(),
-      })
+      .update(updates)
       .eq('id', id)
       .eq('showroom_id', showroomId)
       .select('*')
       .single();
 
     if (error) return { success: false, error: error.message };
-    return { success: true, staff: data as StaffMember };
+    return { success: true, staff: { ...(data as StaffMember), pin: '••••' } };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to update staff details.' };
   }
@@ -1399,6 +1426,34 @@ export async function dbUpdateFollowUpStatus(
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to update follow-up status.' };
+  }
+}
+
+export async function dbDeleteQuoteAndFollowUp(
+  quoteId: string,
+  showroomId: string = DEFAULT_SHOWROOM_ID
+): Promise<{ success: boolean; error?: string }> {
+  localStore.deleteQuoteFromStore(quoteId);
+  if (!isSupabaseConfigured()) return { success: true };
+
+  try {
+    const supabase = createServerClient();
+    await supabase
+      .from('followups')
+      .delete()
+      .eq('quote_id', quoteId)
+      .eq('showroom_id', showroomId);
+
+    const { error } = await supabase
+      .from('quotes')
+      .delete()
+      .eq('id', quoteId)
+      .eq('showroom_id', showroomId);
+
+    if (error) return { success: false, error: error.message };
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to delete customer record.' };
   }
 }
 

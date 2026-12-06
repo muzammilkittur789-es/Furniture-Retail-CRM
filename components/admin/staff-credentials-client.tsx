@@ -61,7 +61,7 @@ export function StaffCredentialsClient({ initialStaff, showroom }: StaffCredenti
   const handleOpenEditModal = (staff: StaffMember) => {
     setEditingStaffMember(staff);
     setEditName(staff.name);
-    setEditPin(staff.pin);
+    setEditPin('');
     setEditShowPin(false);
     setEditError(null);
   };
@@ -79,8 +79,8 @@ export function StaffCredentialsClient({ initialStaff, showroom }: StaffCredenti
       return;
     }
 
-    if (!cleanPin || cleanPin.length !== 4 || !/^\d{4}$/.test(cleanPin)) {
-      setEditError('PIN must be exactly 4 digits.');
+    if (cleanPin && (cleanPin.length !== 4 || !/^\d{4}$/.test(cleanPin))) {
+      setEditError('New PIN must be exactly 4 digits (or leave blank to keep current PIN).');
       return;
     }
 
@@ -291,27 +291,19 @@ export function StaffCredentialsClient({ initialStaff, showroom }: StaffCredenti
                   </button>
                 </div>
 
-                {/* Sleek Single-Line PIN Row */}
+                {/* Sleek Single-Line PIN Row (Hashed at Rest) */}
                 <div className="mt-4 px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2 min-w-0">
                     <KeyRound className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                     <span className="font-semibold text-slate-600">Login PIN:</span>
                     <span className="font-mono text-sm font-extrabold text-slate-900 tracking-widest ml-1">
-                      {isPinVisible ? staff.pin : '••••'}
+                      ••••
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => togglePinVisibility(staff.id)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-slate-200/60 transition"
-                    title={isPinVisible ? 'Hide PIN' : 'View PIN'}
-                  >
-                    {isPinVisible ? (
-                      <EyeOff className="w-4 h-4" />
-                    ) : (
-                      <Eye className="w-4 h-4" />
-                    )}
-                  </button>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 shrink-0">
+                    <Lock className="w-3 h-3" />
+                    Hashed
+                  </span>
                 </div>
               </div>
 
@@ -406,7 +398,7 @@ export function StaffCredentialsClient({ initialStaff, showroom }: StaffCredenti
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                    4-Digit Login PIN
+                    Reset 4-Digit PIN (Optional)
                   </label>
                   <button
                     type="button"
@@ -420,14 +412,13 @@ export function StaffCredentialsClient({ initialStaff, showroom }: StaffCredenti
                 <input
                   type={editShowPin ? 'text' : 'password'}
                   maxLength={4}
-                  required
                   value={editPin}
                   onChange={(e) => setEditPin(e.target.value.replace(/\D/g, ''))}
-                  placeholder="e.g. 1111"
-                  className="w-full px-4 py-3 rounded-2xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-center text-lg font-bold text-slate-900 tracking-widest placeholder:text-slate-300"
+                  placeholder="Leave blank to keep current PIN"
+                  className="w-full px-4 py-3 rounded-2xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-center text-lg font-bold text-slate-900 tracking-widest placeholder:text-xs placeholder:tracking-normal placeholder:font-sans placeholder:text-slate-400"
                 />
                 <p className="text-[11px] text-slate-400 mt-1">
-                  Used by the salesperson to unlock their floor terminal.
+                  PINs are salted &amp; hashed. Enter 4 digits only if setting a new PIN.
                 </p>
               </div>
 

@@ -82,6 +82,24 @@ export function recordFailedAttempt(identifier: string): {
   return { isLocked: false };
 }
 
+export async function getScopedRateLimitKey(
+  scope: string,
+  showroomId: string = 'global'
+): Promise<string> {
+  let clientIp = 'local';
+  try {
+    const { headers } = require('next/headers');
+    const hdrs = await headers();
+    const forwarded = hdrs.get('x-forwarded-for');
+    const realIp = hdrs.get('x-real-ip');
+    const raw = (forwarded?.split(',')[0] || realIp || 'local').trim();
+    if (raw) clientIp = raw.slice(0, 64);
+  } catch {
+    // Running outside Next.js HTTP request context (e.g. unit tests)
+  }
+  return `${scope}:${showroomId}:${clientIp}`;
+}
+
 export function resetRateLimit(identifier: string): void {
   const attempts = global.__ALISHAN_PIN_ATTEMPTS__!;
   attempts.delete(identifier);

@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useTransition } from 'react';
 import Link from 'next/link';
 import { formatINR, extractValidIndianPhone, isWalkInSaleRecord } from '@/lib/utils';
-import { updateQuoteStatus, assignQuoteToStaffAction } from '@/app/(admin)/admin/actions';
+import { updateQuoteStatus, assignQuoteToStaffAction, deleteQuoteRecordAction } from '@/app/(admin)/admin/actions';
 import type { StaffMember, QuoteStatus, DiscountType, ShowroomConfig } from '@/lib/types/database';
 import { QuotePdfModal } from './quote-pdf-modal';
 import {
@@ -16,6 +16,7 @@ import {
   User,
   CheckCircle2,
   Eye,
+  Trash2,
 } from 'lucide-react';
 
 export interface PendingQuoteRow {
@@ -305,25 +306,51 @@ export function PendingQuotesTable({
                   </span>
                 )}
 
-                <select
-                  disabled={isThisUpdating}
-                  value={q.status}
-                  onChange={(e) => handleStatusChange(q.id, e.target.value as QuoteStatus)}
-                  className={`text-xs font-semibold rounded-xl px-2.5 py-1.5 focus:outline-none cursor-pointer border shadow-2xs shrink-0 max-w-full ${
-                    q.status === 'pending'
-                      ? 'bg-amber-50 text-amber-800 border-amber-200'
-                      : q.status === 'contacted'
-                      ? 'bg-sky-50 text-sky-800 border-sky-200'
-                      : q.status === 'closed'
-                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                      : 'bg-rose-50 text-rose-800 border-rose-200'
-                  }`}
-                >
-                  <option value="pending">⏳ Pending</option>
-                  <option value="contacted">📞 Called</option>
-                  <option value="closed">✅ Sold</option>
-                  <option value="no_deal">❌ No deal</option>
-                </select>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <select
+                    disabled={isThisUpdating}
+                    value={q.status}
+                    onChange={(e) => handleStatusChange(q.id, e.target.value as QuoteStatus)}
+                    className={`text-xs font-semibold rounded-xl px-2.5 py-1.5 focus:outline-none cursor-pointer border shadow-2xs shrink-0 max-w-full ${
+                      q.status === 'pending'
+                        ? 'bg-amber-50 text-amber-800 border-amber-200'
+                        : q.status === 'contacted'
+                        ? 'bg-sky-50 text-sky-800 border-sky-200'
+                        : q.status === 'closed'
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-rose-50 text-rose-800 border-rose-200'
+                    }`}
+                  >
+                    <option value="pending">⏳ Pending</option>
+                    <option value="contacted">📞 Called</option>
+                    <option value="closed">✅ Sold</option>
+                    <option value="no_deal">❌ No deal</option>
+                  </select>
+
+                  <button
+                    type="button"
+                    disabled={isThisUpdating}
+                    onClick={() => {
+                      if (!confirm(`Permanently erase customer record for "${q.customer_name || 'Customer'}"? (DPDP Data Erasure)`)) return;
+                      setUpdatingId(q.id);
+                      startTransition(async () => {
+                        const res = await deleteQuoteRecordAction(q.id);
+                        setUpdatingId(null);
+                        if (res.success) {
+                          setQuotes((prev) => prev.filter((item) => item.id !== q.id));
+                          setAssignToast('✓ Customer record erased');
+                          setTimeout(() => setAssignToast(null), 3000);
+                        } else {
+                          alert(res.error || 'Failed to erase record.');
+                        }
+                      });
+                    }}
+                    className="p-1.5 rounded-xl border border-slate-200 text-slate-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 transition"
+                    title="Erase customer quote & contact (DPDP Right to Erasure)"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
           );
@@ -443,25 +470,50 @@ export function PendingQuotesTable({
                     </td>
 
                     <td className="py-3 px-3 lg:px-4 text-center whitespace-nowrap pr-4 lg:pr-6">
-                      <select
-                        disabled={isThisUpdating}
-                        value={q.status}
-                        onChange={(e) => handleStatusChange(q.id, e.target.value as QuoteStatus)}
-                        className={`text-xs font-semibold rounded-xl px-2.5 py-1 focus:outline-none cursor-pointer border shadow-2xs transition ${
-                          q.status === 'pending'
-                            ? 'bg-amber-50 text-amber-800 border-amber-200'
-                            : q.status === 'contacted'
-                            ? 'bg-sky-50 text-sky-800 border-sky-200'
-                            : q.status === 'closed'
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                            : 'bg-rose-50 text-rose-800 border-rose-200'
-                        }`}
-                      >
-                        <option value="pending">⏳ Pending</option>
-                        <option value="contacted">📞 Called</option>
-                        <option value="closed">✅ Sold</option>
-                        <option value="no_deal">❌ No deal</option>
-                      </select>
+                      <div className="inline-flex items-center gap-1.5">
+                        <select
+                          disabled={isThisUpdating}
+                          value={q.status}
+                          onChange={(e) => handleStatusChange(q.id, e.target.value as QuoteStatus)}
+                          className={`text-xs font-semibold rounded-xl px-2.5 py-1 focus:outline-none cursor-pointer border shadow-2xs transition ${
+                            q.status === 'pending'
+                              ? 'bg-amber-50 text-amber-800 border-amber-200'
+                              : q.status === 'contacted'
+                              ? 'bg-sky-50 text-sky-800 border-sky-200'
+                              : q.status === 'closed'
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                              : 'bg-rose-50 text-rose-800 border-rose-200'
+                          }`}
+                        >
+                          <option value="pending">⏳ Pending</option>
+                          <option value="contacted">📞 Called</option>
+                          <option value="closed">✅ Sold</option>
+                          <option value="no_deal">❌ No deal</option>
+                        </select>
+                        <button
+                          type="button"
+                          disabled={isThisUpdating}
+                          onClick={() => {
+                            if (!confirm(`Permanently erase customer record for "${q.customer_name || 'Customer'}"? (DPDP Data Erasure)`)) return;
+                            setUpdatingId(q.id);
+                            startTransition(async () => {
+                              const res = await deleteQuoteRecordAction(q.id);
+                              setUpdatingId(null);
+                              if (res.success) {
+                                setQuotes((prev) => prev.filter((item) => item.id !== q.id));
+                                setAssignToast('✓ Customer record erased');
+                                setTimeout(() => setAssignToast(null), 3000);
+                              } else {
+                                alert(res.error || 'Failed to erase record.');
+                              }
+                            });
+                          }}
+                          className="p-1.5 rounded-xl border border-slate-200 text-slate-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 transition"
+                          title="Erase customer quote & contact (DPDP Right to Erasure)"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );

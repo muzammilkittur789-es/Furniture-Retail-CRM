@@ -15,7 +15,12 @@ import {
   dbAddProduct,
 } from '@/lib/store/db';
 import { revalidatePath } from 'next/cache';
-import { checkRateLimit, recordFailedAttempt, resetRateLimit } from '@/lib/security/rate-limit';
+import {
+  checkRateLimit,
+  recordFailedAttempt,
+  resetRateLimit,
+  getScopedRateLimitKey,
+} from '@/lib/security/rate-limit';
 import {
   setSalesSessionCookie,
   clearSalesSessionCookie,
@@ -37,7 +42,13 @@ export async function verifyPin(
   pin: string
 ): Promise<{ success: boolean; staff?: StaffSession; error?: string }> {
   try {
-    const rateCheck = checkRateLimit('sales_terminal');
+    if (!pin || pin.length !== 4 || !/^\d{4}$/.test(pin)) {
+      return { success: false, error: 'PIN must be exactly 4 digits.' };
+    }
+
+    const showroom = await dbGetShowroomBySlug();
+    const rateKey = await getScopedRateLimitKey('sales_terminal', showroom.id);
+    const rateCheck = checkRateLimit(rateKey);
     if (!rateCheck.allowed) {
       return {
         success: false,
@@ -45,20 +56,15 @@ export async function verifyPin(
       };
     }
 
-    if (!pin || pin.length !== 4 || !/^\d{4}$/.test(pin)) {
-      return { success: false, error: 'PIN must be exactly 4 digits.' };
-    }
-
-    const showroom = await dbGetShowroomBySlug();
     const res = await dbVerifyPin(pin, showroom.id, false);
 
     if (res.success && res.staff) {
-      resetRateLimit('sales_terminal');
-      setSalesSessionCookie(res.staff, showroom.id);
+      resetRateLimit(rateKey);
+      await setSalesSessionCookie(res.staff, showroom.id);
       return res;
     }
 
-    const failRecord = recordFailedAttempt('sales_terminal');
+    const failRecord = recordFailedAttempt(rateKey);
     if (failRecord.isLocked) {
       return {
         success: false,
@@ -77,7 +83,7 @@ export async function verifyPin(
 }
 
 export async function logoutSalesAction(): Promise<{ success: boolean }> {
-  clearSalesSessionCookie();
+  await clearSalesSessionCookie();
   return { success: true };
 }
 
@@ -141,7 +147,7 @@ export async function createQuote(
       : 0;
 
     const showroom = await dbGetShowroomBySlug();
-    const auth = assertServerSalesOrAdminSession(showroom.id);
+    const auth = await assertServerSalesOrAdminSession(showroom.id);
     if (!auth.ok) {
       return { success: false, error: auth.error };
     }
@@ -259,7 +265,7 @@ export async function markFollowUpContactedAction(
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const showroom = await dbGetShowroomBySlug();
-    const auth = assertServerSalesOrAdminSession(showroom.id);
+    const auth = await assertServerSalesOrAdminSession(showroom.id);
     if (!auth.ok) {
       return { success: false, error: auth.error };
     }
@@ -295,7 +301,7 @@ export async function markQuoteSoldAction(
   try {
     if (!quoteId && !leadId) return { success: false, error: 'Quote or lead reference missing.' };
     const showroom = await dbGetShowroomBySlug();
-    const auth = assertServerSalesOrAdminSession(showroom.id);
+    const auth = await assertServerSalesOrAdminSession(showroom.id);
     if (!auth.ok) {
       return { success: false, error: auth.error };
     }
@@ -330,7 +336,7 @@ export async function updateSalesQuoteStatusAction(
     }
 
     const showroom = await dbGetShowroomBySlug();
-    const auth = assertServerSalesOrAdminSession(showroom.id);
+    const auth = await assertServerSalesOrAdminSession(showroom.id);
     if (!auth.ok) {
       return { success: false, status, error: auth.error };
     }
@@ -385,7 +391,7 @@ export async function addProductStockAction(productData: {
     }
 
     const showroom = await dbGetShowroomBySlug();
-    const auth = assertServerSalesOrAdminSession(showroom.id);
+    const auth = await assertServerSalesOrAdminSession(showroom.id);
     if (!auth.ok) {
       return { success: false, error: auth.error };
     }
@@ -445,7 +451,7 @@ export async function directMarkProductSoldAction(
 
     const cleanQty = Math.max(1, Math.min(50, Math.floor(quantityToDeduct) || 1));
     const showroom = await dbGetShowroomBySlug();
-    const auth = assertServerSalesOrAdminSession(showroom.id);
+    const auth = await assertServerSalesOrAdminSession(showroom.id);
     if (!auth.ok) {
       return { success: false, error: auth.error };
     }

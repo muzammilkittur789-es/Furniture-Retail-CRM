@@ -25,12 +25,12 @@ CREATE TABLE IF NOT EXISTS public.showrooms (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 2. STAFF TABLE (Owner & Salespeople PINs per Showroom)
+-- 2. STAFF TABLE (Owner & Salespeople PINs per Showroom - app stores salted scrypt:... hashes)
 CREATE TABLE IF NOT EXISTS public.staff (
   id TEXT PRIMARY KEY,
   showroom_id TEXT NOT NULL REFERENCES public.showrooms(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
-  pin TEXT NOT NULL,
+  pin TEXT NOT NULL, -- Salted scrypt hash at rest (legacy seed plaintext auto-upgrades on login)
   role TEXT NOT NULL DEFAULT 'sales' CHECK (role IN ('admin', 'sales')),
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

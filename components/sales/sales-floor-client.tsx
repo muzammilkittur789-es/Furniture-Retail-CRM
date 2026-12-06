@@ -23,6 +23,7 @@ interface SalesFloorClientProps {
   initialFollowUps?: FollowUpLead[];
   showroom?: ShowroomConfig;
   initialStaffSession?: StaffSession | null;
+  autoUnlockOwner?: boolean;
   isAdminOrigin?: boolean;
 }
 
@@ -31,6 +32,7 @@ export function SalesFloorClient({
   initialFollowUps = [],
   showroom,
   initialStaffSession = null,
+  autoUnlockOwner = false,
   isAdminOrigin = false,
 }: SalesFloorClientProps) {
   const router = useRouter();
@@ -40,7 +42,9 @@ export function SalesFloorClient({
   const sessionKey = `showroom_sales_session_${showroomSlug}`;
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [activeStaff, setActiveStaff] = useState<StaffSession | null>(initialStaffSession);
-  const [unlockedThisMount, setUnlockedThisMount] = useState(false);
+  const [unlockedThisMount, setUnlockedThisMount] = useState(
+    Boolean(autoUnlockOwner && initialStaffSession)
+  );
   const isLocked = !unlockedThisMount || !activeStaff;
 
   const [activeTab, setActiveTab] = useState<'catalog' | 'followups'>('catalog');

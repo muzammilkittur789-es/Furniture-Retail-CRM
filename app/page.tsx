@@ -108,7 +108,17 @@ export default async function RootHomePage() {
       {/* Footer */}
       <footer className="relative z-10 max-w-6xl w-full mx-auto border-t border-slate-200/80 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
         <p>© {new Date().getFullYear()} {showroom.name} • Showroom Operating System</p>
-        <p className="text-[11px] text-slate-400 font-mono">Internal Store Terminal • Authorized Personnel Only</p>
+        <div className="flex items-center gap-3 text-[11px] text-slate-500">
+          <a href="/privacy" className="hover:text-slate-900 underline underline-offset-2">
+            Privacy Policy
+          </a>
+          <span>•</span>
+          <a href="/terms" className="hover:text-slate-900 underline underline-offset-2">
+            Terms of Service
+          </a>
+          <span className="hidden sm:inline">•</span>
+          <span className="text-slate-400 font-mono hidden sm:inline">Authorized Personnel Only</span>
+        </div>
       </footer>
     </div>
   );

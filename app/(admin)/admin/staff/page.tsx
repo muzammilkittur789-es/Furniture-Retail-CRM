@@ -13,8 +13,9 @@ export default async function AdminStaffPage() {
     return <SubscriptionLockScreen showroom={showroom} reason={access.reason} />;
   }
 
-  const adminSession = getServerAdminSession(showroom.id);
-  const staffList = adminSession ? await dbGetAllStaff(showroom.id) : [];
+  const adminSession = await getServerAdminSession(showroom.id);
+  const rawStaffList = adminSession ? await dbGetAllStaff(showroom.id) : [];
+  const staffList = rawStaffList.map((s) => ({ ...s, pin: '••••' }));
 
   return <StaffCredentialsClient initialStaff={staffList} showroom={showroom} />;
 }

@@ -20,7 +20,7 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   const showroom = await dbGetShowroomBySlug();
-  const initialSession = getServerAdminSession(showroom.id);
+  const initialSession = await getServerAdminSession(showroom.id);
   return (
     <AdminShell showroom={showroom} initialSession={initialSession}>
       {children}

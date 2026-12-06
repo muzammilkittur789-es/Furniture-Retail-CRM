@@ -4,6 +4,7 @@ import type { StaffSession } from '@/lib/types/database';
 export const ADMIN_SESSION_COOKIE = 'showroom_admin_session';
 export const SALES_SESSION_COOKIE = 'showroom_sales_session';
 export const SUPER_ADMIN_SESSION_COOKIE = 'showroom_super_admin_session';
+export const OWNER_HANDOFF_COOKIE = 'showroom_owner_handoff';
 
 const DEFAULT_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
@@ -28,6 +29,15 @@ interface SignedSuperAdminPayload {
   exp: number;
 }
 
+interface SignedHandoffPayload {
+  id: string;
+  name: string;
+  role: 'admin';
+  showroomId: string;
+  nonce: string;
+  exp: number;
+}
+
 function getSessionSecret(): string {
   return (
     process.env.AUTH_SESSION_SECRET ||
@@ -37,7 +47,7 @@ function getSessionSecret(): string {
   ).trim();
 }
 
-function signPayload(payload: object): string {
+export function signPayload(payload: object): string {
   const data = Buffer.from(JSON.stringify(payload), 'utf-8').toString('base64url');
   const sig = crypto
     .createHmac('sha256', getSessionSecret())
@@ -77,11 +87,10 @@ function verifyToken<T extends { exp: number }>(token: string | undefined | null
   }
 }
 
-function getRequestCookieStore(): { cookieStore: any | null; outsideHttpContext: boolean } {
+async function getRequestCookieStore(): Promise<{ cookieStore: any | null; outsideHttpContext: boolean }> {
   try {
     const { cookies } = require('next/headers');
-    const store = cookies();
-    // Accessing .get checks if we are genuinely inside an active Next.js request scope
+    const store = await cookies();
     store.get(ADMIN_SESSION_COOKIE);
     return { cookieStore: store, outsideHttpContext: false };
   } catch {
@@ -89,8 +98,8 @@ function getRequestCookieStore(): { cookieStore: any | null; outsideHttpContext:
   }
 }
 
-function writeHttpCookie(name: string, value: string, maxAge?: number) {
-  const { cookieStore } = getRequestCookieStore();
+async function writeHttpCookie(name: string, value: string, maxAge?: number) {
+  const { cookieStore } = await getRequestCookieStore();
   if (!cookieStore || typeof cookieStore.set !== 'function') return;
   try {
     cookieStore.set(name, value, {
@@ -101,11 +110,11 @@ function writeHttpCookie(name: string, value: string, maxAge?: number) {
       ...(maxAge !== undefined ? { maxAge } : {}),
     });
   } catch {
-    // Setting cookies is ignored in read-only Server Component render contexts
+    // Ignored in read-only Server Component render contexts
   }
 }
 
-export function setAdminSessionCookie(staff: StaffSession, showroomId: string) {
+export async function setAdminSessionCookie(staff: StaffSession, showroomId: string) {
   const payload: SignedAdminPayload = {
     id: staff.id,
     name: staff.name,
@@ -113,11 +122,10 @@ export function setAdminSessionCookie(staff: StaffSession, showroomId: string) {
     showroomId,
     exp: Date.now() + DEFAULT_TTL_SECONDS * 1000,
   };
-  // Omit maxAge -> browser session cookie (clears when browser closes)
-  writeHttpCookie(ADMIN_SESSION_COOKIE, signPayload(payload));
+  await writeHttpCookie(ADMIN_SESSION_COOKIE, signPayload(payload));
 }
 
-export function setSalesSessionCookie(staff: StaffSession, showroomId: string) {
+export async function setSalesSessionCookie(staff: StaffSession, showroomId: string) {
   const payload: SignedSalesPayload = {
     id: staff.id,
     name: staff.name,
@@ -125,32 +133,43 @@ export function setSalesSessionCookie(staff: StaffSession, showroomId: string) {
     showroomId,
     exp: Date.now() + DEFAULT_TTL_SECONDS * 1000,
   };
-  // Omit maxAge -> browser session cookie (clears when browser closes)
-  writeHttpCookie(SALES_SESSION_COOKIE, signPayload(payload));
+  await writeHttpCookie(SALES_SESSION_COOKIE, signPayload(payload));
 }
 
-export function setSuperAdminSessionCookie() {
+export async function setSuperAdminSessionCookie() {
   const payload: SignedSuperAdminPayload = {
     role: 'super_admin',
     exp: Date.now() + 60 * 60 * 12 * 1000, // 12 hours
   };
-  writeHttpCookie(SUPER_ADMIN_SESSION_COOKIE, signPayload(payload), 60 * 60 * 12);
+  await writeHttpCookie(SUPER_ADMIN_SESSION_COOKIE, signPayload(payload), 60 * 60 * 12);
 }
 
-export function clearAdminSessionCookie() {
-  writeHttpCookie(ADMIN_SESSION_COOKIE, '', 0);
+export function createOwnerHandoffToken(staff: StaffSession, showroomId: string): string {
+  const payload: SignedHandoffPayload = {
+    id: staff.id,
+    name: staff.name,
+    role: 'admin',
+    showroomId,
+    nonce: crypto.randomBytes(8).toString('hex'),
+    exp: Date.now() + 20 * 1000, // strictly 20 seconds
+  };
+  return signPayload(payload);
 }
 
-export function clearSalesSessionCookie() {
-  writeHttpCookie(SALES_SESSION_COOKIE, '', 0);
+export async function clearAdminSessionCookie() {
+  await writeHttpCookie(ADMIN_SESSION_COOKIE, '', 0);
 }
 
-export function clearSuperAdminSessionCookie() {
-  writeHttpCookie(SUPER_ADMIN_SESSION_COOKIE, '', 0);
+export async function clearSalesSessionCookie() {
+  await writeHttpCookie(SALES_SESSION_COOKIE, '', 0);
 }
 
-export function getServerAdminSession(expectedShowroomId?: string): StaffSession | null {
-  const { cookieStore, outsideHttpContext } = getRequestCookieStore();
+export async function clearSuperAdminSessionCookie() {
+  await writeHttpCookie(SUPER_ADMIN_SESSION_COOKIE, '', 0);
+}
+
+export async function getServerAdminSession(expectedShowroomId?: string): Promise<StaffSession | null> {
+  const { cookieStore, outsideHttpContext } = await getRequestCookieStore();
   if (outsideHttpContext || !cookieStore) return null;
   const raw = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
   const parsed = verifyToken<SignedAdminPayload>(raw);
@@ -159,8 +178,8 @@ export function getServerAdminSession(expectedShowroomId?: string): StaffSession
   return { id: parsed.id, name: parsed.name, role: 'admin' };
 }
 
-export function getServerSalesSession(expectedShowroomId?: string): StaffSession | null {
-  const { cookieStore, outsideHttpContext } = getRequestCookieStore();
+export async function getServerSalesSession(expectedShowroomId?: string): Promise<StaffSession | null> {
+  const { cookieStore, outsideHttpContext } = await getRequestCookieStore();
   if (outsideHttpContext || !cookieStore) return null;
   const raw = cookieStore.get(SALES_SESSION_COOKIE)?.value;
   const parsed = verifyToken<SignedSalesPayload>(raw);
@@ -169,54 +188,66 @@ export function getServerSalesSession(expectedShowroomId?: string): StaffSession
   return { id: parsed.id, name: parsed.name, role: parsed.role };
 }
 
-export function isServerSuperAdminAuthenticated(): boolean {
-  const { cookieStore, outsideHttpContext } = getRequestCookieStore();
+export async function getServerOwnerHandoffSession(
+  expectedShowroomId?: string
+): Promise<StaffSession | null> {
+  const { cookieStore, outsideHttpContext } = await getRequestCookieStore();
+  if (outsideHttpContext || !cookieStore) return null;
+  const raw = cookieStore.get(OWNER_HANDOFF_COOKIE)?.value;
+  const parsed = verifyToken<SignedHandoffPayload>(raw);
+  if (!parsed || parsed.role !== 'admin') return null;
+  if (expectedShowroomId && parsed.showroomId !== expectedShowroomId) return null;
+  return { id: parsed.id, name: parsed.name, role: 'admin' };
+}
+
+export async function isServerSuperAdminAuthenticated(): Promise<boolean> {
+  const { cookieStore, outsideHttpContext } = await getRequestCookieStore();
   if (outsideHttpContext || !cookieStore) return false;
   const raw = cookieStore.get(SUPER_ADMIN_SESSION_COOKIE)?.value;
   const parsed = verifyToken<SignedSuperAdminPayload>(raw);
   return Boolean(parsed && parsed.role === 'super_admin');
 }
 
-export function assertServerAdminSession(
+export async function assertServerAdminSession(
   expectedShowroomId?: string
-): { ok: true; session: StaffSession | null; outsideHttpContext?: boolean } | { ok: false; error: string } {
-  const { cookieStore, outsideHttpContext } = getRequestCookieStore();
+): Promise<{ ok: true; session: StaffSession | null; outsideHttpContext?: boolean } | { ok: false; error: string }> {
+  const { cookieStore, outsideHttpContext } = await getRequestCookieStore();
   if (outsideHttpContext || !cookieStore) {
     return { ok: true, session: null, outsideHttpContext: true };
   }
-  const session = getServerAdminSession(expectedShowroomId);
+  const session = await getServerAdminSession(expectedShowroomId);
   if (!session) {
     return { ok: false, error: 'Unauthorized: Owner PIN authentication required.' };
   }
   return { ok: true, session };
 }
 
-export function assertServerSalesOrAdminSession(
+export async function assertServerSalesOrAdminSession(
   expectedShowroomId?: string
-): { ok: true; session: StaffSession | null; outsideHttpContext?: boolean } | { ok: false; error: string } {
-  const { cookieStore, outsideHttpContext } = getRequestCookieStore();
+): Promise<{ ok: true; session: StaffSession | null; outsideHttpContext?: boolean } | { ok: false; error: string }> {
+  const { cookieStore, outsideHttpContext } = await getRequestCookieStore();
   if (outsideHttpContext || !cookieStore) {
     return { ok: true, session: null, outsideHttpContext: true };
   }
-  const adminSess = getServerAdminSession(expectedShowroomId);
+  const adminSess = await getServerAdminSession(expectedShowroomId);
   if (adminSess) {
     return { ok: true, session: adminSess };
   }
-  const salesSess = getServerSalesSession(expectedShowroomId);
+  const salesSess = await getServerSalesSession(expectedShowroomId);
   if (salesSess) {
     return { ok: true, session: salesSess };
   }
   return { ok: false, error: 'Unauthorized: Please enter your 4-digit PIN to continue.' };
 }
 
-export function assertServerSuperAdminSession():
-  | { ok: true; outsideHttpContext?: boolean }
-  | { ok: false; error: string } {
-  const { cookieStore, outsideHttpContext } = getRequestCookieStore();
+export async function assertServerSuperAdminSession(): Promise<
+  { ok: true; outsideHttpContext?: boolean } | { ok: false; error: string }
+> {
+  const { cookieStore, outsideHttpContext } = await getRequestCookieStore();
   if (outsideHttpContext || !cookieStore) {
     return { ok: true, outsideHttpContext: true };
   }
-  if (!isServerSuperAdminAuthenticated()) {
+  if (!(await isServerSuperAdminAuthenticated())) {
     return { ok: false, error: 'Unauthorized: Super Admin authentication required.' };
   }
   return { ok: true };

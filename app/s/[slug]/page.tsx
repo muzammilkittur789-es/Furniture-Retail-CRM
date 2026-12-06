@@ -8,9 +8,10 @@ export const dynamic = 'force-dynamic';
 export default async function ShowroomSlugEntryPage({
   params,
 }: {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }) {
-  const showroom = await dbGetShowroomBySlug(params.slug);
+  const { slug } = await params;
+  const showroom = await dbGetShowroomBySlug(slug);
   const access = evaluateShowroomAccess(showroom);
 
   if (!access.isAllowed) {
@@ -114,7 +115,17 @@ export default async function ShowroomSlugEntryPage({
 
       <footer className="relative z-10 max-w-6xl w-full mx-auto border-t border-slate-200/80 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
         <p>© {new Date().getFullYear()} {showroom.name} • Showroom Operating System</p>
-        <p className="text-[11px] text-slate-400 font-mono">Workspace: {showroom.slug}</p>
+        <div className="flex items-center gap-3 text-[11px] text-slate-500">
+          <a href="/privacy" className="hover:text-slate-900 underline underline-offset-2">
+            Privacy Policy
+          </a>
+          <span>•</span>
+          <a href="/terms" className="hover:text-slate-900 underline underline-offset-2">
+            Terms of Service
+          </a>
+          <span className="hidden sm:inline">•</span>
+          <span className="font-mono text-slate-400 hidden sm:inline">Workspace: {showroom.slug}</span>
+        </div>
       </footer>
     </div>
   );

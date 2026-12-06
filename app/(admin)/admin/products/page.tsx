@@ -13,7 +13,7 @@ export default async function AdminProductsPage() {
     return <SubscriptionLockScreen showroom={showroom} reason={access.reason} />;
   }
 
-  const adminSession = getServerAdminSession(showroom.id);
+  const adminSession = await getServerAdminSession(showroom.id);
   const products = adminSession ? await dbGetAllProducts(showroom.id) : [];
 
   return (

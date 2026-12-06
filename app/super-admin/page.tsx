@@ -6,7 +6,7 @@ import { isServerSuperAdminAuthenticated } from '@/lib/security/session';
 export const dynamic = 'force-dynamic';
 
 export default async function SuperAdminPage() {
-  const isAuthenticated = isServerSuperAdminAuthenticated();
+  const isAuthenticated = await isServerSuperAdminAuthenticated();
 
   if (!isAuthenticated) {
     return (

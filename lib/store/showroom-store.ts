@@ -10,6 +10,7 @@ import {
   ShowroomConfig,
   SubscriptionStatus,
 } from '@/lib/types/database';
+import { hashPin, isHashedPin, verifyPinAgainstStored } from '@/lib/security/pin';
 
 export type { StaffMember } from '@/lib/types/database';
 
@@ -138,8 +139,8 @@ export function saveDatabaseToDisk(): boolean {
 
   try {
     const dataDir = p.join(process.cwd(), 'data');
-    if (!fs.existsSync(dataDir)) {
-      fs.mkdirSync(dataDir, { recursive: true });
+    if (!fs.existsSync(/*turbopackIgnore: true*/ dataDir)) {
+      fs.mkdirSync(/*turbopackIgnore: true*/ dataDir, { recursive: true });
     }
     const payload: ShowroomDatabaseSchema = {
       version: 2,
@@ -151,9 +152,9 @@ export function saveDatabaseToDisk(): boolean {
       holds: global.__ALISHAN_PRODUCT_HOLDS__ || [],
       lastSavedAt: new Date().toISOString(),
     };
-    fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf-8');
+    fs.writeFileSync(/*turbopackIgnore: true*/ filePath, JSON.stringify(payload, null, 2), 'utf-8');
     try {
-      lastDbMtime = fs.statSync(filePath).mtimeMs;
+      lastDbMtime = fs.statSync(/*turbopackIgnore: true*/ filePath).mtimeMs;
     } catch {}
     return true;
   } catch (err) {
@@ -168,15 +169,15 @@ export function loadDatabaseFromDisk(force: boolean = false): boolean {
   if (!fs || !filePath) return false;
 
   try {
-    if (!fs.existsSync(filePath)) {
+    if (!fs.existsSync(/*turbopackIgnore: true*/ filePath)) {
       saveDatabaseToDisk();
       return false;
     }
-    const stat = fs.statSync(filePath);
+    const stat = fs.statSync(/*turbopackIgnore: true*/ filePath);
     if (!force && stat.mtimeMs <= lastDbMtime && global.__ALISHAN_PRODUCTS_STORE__) {
       return true;
     }
-    const content = fs.readFileSync(filePath, 'utf-8');
+    const content = fs.readFileSync(/*turbopackIgnore: true*/ filePath, 'utf-8');
     if (!content || !content.trim()) return false;
     const parsed = JSON.parse(content) as Partial<ShowroomDatabaseSchema>;
     if (parsed) {
@@ -1607,10 +1608,11 @@ export function getAllStaffMembers(): StaffMember[] {
 export function addStaffMember(name: string, pin: string, role: StaffRole = 'sales'): StaffMember {
   initStoresIfNeeded();
   const cleanPin = pin.trim();
+  const hashedPin = isHashedPin(cleanPin) ? cleanPin : hashPin(cleanPin);
   const newStaff: StaffMember = {
     id: 'staff-' + Date.now(),
     name: name.trim(),
-    pin: cleanPin,
+    pin: hashedPin,
     role,
     is_active: true,
     created_at: new Date().toISOString(),
@@ -1627,7 +1629,8 @@ export function updateStaffPin(id: string, newPin: string): boolean {
   const index = global.__ALISHAN_STAFF_STORE__.findIndex((s) => s.id === id);
   if (index === -1) return false;
 
-  global.__ALISHAN_STAFF_STORE__[index].pin = newPin.trim();
+  const clean = newPin.trim();
+  global.__ALISHAN_STAFF_STORE__[index].pin = isHashedPin(clean) ? clean : hashPin(clean);
   saveDatabaseToDisk();
   return true;
 }
@@ -1652,23 +1655,25 @@ export function updateStaffMember(
   if (!cleanName) {
     return { success: false, error: 'Staff name cannot be empty.' };
   }
-  if (!cleanPin || cleanPin.length !== 4 || !/^\d{4}$/.test(cleanPin)) {
-    return { success: false, error: 'PIN must be exactly 4 digits.' };
-  }
 
-  // Ensure unique PIN among active staff
-  const duplicate = global.__ALISHAN_STAFF_STORE__.find(
-    (s) => s.id !== id && s.pin === cleanPin && s.is_active
-  );
-  if (duplicate) {
-    return {
-      success: false,
-      error: `PIN ${cleanPin} is already assigned to ${duplicate.name}. Each staff member must have a unique PIN.`,
-    };
+  if (cleanPin) {
+    if (cleanPin.length !== 4 || !/^\d{4}$/.test(cleanPin)) {
+      return { success: false, error: 'PIN must be exactly 4 digits.' };
+    }
+
+    const duplicate = global.__ALISHAN_STAFF_STORE__.find(
+      (s) => s.id !== id && s.is_active && verifyPinAgainstStored(cleanPin, s.pin)
+    );
+    if (duplicate) {
+      return {
+        success: false,
+        error: `PIN ${cleanPin} is already assigned to ${duplicate.name}. Each staff member must have a unique PIN.`,
+      };
+    }
+    global.__ALISHAN_STAFF_STORE__[index].pin = hashPin(cleanPin);
   }
 
   global.__ALISHAN_STAFF_STORE__[index].name = cleanName;
-  global.__ALISHAN_STAFF_STORE__[index].pin = cleanPin;
   saveDatabaseToDisk();
 
   return {
@@ -1702,9 +1707,13 @@ export function deleteStaffMember(id: string): boolean {
 
 export function verifyStaffPin(pin: string): { success: boolean; staff?: StaffSession; error?: string } {
   const staffList = getAllStaffMembers();
-  const found = staffList.find((s) => s.pin === pin && s.is_active);
+  const found = staffList.find((s) => s.is_active && verifyPinAgainstStored(pin, s.pin));
 
   if (found) {
+    if (!isHashedPin(found.pin)) {
+      found.pin = hashPin(pin);
+      saveDatabaseToDisk();
+    }
     return {
       success: true,
       staff: {
@@ -2340,6 +2349,22 @@ export function updateQuoteStatusInStore(quoteId: string, newStatus: QuoteStatus
 
   saveDatabaseToDisk();
   return true;
+}
+
+export function deleteQuoteFromStore(quoteId: string): boolean {
+  initStoresIfNeeded();
+  if (!global.__ALISHAN_QUOTES_STORE__) return false;
+  const before = global.__ALISHAN_QUOTES_STORE__.length;
+  global.__ALISHAN_QUOTES_STORE__ = global.__ALISHAN_QUOTES_STORE__.filter((q) => q.id !== quoteId);
+  if (global.__ALISHAN_FOLLOWUPS_STORE__) {
+    global.__ALISHAN_FOLLOWUPS_STORE__ = global.__ALISHAN_FOLLOWUPS_STORE__.filter(
+      (f) => f.quoteId !== quoteId && f.id !== quoteId
+    );
+  }
+  releaseProductHoldByQuoteId(quoteId);
+  const removed = global.__ALISHAN_QUOTES_STORE__.length < before;
+  if (removed) saveDatabaseToDisk();
+  return removed;
 }
 
 export function closeQuoteAndDeductInventory(

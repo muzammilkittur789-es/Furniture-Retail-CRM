@@ -184,7 +184,7 @@ export function AdminShell({ children, showroom, initialSession = null }: AdminS
         {/* Footer / Floor Tablet Link & Admin Profile */}
         <div className="p-6 border-t border-slate-800 space-y-4">
           <a
-            href={`/api/workspace/select?slug=${encodeURIComponent(showroom?.slug || 'alishan')}&fresh=1&redirect=/sales`}
+            href="/api/auth/owner-to-sales"
             className="flex items-center justify-between px-4 py-3 rounded-2xl border border-slate-700/80 bg-slate-800/40 hover:bg-slate-800 text-xs font-semibold text-slate-300 transition"
           >
             <div className="flex items-center gap-2.5">

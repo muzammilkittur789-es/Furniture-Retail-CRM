@@ -21,7 +21,7 @@ export default async function AdminDashboardPage() {
     return <SubscriptionLockScreen showroom={showroom} reason={access.reason} />;
   }
 
-  const adminSession = getServerAdminSession(showroom.id);
+  const adminSession = await getServerAdminSession(showroom.id);
   if (!adminSession) {
     return (
       <AdminDashboardClient

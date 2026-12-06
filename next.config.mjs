@@ -2,7 +2,6 @@
 const nextConfig = {
   poweredByHeader: false,
   compress: true,
-  swcMinify: true,
   productionBrowserSourceMaps: false,
   images: {
     formats: ['image/avif', 'image/webp'],

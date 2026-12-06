@@ -7,27 +7,33 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 interface QuotePageProps {
-  params: {
+  params: Promise<{
     id: string;
-  };
+  }>;
 }
 
 export async function generateMetadata({
   params,
 }: QuotePageProps): Promise<Metadata> {
-  const shortId = params.id ? params.id.slice(0, 8).toUpperCase() : '';
-  const stored = params.id ? await dbGetQuoteById(params.id) : null;
+  const { id } = await params;
+  const shortId = id ? id.slice(0, 8).toUpperCase() : '';
+  const stored = id ? await dbGetQuoteById(id) : null;
   const showroom = stored?.showroom_id
     ? await dbGetShowroomById(stored.showroom_id)
     : await dbGetShowroomBySlug();
   return {
     title: `Official Quote #${shortId} | ${showroom.name}`,
     description: 'Personalized furniture quotation and specifications.',
+    robots: {
+      index: false,
+      follow: false,
+      nocache: true,
+    },
   };
 }
 
 export default async function CustomerQuotePage({ params }: QuotePageProps) {
-  const { id } = params;
+  const { id } = await params;
 
   if (!id) {
     notFound();
@@ -43,10 +49,13 @@ export default async function CustomerQuotePage({ params }: QuotePageProps) {
     ? await dbGetShowroomById(stored.showroom_id)
     : await dbGetShowroomBySlug();
 
+  const maskedLast4 = stored.customer_whatsapp ? stored.customer_whatsapp.slice(-4) : '';
+
   const formattedQuote: PopulatedQuote = {
     id: stored.id,
     customer_name: stored.customer_name,
-    customer_whatsapp: stored.customer_whatsapp,
+    // Never expose raw customer WhatsApp digits in public unauthenticated HTML
+    customer_whatsapp: maskedLast4 ? `••••${maskedLast4}` : '',
     order_notes: stored.order_notes,
     advance_deposit: stored.advance_deposit,
     subtotal: stored.subtotal,
@@ -86,7 +95,11 @@ export default async function CustomerQuotePage({ params }: QuotePageProps) {
       <footer className="text-center py-4 sm:py-6 text-xs text-slate-400 no-print font-normal flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-3">
         <span>© {new Date().getFullYear()} {showroom.name}</span>
         <span className="hidden sm:inline">•</span>
-        <span>Showroom Estimate • Prices valid for 7 days</span>
+        <span>Showroom Estimate (Not a GST Tax Invoice) • Valid 7 days</span>
+        <span className="hidden sm:inline">•</span>
+        <a href="/privacy" className="underline underline-offset-2 hover:text-slate-600">
+          Privacy Policy
+        </a>
       </footer>
     </div>
   );

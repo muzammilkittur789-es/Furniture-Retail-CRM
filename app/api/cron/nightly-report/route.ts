@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   try {
     const cronSecret = process.env.CRON_SECRET?.trim();
     const authHeader = request.headers.get('authorization');
-    const adminSession = getServerAdminSession();
+    const adminSession = await getServerAdminSession();
 
     if (cronSecret) {
       if (authHeader !== `Bearer ${cronSecret}` && !adminSession) {

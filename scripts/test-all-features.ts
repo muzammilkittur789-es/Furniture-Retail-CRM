@@ -127,7 +127,7 @@ async function main() {
     const editRes = store.updateStaffMember(newStaff.id, 'Zayd Khan', '7788');
     assert.strictEqual(editRes.success, true);
     assert.strictEqual(editRes.staff?.name, 'Zayd Khan');
-    assert.strictEqual(editRes.staff?.pin, '7788');
+    assert.ok(editRes.staff?.pin && editRes.staff.pin !== '7788', 'Stored PIN must be cryptographically hashed');
 
     const verifyLogin = store.verifyStaffPin('7788');
     assert.strictEqual(verifyLogin.success, true);
@@ -1168,6 +1168,41 @@ async function main() {
       if (prevSecret === undefined) delete process.env.CRON_SECRET;
       else process.env.CRON_SECRET = prevSecret;
     }
+  });
+
+  runTest('DPDP Right to Erasure: deleteQuoteFromStore permanently erases quote and linked follow-up', () => {
+    const eraseId = `test-erase-${Date.now()}`;
+    store.saveNewQuote({
+      id: eraseId,
+      created_at: new Date().toISOString(),
+      customer_name: 'Erasure Test Customer',
+      customer_whatsapp: '9911223344',
+      subtotal: 50000,
+      final_price: 50000,
+      status: 'pending',
+      staffName: 'Arjun Verma',
+      itemsSummary: 'Accent Chair',
+      itemsCount: 1,
+      items: [],
+    });
+    store.assignQuoteToStaff(
+      eraseId,
+      'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22',
+      'Arjun Verma',
+      '9911223344',
+      'Accent Chair',
+      50000,
+      'Erasure Test Customer'
+    );
+
+    assert.ok(store.getQuoteById(eraseId));
+    const deleted = store.deleteQuoteFromStore(eraseId);
+    assert.strictEqual(deleted, true);
+    assert.strictEqual(store.getQuoteById(eraseId), null);
+    assert.strictEqual(
+      store.getAllFollowUps().some((f) => f.quoteId === eraseId),
+      false
+    );
   });
 
   console.log('\n===============================================================');
