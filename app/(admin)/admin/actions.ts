@@ -29,6 +29,7 @@ import {
   dbAssignQuoteToStaff,
   dbGetAllFollowUps,
   dbUpdateFollowUpStatus,
+  dbSaveShowroomEncryptedVaultKey,
 } from '@/lib/store/db';
 import {
   checkRateLimit,
@@ -645,4 +646,43 @@ export async function dispatchTest10pmReportAction(): Promise<{
   }
   const { dispatchDaily10pmWhatsAppReport } = await import('@/lib/whatsapp/twilio');
   return dispatchDaily10pmWhatsAppReport(showroom);
+}
+
+/**
+ * Saves the client-side PBKDF2-wrapped Recovery Envelope (never plaintext DEK)
+ * for the authenticated showroom owner.
+ */
+export async function saveShowroomVaultKeyAction(
+  encryptedVaultKey: string,
+  vaultSalt: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    if (
+      !encryptedVaultKey ||
+      !encryptedVaultKey.startsWith('wrap1:') ||
+      encryptedVaultKey.length > 1024 ||
+      !vaultSalt ||
+      vaultSalt.length > 256
+    ) {
+      return { success: false, error: 'Invalid wrapped vault key format.' };
+    }
+
+    const showroom = await dbGetShowroomBySlug();
+    const auth = await assertServerAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
+
+    const res = await dbSaveShowroomEncryptedVaultKey(showroom.id, encryptedVaultKey, vaultSalt);
+    if (!res.success) {
+      return { success: false, error: res.error || 'Failed to save privacy vault envelope.' };
+    }
+
+    safeRevalidatePath('/admin');
+    safeRevalidatePath('/sales');
+    return { success: true };
+  } catch (err: any) {
+    console.error('Error saving encrypted vault key:', err);
+    return { success: false, error: err?.message || 'Failed to save privacy vault envelope.' };
+  }
 }

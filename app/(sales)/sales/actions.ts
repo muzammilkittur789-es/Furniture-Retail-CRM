@@ -2,6 +2,7 @@
 
 import { CreateQuotePayload, StaffSession, QuoteStatus, DiscountType } from '@/lib/types/database';
 import { computeShowroomFinancials, extractValidIndianPhone } from '@/lib/utils';
+import { isZkEncrypted } from '@/lib/security/zk-crypto';
 import {
   dbGetShowroomBySlug,
   dbVerifyPin,
@@ -112,19 +113,28 @@ export async function createQuote(
       return { success: false, error: "Please enter the customer's full name." };
     }
 
-    const sanitizedCustomerName = customerName.trim().slice(0, 80);
+    const sanitizedCustomerName = isZkEncrypted(customerName)
+      ? customerName.trim().slice(0, 1024)
+      : customerName.trim().slice(0, 80);
     const sanitizedOrderNotes = payload.orderNotes?.trim()
-      ? payload.orderNotes.trim().slice(0, 500)
+      ? isZkEncrypted(payload.orderNotes)
+        ? payload.orderNotes.trim().slice(0, 2048)
+        : payload.orderNotes.trim().slice(0, 500)
       : undefined;
 
-    let cleanWhatsapp = customerWhatsapp.replace(/\D/g, '');
-    if (cleanWhatsapp.startsWith('91') && cleanWhatsapp.length === 12) {
-      cleanWhatsapp = cleanWhatsapp.slice(2);
-    } else if (cleanWhatsapp.startsWith('0') && cleanWhatsapp.length === 11) {
-      cleanWhatsapp = cleanWhatsapp.slice(1);
-    }
-    if (!/^[6-9]\d{9}$/.test(cleanWhatsapp)) {
-      return { success: false, error: 'Valid 10-digit Indian WhatsApp number required.' };
+    let cleanWhatsapp = '';
+    if (isZkEncrypted(customerWhatsapp)) {
+      cleanWhatsapp = customerWhatsapp.trim().slice(0, 1024);
+    } else {
+      cleanWhatsapp = customerWhatsapp.replace(/\D/g, '');
+      if (cleanWhatsapp.startsWith('91') && cleanWhatsapp.length === 12) {
+        cleanWhatsapp = cleanWhatsapp.slice(2);
+      } else if (cleanWhatsapp.startsWith('0') && cleanWhatsapp.length === 11) {
+        cleanWhatsapp = cleanWhatsapp.slice(1);
+      }
+      if (!/^[6-9]\d{9}$/.test(cleanWhatsapp)) {
+        return { success: false, error: 'Valid 10-digit Indian WhatsApp number required.' };
+      }
     }
 
     if (!items || items.length === 0) {
@@ -475,11 +485,17 @@ export async function directMarkProductSoldAction(
     const activeStaffId = staffId || 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22';
     const activeStaffName = staffName || 'Showroom Staff';
     const cleanCustomerName = customerName?.trim()
-      ? customerName.trim().slice(0, 80)
+      ? isZkEncrypted(customerName)
+        ? customerName.trim().slice(0, 1024)
+        : customerName.trim().slice(0, 80)
       : 'Walk-In Customer';
-    const cleanWhatsapp = extractValidIndianPhone(customerPhone) || '';
+    const cleanWhatsapp = isZkEncrypted(customerPhone)
+      ? customerPhone!.trim().slice(0, 1024)
+      : extractValidIndianPhone(customerPhone) || '';
     const cleanNotes = saleOptions?.orderNotes?.trim()
-      ? saleOptions.orderNotes.trim().slice(0, 500)
+      ? isZkEncrypted(saleOptions.orderNotes)
+        ? saleOptions.orderNotes.trim().slice(0, 2048)
+        : saleOptions.orderNotes.trim().slice(0, 500)
       : undefined;
 
     const nowIso = new Date().toISOString();

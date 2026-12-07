@@ -59,6 +59,8 @@ export interface ShowroomConfig {
   trial_ends_at: string | null;
   plan_ends_at?: string | null;
   plan_name: string;
+  encrypted_vault_key?: string | null;
+  vault_salt?: string | null;
   created_at?: string;
 }
 

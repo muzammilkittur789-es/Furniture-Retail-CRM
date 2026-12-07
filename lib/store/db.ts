@@ -373,6 +373,43 @@ export async function dbUpdateShowroomSubscription(
   }
 }
 
+export async function dbSaveShowroomEncryptedVaultKey(
+  showroomId: string,
+  encryptedVaultKey: string,
+  vaultSalt: string
+): Promise<{ success: boolean; showroom?: ShowroomConfig; error?: string }> {
+  const nowIso = new Date().toISOString();
+  const localUpdated = localStore.updateShowroomInStore(showroomId, {
+    encrypted_vault_key: encryptedVaultKey,
+    vault_salt: vaultSalt,
+  });
+
+  if (!isSupabaseConfigured()) {
+    return localUpdated
+      ? { success: true, showroom: localUpdated }
+      : { success: false, error: 'Showroom not found.' };
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { data, error } = await supabase
+      .from('showrooms')
+      .update({
+        encrypted_vault_key: encryptedVaultKey,
+        vault_salt: vaultSalt,
+        updated_at: nowIso,
+      })
+      .eq('id', showroomId)
+      .select('*')
+      .single();
+
+    if (error) return { success: false, error: error.message };
+    return { success: true, showroom: data as ShowroomConfig };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to save encrypted vault key.' };
+  }
+}
+
 /* =====================================================================
  * STAFF & AUTHENTICATION
  * ===================================================================== */

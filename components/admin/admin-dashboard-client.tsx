@@ -8,6 +8,7 @@ import { ExportReportModal } from './export-report-modal';
 import { Daily10pmReportModal } from './daily-10pm-report-modal';
 import type { StaffMember, QuoteStatus, DiscountType, ShowroomConfig } from '@/lib/types/database';
 import { LiveClock } from '@/components/common/live-clock';
+import { useShowroomVault, useZkDecryptQuotes } from '@/lib/security/use-zk-decrypt';
 import {
   IndianRupee,
   Users,
@@ -63,6 +64,9 @@ export function AdminDashboardClient({
   ownerName,
 }: AdminDashboardClientProps) {
   const showroomName = showroom?.name || 'Alishan Furnitures';
+  const showroomSlug = showroom?.slug || 'alishan';
+  const { vaultKey } = useShowroomVault(showroomSlug, showroom?.encrypted_vault_key);
+  const decryptedQuotes = useZkDecryptQuotes(quotes, vaultKey);
   const [timeFilter, setTimeFilter] = useState<TimeFilter>('today');
   const [isSoldModalOpen, setIsSoldModalOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
@@ -76,7 +80,7 @@ export function AdminDashboardClient({
       const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
       const startOfYear = new Date(now.getFullYear(), 0, 1).getTime();
 
-      const periodQuotes = quotes.filter((q) => {
+      const periodQuotes = decryptedQuotes.filter((q) => {
         const cTime = new Date(q.created_at).getTime();
         const uTime = q.updated_at ? new Date(q.updated_at).getTime() : 0;
         const qTime = Math.max(cTime, uTime);
@@ -92,7 +96,7 @@ export function AdminDashboardClient({
       const closedQuotes = periodDisplayList.filter((q) => q.status === 'closed');
 
       // Requirement 3: Pending status quotes persist on admin dashboard until marked sold or no deal
-      const allPendingQuotes = quotes.filter((q) => q.status === 'pending');
+      const allPendingQuotes = decryptedQuotes.filter((q) => q.status === 'pending');
 
       // Quotes displayed in the table: all persistent pending quotes + quotes matching the period filter
       const quoteMap = new Map<string, FullQuoteRecord>();
@@ -176,7 +180,7 @@ export function AdminDashboardClient({
         pendingQuotes: pendingList,
         allPeriodQuotes: displayList,
       };
-    }, [quotes, timeFilter]);
+    }, [decryptedQuotes, timeFilter]);
 
   // Handle smooth scroll to quotes table
   const handleScrollToQuotesTable = () => {
@@ -213,7 +217,7 @@ export function AdminDashboardClient({
         <div className="flex flex-col sm:items-end gap-2.5">
           <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
             <Daily10pmReportModal
-              quotes={quotes}
+              quotes={decryptedQuotes}
               showroom={showroom}
               totalPendingAmount={pendingAmount}
               totalPendingCount={pendingQuotes.length}
@@ -400,6 +404,7 @@ export function AdminDashboardClient({
           initialQuotes={allPeriodQuotes}
           staffList={staffList}
           showroom={showroom}
+          vaultKey={vaultKey}
         />
       </div>
 
@@ -534,7 +539,7 @@ export function AdminDashboardClient({
       <ExportReportModal
         isOpen={isExportModalOpen}
         onClose={() => setIsExportModalOpen(false)}
-        quotes={quotes}
+        quotes={decryptedQuotes}
         staffList={staffList}
         showroom={showroom}
         ownerName={ownerName || showroom?.owner_name}

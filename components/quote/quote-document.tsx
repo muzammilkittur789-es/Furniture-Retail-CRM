@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { formatINR } from '@/lib/utils';
+import { isZkEncrypted } from '@/lib/security/zk-crypto';
 import type { ShowroomConfig } from '@/lib/types/database';
 import { PrintButton } from './print-button';
 import { Sparkles, UserCheck, Clock, MessageCircle, Phone, Truck, ShieldCheck, CheckCircle2 } from 'lucide-react';
@@ -159,7 +160,10 @@ export function QuoteDocument({ quote, showroom }: QuoteDocumentProps) {
         </div>
         {quote.customer_name && (
           <div className="text-xs text-slate-700 font-medium">
-            Prepared for: <span className="font-bold text-slate-900">{quote.customer_name}</span>
+            Prepared for:{' '}
+            <span className="font-bold text-slate-900">
+              {isZkEncrypted(quote.customer_name) ? 'Valued Customer' : quote.customer_name}
+            </span>
           </div>
         )}
         <div className="text-xs font-mono font-medium text-slate-400">
@@ -240,7 +244,7 @@ export function QuoteDocument({ quote, showroom }: QuoteDocumentProps) {
         </div>
 
         {/* Customization / Order Notes */}
-        {quote.order_notes && (
+        {quote.order_notes && !isZkEncrypted(quote.order_notes) && (
           <div className="mt-6 p-4 rounded-2xl bg-slate-50 border border-slate-200/90 text-left">
             <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 block mb-1">
               Customization & Special Instructions
@@ -366,20 +370,33 @@ export function QuoteDocument({ quote, showroom }: QuoteDocumentProps) {
           </p>
           <p className="text-xs text-slate-500 leading-relaxed font-normal">
             This quote was prepared for{' '}
-            {quote.customer_name ? (
+            {quote.customer_name && !isZkEncrypted(quote.customer_name) ? (
               <>
-                <span className="font-bold text-slate-800">{quote.customer_name}</span> (WhatsApp ending in{' '}
-                <span className="font-mono text-slate-800 font-bold">
-                  ••••{quote.customer_whatsapp.slice(-4)}
-                </span>
-                )
+                <span className="font-bold text-slate-800">{quote.customer_name}</span>
+                {quote.customer_whatsapp && !isZkEncrypted(quote.customer_whatsapp) && (
+                  <>
+                    {' '}
+                    (WhatsApp ending in{' '}
+                    <span className="font-mono text-slate-800 font-bold">
+                      ••••{quote.customer_whatsapp.slice(-4)}
+                    </span>
+                    )
+                  </>
+                )}
               </>
             ) : (
               <>
-                WhatsApp ending in{' '}
-                <span className="font-mono text-slate-800 font-bold">
-                  ••••{quote.customer_whatsapp.slice(-4)}
-                </span>
+                <span className="font-bold text-slate-800">Valued Customer</span>
+                {quote.customer_whatsapp && !isZkEncrypted(quote.customer_whatsapp) && (
+                  <>
+                    {' '}
+                    (WhatsApp ending in{' '}
+                    <span className="font-mono text-slate-800 font-bold">
+                      ••••{quote.customer_whatsapp.slice(-4)}
+                    </span>
+                    )
+                  </>
+                )}
               </>
             )}
             . Please contact us if you need any assistance.

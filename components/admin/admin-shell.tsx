@@ -8,6 +8,9 @@ import { AdminPinModal } from './admin-pin-modal';
 import { LiveClock } from '@/components/common/live-clock';
 import { SubscriptionExpiryBanner } from '@/components/common/subscription-expiry-banner';
 import { logoutAdminAction } from '@/app/(admin)/admin/actions';
+import { PrivacyVaultModal } from '@/components/common/privacy-vault-modal';
+import { useShowroomVault } from '@/lib/security/use-zk-decrypt';
+import { Lock } from 'lucide-react';
 import {
   LayoutDashboard,
   BarChart3,
@@ -59,6 +62,15 @@ export function AdminShell({
   const [adminSession, setAdminSession] = useState<StaffSession | null>(initialSession);
   const [unlockedThisMount, setUnlockedThisMount] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isVaultModalOpen, setIsVaultModalOpen] = useState(false);
+  const {
+    vaultKey,
+    isVaultConfigured,
+    isUnlocked,
+    needsUnlock,
+    storeKeyOnDevice,
+    lockThisDevice,
+  } = useShowroomVault(showroom?.slug || 'alishan', showroom?.encrypted_vault_key);
 
   useEffect(() => {
     setAdminSession(initialSession);
@@ -189,7 +201,39 @@ export function AdminShell({
         </div>
 
         {/* Footer / Floor Tablet Link & Admin Profile */}
-        <div className="p-6 border-t border-slate-800 space-y-4">
+        <div className="p-6 border-t border-slate-800 space-y-3">
+          {showroom && (
+            <button
+              type="button"
+              onClick={() => setIsVaultModalOpen(true)}
+              className={`w-full flex items-center justify-between px-4 py-2.5 rounded-2xl border text-xs font-bold transition ${
+                isUnlocked
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+                  : needsUnlock
+                  ? 'border-amber-500/50 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
+                  : 'border-indigo-500/40 bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/20'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                {isUnlocked ? (
+                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                ) : needsUnlock ? (
+                  <Lock className="w-4 h-4 text-amber-400 shrink-0" />
+                ) : (
+                  <KeyRound className="w-4 h-4 text-indigo-400 shrink-0" />
+                )}
+                <span>
+                  {isUnlocked
+                    ? 'E2EE Vault Unlocked'
+                    : needsUnlock
+                    ? 'Unlock Privacy Vault'
+                    : 'Setup Privacy Vault'}
+                </span>
+              </div>
+              <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+            </button>
+          )}
+
           <a
             href="/api/auth/owner-to-sales"
             className="flex items-center justify-between px-4 py-3 rounded-2xl border border-slate-700/80 bg-slate-800/40 hover:bg-slate-800 text-xs font-semibold text-slate-300 transition"
@@ -231,11 +275,42 @@ export function AdminShell({
           {unlockedThisMount && adminSession ? (
             <div className="space-y-4 sm:space-y-6">
               <SubscriptionExpiryBanner showroom={showroom} daysRemaining={daysRemaining} />
+              {showroom && needsUnlock && (
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 shadow-2xs">
+                  <div className="flex items-center gap-2.5 text-xs font-medium">
+                    <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>
+                      <strong>Zero-Knowledge Vault Locked:</strong> Customer names and WhatsApp numbers are encrypted
+                      on this browser. Unlock once with your Owner Passphrase to inspect records.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsVaultModalOpen(true)}
+                    className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 transition"
+                  >
+                    Unlock Vault
+                  </button>
+                </div>
+              )}
               {children}
             </div>
           ) : null}
         </main>
       </div>
+
+      {showroom && (
+        <PrivacyVaultModal
+          isOpen={isVaultModalOpen}
+          onClose={() => setIsVaultModalOpen(false)}
+          showroom={showroom}
+          mode="admin"
+          vaultKey={vaultKey}
+          onStoreKey={storeKeyOnDevice}
+          onLockDevice={lockThisDevice}
+          onShowroomUpdated={() => router.refresh()}
+        />
+      )}
     </div>
   );
 }

@@ -21,9 +21,15 @@ CREATE TABLE IF NOT EXISTS public.showrooms (
   trial_ends_at TIMESTAMPTZ,
   plan_ends_at TIMESTAMPTZ,
   plan_name TEXT NOT NULL DEFAULT '14-Day Free Trial',
+  encrypted_vault_key TEXT,
+  vault_salt TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Safe idempotent column additions for existing deployments
+ALTER TABLE public.showrooms ADD COLUMN IF NOT EXISTS encrypted_vault_key TEXT;
+ALTER TABLE public.showrooms ADD COLUMN IF NOT EXISTS vault_salt TEXT;
 
 -- 2. STAFF TABLE (Owner & Salespeople PINs per Showroom - app stores salted scrypt:... hashes)
 CREATE TABLE IF NOT EXISTS public.staff (

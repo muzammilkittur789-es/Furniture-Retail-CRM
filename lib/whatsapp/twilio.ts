@@ -8,6 +8,7 @@ import {
 } from '@/lib/store/db';
 import type { ShowroomConfig } from '@/lib/types/database';
 import { formatINR } from '@/lib/utils';
+import { isZkEncrypted } from '@/lib/security/zk-crypto';
 
 export interface TwilioSendResult {
   success: boolean;
@@ -31,8 +32,84 @@ export function formatTwilioWhatsAppNumber(phone: string): string {
   return `whatsapp:+${digits}`;
 }
 
+export function getActiveWhatsAppProvider(): 'twilio' | 'meta' {
+  return (process.env.WHATSAPP_PROVIDER || 'twilio').trim().toLowerCase() === 'meta'
+    ? 'meta'
+    : 'twilio';
+}
+
 /**
- * Sends a WhatsApp message using Twilio's official REST API.
+ * Meta WhatsApp Cloud API (Official Graph v21.0) sender for zero-markup scale.
+ * Activate cleanly by setting WHATSAPP_PROVIDER=meta, META_WHATSAPP_TOKEN, and META_PHONE_NUMBER_ID.
+ */
+export async function sendMetaWhatsAppMessage({
+  to,
+  message,
+}: {
+  to: string;
+  message: string;
+}): Promise<TwilioSendResult> {
+  const token = process.env.META_WHATSAPP_TOKEN;
+  const phoneNumberId = process.env.META_PHONE_NUMBER_ID;
+  const cleanRecipient = formatTwilioWhatsAppNumber(to).replace(/^whatsapp:\+?/, '');
+
+  if (!token || !phoneNumberId) {
+    console.warn(
+      '⚠️ Meta WhatsApp Cloud API selected (WHATSAPP_PROVIDER=meta), but META_WHATSAPP_TOKEN / META_PHONE_NUMBER_ID missing. Simulating dispatch.'
+    );
+    return {
+      success: true,
+      simulated: true,
+      dispatchedTo: `whatsapp:+${cleanRecipient}`,
+      error: 'Meta WhatsApp credentials not configured in environment. Operating in simulation mode.',
+    };
+  }
+
+  try {
+    const url = `https://graph.facebook.com/v21.0/${phoneNumberId}/messages`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: cleanRecipient,
+        type: 'text',
+        text: {
+          preview_url: false,
+          body: message,
+        },
+      }),
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      return {
+        success: false,
+        error: data?.error?.message || `Meta WhatsApp API error (${response.status})`,
+        dispatchedTo: `whatsapp:+${cleanRecipient}`,
+      };
+    }
+
+    return {
+      success: true,
+      sid: data?.messages?.[0]?.id,
+      dispatchedTo: `whatsapp:+${cleanRecipient}`,
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      error: err?.message || 'Network error connecting to Meta WhatsApp Cloud API',
+      dispatchedTo: `whatsapp:+${cleanRecipient}`,
+    };
+  }
+}
+
+/**
+ * Sends a WhatsApp message using the active provider (Twilio by default, or Meta Cloud API when WHATSAPP_PROVIDER=meta).
  * Uses native fetch with zero external npm dependencies.
  */
 export async function sendTwilioWhatsAppMessage({
@@ -42,6 +119,10 @@ export async function sendTwilioWhatsAppMessage({
   to: string;
   message: string;
 }): Promise<TwilioSendResult> {
+  if (getActiveWhatsAppProvider() === 'meta') {
+    return sendMetaWhatsAppMessage({ to, message });
+  }
+
   const accountSid = process.env.TWILIO_ACCOUNT_SID;
   const authToken = process.env.TWILIO_AUTH_TOKEN;
   // Default to official Twilio WhatsApp Sandbox number (+14155238886)
@@ -168,7 +249,15 @@ export async function compileDaily10pmClosingReport(showroomInput?: ShowroomConf
   if (closedQuotes.length > 0) {
     closedQuotes.forEach((q, idx) => {
       const rep = q.staffName || q.staff?.name || 'Sales Staff';
-      const customer = q.customer_name || (q.customer_whatsapp ? `+91 ${q.customer_whatsapp}` : 'Walk-In Customer');
+      const safeName = isZkEncrypted(q.customer_name)
+        ? 'Confidential Client (E2EE)'
+        : q.customer_name;
+      const safePhone = isZkEncrypted(q.customer_whatsapp)
+        ? 'Protected'
+        : q.customer_whatsapp
+        ? `+91 ${q.customer_whatsapp}`
+        : 'Walk-In Customer';
+      const customer = safeName || safePhone;
       soldPiecesDetails.push(
         `${idx + 1}. *${q.itemsSummary}*\n   └ ${formatINR(q.final_price)} • ${customer} • Sold by ${rep}`
       );
@@ -247,8 +336,14 @@ export async function compileDaily10pmClosingReport(showroomInput?: ShowroomConf
       const advStr = lead.advanceDeposit ? ` (Adv: ${formatINR(lead.advanceDeposit)})` : '';
       const rep = lead.assignedStaffName || 'Sales Staff';
       const callTime = lead.scheduledFor || 'Morning 10:30 AM';
+      const safeLeadName = isZkEncrypted(lead.customerName)
+        ? 'Confidential Client (E2EE)'
+        : lead.customerName || 'Customer';
+      const safeLeadPhone = isZkEncrypted(lead.customerWhatsapp)
+        ? 'Protected'
+        : `+91 ${lead.customerWhatsapp}`;
       priorityTargetDetails.push(
-        `${idx + 1}. *${lead.customerName || 'Customer'}* (+91 ${lead.customerWhatsapp})\n   └ *Deal Size:* ${formatINR(lead.quotedAmount)}${advStr}\n   └ *Interested In:* ${lead.itemsSummary}\n   └ *Assigned Rep:* ${rep} • Call: ${callTime}`
+        `${idx + 1}. *${safeLeadName}* (${safeLeadPhone})\n   └ *Deal Size:* ${formatINR(lead.quotedAmount)}${advStr}\n   └ *Interested In:* ${lead.itemsSummary}\n   └ *Assigned Rep:* ${rep} • Call: ${callTime}`
       );
     });
   } else {

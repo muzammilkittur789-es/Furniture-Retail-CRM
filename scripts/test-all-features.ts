@@ -1239,6 +1239,112 @@ async function main() {
     assert.strictEqual(expiredPaid.reason, 'plan_expired');
   });
 
+  await runAsyncTest('Zero-Knowledge Vault: AES-256-GCM encrypt/decrypt round-trip and wrong-key isolation', async () => {
+    const zk = await import('../lib/security/zk-crypto');
+    const vaultKey = zk.generateVaultKey();
+    const otherKey = zk.generateVaultKey();
+
+    const secretName = 'Zoya Merchant (VIP Custom)';
+    const secretPhone = '9876501234';
+
+    const cipherName = await zk.encryptZkString(secretName, vaultKey);
+    const cipherPhone = await zk.encryptZkString(secretPhone, vaultKey);
+
+    assert.ok(zk.isZkEncrypted(cipherName));
+    assert.ok(cipherName.startsWith(zk.ZK_PREFIX));
+    assert.ok(!cipherName.includes('Zoya'));
+    assert.ok(!cipherPhone.includes('9876501234'));
+
+    const plainName = await zk.decryptZkString(cipherName, vaultKey);
+    const plainPhone = await zk.decryptZkString(cipherPhone, vaultKey);
+    assert.strictEqual(plainName, secretName);
+    assert.strictEqual(plainPhone, secretPhone);
+
+    // Wrong showroom key cannot decrypt customer data
+    const wrongAttempt = await zk.decryptZkString(cipherName, otherKey);
+    assert.notStrictEqual(wrongAttempt, secretName);
+  });
+
+  await runAsyncTest('Zero-Knowledge Recovery: PBKDF2 passphrase wrap & unwrap preserves vault key and rejects wrong passphrase', async () => {
+    const zk = await import('../lib/security/zk-crypto');
+    const originalVaultKey = zk.generateVaultKey();
+    const passphrase = 'Showroom#MasterRecovery2026';
+
+    const envelope = await zk.wrapVaultKeyWithPassphrase(originalVaultKey, passphrase);
+    assert.ok(envelope.encryptedVaultKey.startsWith('wrap1:'));
+    assert.ok(envelope.salt.length >= 16);
+
+    const recovered = await zk.unwrapVaultKeyWithPassphrase(
+      envelope.encryptedVaultKey,
+      envelope.salt,
+      passphrase
+    );
+    assert.strictEqual(recovered, originalVaultKey);
+
+    const wrongRecovery = await zk.unwrapVaultKeyWithPassphrase(
+      envelope.encryptedVaultKey,
+      envelope.salt,
+      'WrongPassphrase123'
+    );
+    assert.strictEqual(wrongRecovery, null);
+  });
+
+  await runAsyncTest('WhatsApp Provider Switcher (Twilio <-> Meta) and E2EE 10 PM report masking', async () => {
+    const zk = await import('../lib/security/zk-crypto');
+    const wa = await import('../lib/whatsapp/twilio');
+
+    // Default provider is Twilio; switches cleanly to Meta via WHATSAPP_PROVIDER=meta
+    const prevProvider = process.env.WHATSAPP_PROVIDER;
+    delete process.env.WHATSAPP_PROVIDER;
+    assert.strictEqual(wa.getActiveWhatsAppProvider(), 'twilio');
+
+    process.env.WHATSAPP_PROVIDER = 'meta';
+    assert.strictEqual(wa.getActiveWhatsAppProvider(), 'meta');
+    const simMeta = await wa.sendTwilioWhatsAppMessage({ to: '9820012345', message: 'Test' });
+    assert.strictEqual(simMeta.success, true);
+    assert.strictEqual(simMeta.simulated, true);
+
+    if (prevProvider === undefined) delete process.env.WHATSAPP_PROVIDER;
+    else process.env.WHATSAPP_PROVIDER = prevProvider;
+
+    // 10 PM closing report must mask zk1: encrypted customer PII instead of leaking ciphertext
+    const key = zk.generateVaultKey();
+    const encName = await zk.encryptZkString('Secret VIP Client', key);
+    const encPhone = await zk.encryptZkString('9811223344', key);
+    const qId = `zk-report-${Date.now()}`;
+    store.saveNewQuote({
+      id: qId,
+      created_at: new Date().toISOString(),
+      customer_name: encName,
+      customer_whatsapp: encPhone,
+      subtotal: 75000,
+      discount_type: 'flat',
+      discount_value: 0,
+      final_price: 75000,
+      status: 'pending',
+      staffName: 'Arjun Verma',
+      itemsSummary: 'Teak Sofa',
+      itemsCount: 1,
+      items: [],
+    });
+    store.assignQuoteToStaff(
+      qId,
+      'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22',
+      'Arjun Verma',
+      encPhone,
+      'Teak Sofa',
+      75000,
+      encName
+    );
+
+    const report = await wa.compileDaily10pmClosingReport();
+    assert.ok(!report.message.includes('zk1:'), 'Raw ciphertext zk1: leaked into WhatsApp report');
+    assert.ok(
+      report.message.includes('Confidential Client (E2EE)'),
+      'Expected E2EE privacy placeholder in 10 PM report'
+    );
+  });
+
   console.log('\n===============================================================');
   console.log(`🎉 ALL ${passedTests} OF ${totalTests} COMPREHENSIVE TESTS PASSED WITH 100% SUCCESS!`);
   console.log('===============================================================\n');

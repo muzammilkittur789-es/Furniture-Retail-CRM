@@ -1,4 +1,5 @@
 import { PDFDocument, rgb, StandardFonts, PDFPage, PDFFont, LineCapStyle } from 'pdf-lib';
+import { isZkEncrypted } from '@/lib/security/zk-crypto';
 
 export interface ExecutiveReportTableItem {
   id: string;
@@ -287,8 +288,12 @@ function normalizeTableItem(raw: any, defaultStatus: 'pending' | 'called' | 'no 
   return {
     id: raw.id || `item-${Math.random()}`,
     dateFormatted: raw.dateFormatted || raw.soldAtFormatted || '—',
-    customerName: raw.customerName || 'Showroom Customer',
-    customerWhatsapp: raw.customerWhatsapp || raw.customer_whatsapp || '',
+    customerName: isZkEncrypted(raw.customerName)
+      ? 'Confidential Client (E2EE)'
+      : raw.customerName || 'Showroom Customer',
+    customerWhatsapp: isZkEncrypted(raw.customerWhatsapp || raw.customer_whatsapp)
+      ? 'Encrypted'
+      : raw.customerWhatsapp || raw.customer_whatsapp || '',
     productName: raw.productName || raw.name || raw.itemsSummary || 'Luxury Furniture Piece',
     imageUrl: raw.imageUrl || raw.image_url,
     quantity: raw.quantity || 1,

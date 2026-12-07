@@ -1,4 +1,5 @@
 import { PDFDocument, rgb, StandardFonts, PDFPage, PDFFont, LineCapStyle } from 'pdf-lib';
+import { isZkEncrypted } from '@/lib/security/zk-crypto';
 
 export interface QuotePdfItem {
   name: string;
@@ -921,8 +922,12 @@ export function formatQuoteToPdfPayload(
   });
 
   const staffName = quote.staffName || quote.staff?.name || 'Showroom Staff';
-  const customerName = quote.customer_name || quote.customerName || 'Walk-in Customer';
-  const customerWhatsapp = quote.customer_whatsapp || quote.customerWhatsapp || '';
+  const rawName = quote.customer_name || quote.customerName || 'Walk-in Customer';
+  const customerName = isZkEncrypted(rawName) ? 'Valued Customer' : rawName;
+  const rawWhatsapp = quote.customer_whatsapp || quote.customerWhatsapp || '';
+  const customerWhatsapp = isZkEncrypted(rawWhatsapp) ? '' : rawWhatsapp;
+  const rawOrderNotes = quote.order_notes || quote.orderNotes;
+  const safeOrderNotes = rawOrderNotes && !isZkEncrypted(rawOrderNotes) ? rawOrderNotes : undefined;
 
   const rawItems = quote.items || quote.quote_items || [];
   let items: QuotePdfItem[] = [];
@@ -968,7 +973,7 @@ export function formatQuoteToPdfPayload(
     staffName,
     customerName,
     customerWhatsapp,
-    orderNotes: quote.order_notes || quote.orderNotes || undefined,
+    orderNotes: safeOrderNotes,
     advanceDeposit: quote.advance_deposit || quote.advanceDeposit ? Number(quote.advance_deposit || quote.advanceDeposit) : undefined,
     items,
     subtotal,
