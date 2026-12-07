@@ -22,7 +22,6 @@ import {
   XCircle,
 } from 'lucide-react';
 import { generateQuotePdfBlob } from '@/lib/pdf/quote-pdf';
-import { encryptZkString, getLocalVaultKey } from '@/lib/security/zk-crypto';
 
 interface QuoteCartProps {
   selectedProducts: Product[];
@@ -30,7 +29,6 @@ interface QuoteCartProps {
   onUpdateQuantity?: (productId: string, delta: number) => void;
   staff: StaffSession;
   showroom?: ShowroomConfig;
-  vaultKey?: string | null;
   onRemoveProduct: (productId: string) => void;
   onClearCart: () => void;
   onCloseMobile?: () => void;
@@ -43,7 +41,6 @@ export function QuoteCart({
   onUpdateQuantity,
   staff,
   showroom,
-  vaultKey,
   onRemoveProduct,
   onClearCart,
   onCloseMobile,
@@ -144,24 +141,12 @@ export function QuoteCart({
 
     startTransition(async () => {
       const trimmedNotes = orderNotes.trim().slice(0, 500);
-      const activeKey = vaultKey ?? getLocalVaultKey(showroom?.slug || 'alishan');
-
-      const encryptedName = activeKey
-        ? await encryptZkString(trimmedCustomerName, activeKey)
-        : trimmedCustomerName;
-      const encryptedWhatsapp = activeKey
-        ? await encryptZkString(cleanWhatsappNumber, activeKey)
-        : cleanWhatsappNumber;
-      const encryptedNotes =
-        trimmedNotes && activeKey
-          ? await encryptZkString(trimmedNotes, activeKey)
-          : trimmedNotes || undefined;
 
       const payload = {
         staffId: staff.id,
-        customerName: encryptedName,
-        customerWhatsapp: encryptedWhatsapp,
-        orderNotes: encryptedNotes,
+        customerName: trimmedCustomerName,
+        customerWhatsapp: cleanWhatsappNumber,
+        orderNotes: trimmedNotes || undefined,
         advanceDeposit: advanceDeposit > 0 ? advanceDeposit : undefined,
         subtotal,
         discountType,

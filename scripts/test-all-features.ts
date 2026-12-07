@@ -1098,7 +1098,12 @@ async function main() {
     assert.strictEqual(res.isSoldOut, false);
     assert.ok(res.quoteId);
 
-    const savedQuote = store.getQuoteById(res.quoteId!);
+    const db = await import('../lib/store/db');
+    const rawSavedQuote = store.getQuoteById(res.quoteId!);
+    assert.ok(rawSavedQuote);
+    assert.ok(rawSavedQuote.customer_name?.startsWith('enc2:'), 'Raw storage must keep Walk-In PII encrypted');
+
+    const savedQuote = await db.dbGetQuoteById(res.quoteId!);
     assert.ok(savedQuote);
     assert.strictEqual(savedQuote.customer_name, 'Zoya Siddiqui');
     assert.strictEqual(savedQuote.customer_whatsapp, '9811223344');
@@ -1317,10 +1322,10 @@ async function main() {
       created_at: new Date().toISOString(),
       customer_name: encName,
       customer_whatsapp: encPhone,
-      subtotal: 75000,
+      subtotal: 950000,
       discount_type: 'flat',
       discount_value: 0,
-      final_price: 75000,
+      final_price: 950000,
       status: 'pending',
       staffName: 'Arjun Verma',
       itemsSummary: 'Teak Sofa',
@@ -1333,15 +1338,16 @@ async function main() {
       'Arjun Verma',
       encPhone,
       'Teak Sofa',
-      75000,
+      950000,
       encName
     );
 
     const report = await wa.compileDaily10pmClosingReport();
     assert.ok(!report.message.includes('zk1:'), 'Raw ciphertext zk1: leaked into WhatsApp report');
+    assert.ok(!report.message.includes('enc2:'), 'Raw ciphertext enc2: leaked into WhatsApp report');
     assert.ok(
-      report.message.includes('Confidential Client (E2EE)'),
-      'Expected E2EE privacy placeholder in 10 PM report'
+      report.message.includes('Protected Client') || report.message.includes('Confidential Client (E2EE)'),
+      'Expected safe fallback placeholder for orphaned zk1: row in 10 PM report'
     );
   });
 
@@ -1458,6 +1464,62 @@ async function main() {
     const remaining = await db.dbGetAllShowrooms();
     assert.strictEqual(remaining.some((s) => s.id === srId), false);
     assert.strictEqual((await db.dbGetAllStaff(srId)).length, 0);
+  });
+
+  await runAsyncTest('Automatic background AES-256-GCM DB encryption hides PII in storage and decrypts transparently cleanly', async () => {
+    const db = await import('../lib/store/db');
+    const sv = await import('../lib/security/server-vault');
+
+    const quoteId = `bg-enc-${Date.now()}`;
+    const rawName = 'Farhan Siddiqui';
+    const rawPhone = '9812345678';
+    const rawNote = 'Walnut finish walnut polish';
+
+    await db.dbSaveQuoteAndFollowUp(
+      {
+        id: quoteId,
+        created_at: new Date().toISOString(),
+        customer_name: rawName,
+        customer_whatsapp: rawPhone,
+        subtotal: 95000,
+        final_price: 95000,
+        order_notes: rawNote,
+        status: 'pending',
+        staffName: 'Arjun Verma',
+        itemsSummary: 'Royal Walnut Wardrobe',
+        itemsCount: 1,
+        items: [],
+      },
+      'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22',
+      db.DEFAULT_SHOWROOM_ID
+    );
+
+    // 1. Verify raw DB/store record NEVER holds readable customer PII
+    const rawStoredQuote = store.getQuoteById(quoteId)!;
+    assert.ok(sv.isServerEncrypted(rawStoredQuote.customer_name));
+    assert.ok(sv.isServerEncrypted(rawStoredQuote.customer_whatsapp));
+    assert.ok(sv.isServerEncrypted(rawStoredQuote.order_notes));
+    assert.ok(!rawStoredQuote.customer_name?.includes('Farhan'));
+    assert.ok(!rawStoredQuote.customer_whatsapp.includes('9812345678'));
+
+    // 2. Verify cross-showroom key isolation
+    const wrongShowroomAttempt = sv.decryptShowroomPii(rawStoredQuote.customer_name, 'other-showroom-999', 'DENIED');
+    assert.strictEqual(wrongShowroomAttempt, 'DENIED');
+
+    // 3. Verify authorized app reads decrypt automatically with zero owner effort
+    const hydratedQuotes = await db.dbGetAllQuotes(db.DEFAULT_SHOWROOM_ID);
+    const matchQuote = hydratedQuotes.find((q) => q.id === quoteId)!;
+    assert.strictEqual(matchQuote.customer_name, rawName);
+    assert.strictEqual(matchQuote.customer_whatsapp, rawPhone);
+    assert.strictEqual(matchQuote.order_notes, rawNote);
+
+    const hydratedLeads = await db.dbGetAllFollowUps(db.DEFAULT_SHOWROOM_ID);
+    const matchLead = hydratedLeads.find((l) => l.quoteId === quoteId)!;
+    assert.strictEqual(matchLead.customerName, rawName);
+    assert.strictEqual(matchLead.customerWhatsapp, rawPhone);
+
+    // Clean up test record
+    store.deleteQuoteFromStore(quoteId);
   });
 
   console.log('\n===============================================================');

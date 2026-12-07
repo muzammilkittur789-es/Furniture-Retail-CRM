@@ -6,7 +6,6 @@ import { formatINR, extractValidIndianPhone, isWalkInSaleRecord } from '@/lib/ut
 import { updateQuoteStatus, assignQuoteToStaffAction, deleteQuoteRecordAction } from '@/app/(admin)/admin/actions';
 import type { StaffMember, QuoteStatus, DiscountType, ShowroomConfig } from '@/lib/types/database';
 import { QuotePdfModal } from './quote-pdf-modal';
-import { encryptZkString } from '@/lib/security/zk-crypto';
 import {
   Phone,
   FileText,
@@ -43,7 +42,6 @@ interface PendingQuotesTableProps {
   initialQuotes: PendingQuoteRow[];
   staffList?: StaffMember[];
   showroom?: ShowroomConfig;
-  vaultKey?: string | null;
 }
 
 const DEFAULT_STAFF_OPTIONS: StaffMember[] = [];
@@ -52,7 +50,6 @@ export function PendingQuotesTable({
   initialQuotes,
   staffList = [],
   showroom,
-  vaultKey = null,
 }: PendingQuotesTableProps) {
   const [quotes, setQuotes] = useState<PendingQuoteRow[]>(initialQuotes);
   const [statusFilter, setStatusFilter] = useState<'all' | QuoteStatus>('all');
@@ -109,27 +106,15 @@ export function PendingQuotesTable({
     );
 
     startTransition(async () => {
-      const wireWhatsapp = vaultKey
-        ? await encryptZkString(quote.customer_whatsapp, vaultKey)
-        : quote.customer_whatsapp;
-      const wireName =
-        vaultKey && quote.customer_name
-          ? await encryptZkString(quote.customer_name, vaultKey)
-          : quote.customer_name;
-      const wireNotes =
-        vaultKey && quote.orderNotes
-          ? await encryptZkString(quote.orderNotes, vaultKey)
-          : quote.orderNotes;
-
       const res = await assignQuoteToStaffAction(
         quote.id,
         selectedStaff.id,
         selectedStaff.name,
-        wireWhatsapp,
+        quote.customer_whatsapp,
         quote.itemsSummary,
         quote.final_price,
-        wireName,
-        wireNotes,
+        quote.customer_name,
+        quote.orderNotes,
         quote.advanceDeposit
       );
 

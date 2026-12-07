@@ -13,6 +13,7 @@ import {
 } from '@/lib/types/database';
 import * as localStore from '@/lib/store/showroom-store';
 import { hashPin, isHashedPin, verifyPinAgainstStored } from '@/lib/security/pin';
+import { encryptShowroomPii, decryptShowroomPii } from '@/lib/security/server-vault';
 
 export const SHOWROOM_COOKIE_NAME = 'showroom_workspace_slug';
 export const DEFAULT_SHOWROOM_SLUG = 'alishan';
@@ -1102,20 +1103,23 @@ function mapSupabaseQuoteRow(q: any): localStore.StoredQuote {
     (items.length > 1 ? `${firstItemName} + ${items.length - 1} more` : firstItemName);
 
   const staffName = q.staff_name || q.staff?.name || 'Showroom Staff';
+  const rowShowroomId = q.showroom_id || DEFAULT_SHOWROOM_ID;
 
   return {
     id: q.id,
-    showroom_id: q.showroom_id || DEFAULT_SHOWROOM_ID,
+    showroom_id: rowShowroomId,
     created_at: q.created_at,
     updated_at: q.updated_at,
-    customer_name: q.customer_name || 'Walk-in Customer',
-    customer_whatsapp: q.customer_whatsapp,
+    customer_name: decryptShowroomPii(q.customer_name, rowShowroomId, 'Protected Client') || 'Walk-in Customer',
+    customer_whatsapp: decryptShowroomPii(q.customer_whatsapp, rowShowroomId, ''),
     subtotal: Number(q.subtotal || 0),
     discount_type: (q.discount_type || 'percentage') as DiscountType,
     discount_value: Number(q.discount_value || 0),
     final_price: Number(q.final_price || 0),
     advance_deposit: q.advance_deposit ? Number(q.advance_deposit) : undefined,
-    order_notes: q.order_notes || undefined,
+    order_notes: q.order_notes
+      ? decryptShowroomPii(q.order_notes, rowShowroomId, '') || undefined
+      : undefined,
     status: q.status as QuoteStatus,
     staffName,
     itemsSummary,
@@ -1135,13 +1139,31 @@ function mapSupabaseQuoteRow(q: any): localStore.StoredQuote {
   };
 }
 
+function decryptStoredQuote(
+  q: localStore.StoredQuote,
+  fallbackShowroomId: string
+): localStore.StoredQuote {
+  const sid = q.showroom_id || fallbackShowroomId;
+  return {
+    ...q,
+    customer_name: q.customer_name
+      ? decryptShowroomPii(q.customer_name, sid, 'Protected Client')
+      : q.customer_name,
+    customer_whatsapp: decryptShowroomPii(q.customer_whatsapp, sid, ''),
+    order_notes: q.order_notes
+      ? decryptShowroomPii(q.order_notes, sid, '') || undefined
+      : undefined,
+  };
+}
+
 export async function dbGetAllQuotes(
   showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<localStore.StoredQuote[]> {
   if (!isSupabaseConfigured()) {
     return localStore
       .getAllQuotes()
-      .filter((q) => (q.showroom_id || DEFAULT_SHOWROOM_ID) === showroomId);
+      .filter((q) => (q.showroom_id || DEFAULT_SHOWROOM_ID) === showroomId)
+      .map((q) => decryptStoredQuote(q, showroomId));
   }
 
   try {
@@ -1164,14 +1186,16 @@ export async function dbGetAllQuotes(
 
   return localStore
     .getAllQuotes()
-    .filter((q) => (q.showroom_id || DEFAULT_SHOWROOM_ID) === showroomId);
+    .filter((q) => (q.showroom_id || DEFAULT_SHOWROOM_ID) === showroomId)
+    .map((q) => decryptStoredQuote(q, showroomId));
 }
 
 export async function dbGetQuoteById(id: string): Promise<localStore.StoredQuote | null> {
   if (!id) return null;
 
   if (!isSupabaseConfigured()) {
-    return localStore.getQuoteById(id);
+    const local = localStore.getQuoteById(id);
+    return local ? decryptStoredQuote(local, local.showroom_id || DEFAULT_SHOWROOM_ID) : null;
   }
 
   try {
@@ -1192,7 +1216,8 @@ export async function dbGetQuoteById(id: string): Promise<localStore.StoredQuote
     console.warn('Supabase dbGetQuoteById fallback:', err);
   }
 
-  return localStore.getQuoteById(id);
+  const local = localStore.getQuoteById(id);
+  return local ? decryptStoredQuote(local, local.showroom_id || DEFAULT_SHOWROOM_ID) : null;
 }
 
 export async function dbSaveQuoteAndFollowUp(
@@ -1200,16 +1225,28 @@ export async function dbSaveQuoteAndFollowUp(
   staffId: string,
   showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<{ success: boolean; quoteId: string; error?: string }> {
-  localStore.saveNewQuote({ ...quote, showroom_id: showroomId });
+  const encCustomerName = encryptShowroomPii(quote.customer_name || 'Walk-in Customer', showroomId);
+  const encCustomerWhatsapp = encryptShowroomPii(quote.customer_whatsapp, showroomId);
+  const encOrderNotes = quote.order_notes
+    ? encryptShowroomPii(quote.order_notes, showroomId)
+    : undefined;
+
+  localStore.saveNewQuote({
+    ...quote,
+    showroom_id: showroomId,
+    customer_name: encCustomerName,
+    customer_whatsapp: encCustomerWhatsapp,
+    order_notes: encOrderNotes,
+  });
   localStore.assignQuoteToStaff(
     quote.id,
     staffId,
     quote.staffName,
-    quote.customer_whatsapp,
+    encCustomerWhatsapp,
     quote.itemsSummary,
     quote.final_price,
-    quote.customer_name,
-    quote.order_notes,
+    encCustomerName,
+    encOrderNotes,
     quote.advance_deposit
   );
 
@@ -1225,14 +1262,14 @@ export async function dbSaveQuoteAndFollowUp(
       showroom_id: showroomId,
       staff_id: staffId,
       staff_name: quote.staffName,
-      customer_name: quote.customer_name || 'Walk-in Customer',
-      customer_whatsapp: quote.customer_whatsapp,
+      customer_name: encCustomerName,
+      customer_whatsapp: encCustomerWhatsapp,
       subtotal: Number(quote.subtotal.toFixed(2)),
       discount_type: quote.discount_type || 'percentage',
       discount_value: Number((quote.discount_value || 0).toFixed(2)),
       final_price: Number(quote.final_price.toFixed(2)),
       advance_deposit: quote.advance_deposit ? Number(quote.advance_deposit.toFixed(2)) : 0,
-      order_notes: quote.order_notes || null,
+      order_notes: encOrderNotes || null,
       items_summary: quote.itemsSummary,
       items_count: quote.itemsCount || quote.items.length || 1,
       status: quote.status,
@@ -1265,8 +1302,8 @@ export async function dbSaveQuoteAndFollowUp(
         id: `fu-${quote.id}`,
         showroom_id: showroomId,
         quote_id: quote.id,
-        customer_name: quote.customer_name || 'Customer',
-        customer_whatsapp: quote.customer_whatsapp,
+        customer_name: encCustomerName,
+        customer_whatsapp: encCustomerWhatsapp,
         assigned_staff_id: staffId,
         assigned_staff_name: quote.staffName,
         items_summary: quote.itemsSummary,
@@ -1274,7 +1311,7 @@ export async function dbSaveQuoteAndFollowUp(
         status: 'pending',
         priority: quote.final_price >= 200000 ? 'high' : 'normal',
         manager_note: `Quoted ${quote.itemsSummary} - assigned to ${quote.staffName}`,
-        order_notes: quote.order_notes || null,
+        order_notes: encOrderNotes || null,
         advance_deposit: quote.advance_deposit || null,
         scheduled_for: new Date().toISOString(),
         last_updated: new Date().toISOString(),
@@ -1287,13 +1324,25 @@ export async function dbSaveQuoteAndFollowUp(
   }
 }
 
+function decryptStoredFollowUp(f: FollowUpLead, showroomId: string): FollowUpLead {
+  const sid = f.showroom_id || showroomId;
+  return {
+    ...f,
+    customerName: decryptShowroomPii(f.customerName, sid, 'Protected Client') || 'Customer',
+    customerWhatsapp: decryptShowroomPii(f.customerWhatsapp, sid, ''),
+    orderNotes: f.orderNotes ? decryptShowroomPii(f.orderNotes, sid, '') || undefined : undefined,
+    managerNote: f.managerNote ? decryptShowroomPii(f.managerNote, sid, '') : '',
+  };
+}
+
 export async function dbGetAllFollowUps(
   showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<FollowUpLead[]> {
   if (!isSupabaseConfigured()) {
     return localStore
       .getAllFollowUps()
-      .filter((f) => ((f as any).showroom_id || DEFAULT_SHOWROOM_ID) === showroomId);
+      .filter((f) => ((f as any).showroom_id || DEFAULT_SHOWROOM_ID) === showroomId)
+      .map((f) => decryptStoredFollowUp(f, showroomId));
   }
 
   try {
@@ -1307,8 +1356,9 @@ export async function dbGetAllFollowUps(
     if (!error && Array.isArray(data)) {
       return data.map((f: any) => ({
         id: f.id,
-        customerName: f.customer_name,
-        customerWhatsapp: f.customer_whatsapp,
+        showroom_id: f.showroom_id || showroomId,
+        customerName: decryptShowroomPii(f.customer_name, showroomId, 'Protected Client') || 'Customer',
+        customerWhatsapp: decryptShowroomPii(f.customer_whatsapp, showroomId, ''),
         assignedStaffId: f.assigned_staff_id,
         assignedStaffName: f.assigned_staff_name,
         quoteId: f.quote_id,
@@ -1316,8 +1366,10 @@ export async function dbGetAllFollowUps(
         quotedAmount: Number(f.quoted_amount || 0),
         status: f.status as FollowUpStatus,
         priority: (f.priority || 'normal') as 'high' | 'medium' | 'normal',
-        managerNote: f.manager_note || '',
-        orderNotes: f.order_notes || undefined,
+        managerNote: f.manager_note ? decryptShowroomPii(f.manager_note, showroomId, '') : '',
+        orderNotes: f.order_notes
+          ? decryptShowroomPii(f.order_notes, showroomId, '') || undefined
+          : undefined,
         advanceDeposit: f.advance_deposit ? Number(f.advance_deposit) : undefined,
         scheduledFor: f.scheduled_for,
         lastUpdated: f.last_updated,
@@ -1329,7 +1381,8 @@ export async function dbGetAllFollowUps(
 
   return localStore
     .getAllFollowUps()
-    .filter((f) => ((f as any).showroom_id || DEFAULT_SHOWROOM_ID) === showroomId);
+    .filter((f) => ((f as any).showroom_id || DEFAULT_SHOWROOM_ID) === showroomId)
+    .map((f) => decryptStoredFollowUp(f, showroomId));
 }
 
 export async function dbAssignQuoteToStaff(
@@ -1344,15 +1397,19 @@ export async function dbAssignQuoteToStaff(
   advanceDeposit?: number,
   showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<{ success: boolean; error?: string }> {
+  const encName = encryptShowroomPii(customerName || 'Customer', showroomId);
+  const encPhone = encryptShowroomPii(customerWhatsapp, showroomId);
+  const encOrderNotes = orderNotes ? encryptShowroomPii(orderNotes, showroomId) : undefined;
+
   localStore.assignQuoteToStaff(
     quoteId,
     staffId,
     staffName,
-    customerWhatsapp,
+    encPhone,
     itemsSummary,
     quotedAmount,
-    customerName,
-    orderNotes,
+    encName,
+    encOrderNotes,
     advanceDeposit
   );
 
@@ -1395,8 +1452,8 @@ export async function dbAssignQuoteToStaff(
         id: `fu-${quoteId}`,
         showroom_id: showroomId,
         quote_id: quoteId,
-        customer_name: customerName || 'Customer',
-        customer_whatsapp: customerWhatsapp,
+        customer_name: encName,
+        customer_whatsapp: encPhone,
         assigned_staff_id: staffId,
         assigned_staff_name: staffName,
         items_summary: itemsSummary,
@@ -1404,7 +1461,7 @@ export async function dbAssignQuoteToStaff(
         status: 'pending',
         priority: quotedAmount >= 200000 ? 'high' : 'normal',
         manager_note: `Assigned by Owner to ${staffName} — ${itemsSummary}`,
-        order_notes: orderNotes || null,
+        order_notes: encOrderNotes || null,
         advance_deposit: advanceDeposit || null,
         scheduled_for: nowIso,
         last_updated: nowIso,
@@ -1548,7 +1605,8 @@ export async function dbUpdateFollowUpStatus(
   notes?: string,
   showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<{ success: boolean; error?: string }> {
-  localStore.updateFollowUpStatus(leadId, newStatus, notes);
+  const encNotes = notes !== undefined ? encryptShowroomPii(notes, showroomId) : undefined;
+  localStore.updateFollowUpStatus(leadId, newStatus, encNotes);
   if (!isSupabaseConfigured()) return { success: true };
 
   try {
@@ -1558,7 +1616,7 @@ export async function dbUpdateFollowUpStatus(
       .from('followups')
       .update({
         status: newStatus,
-        ...(notes !== undefined ? { manager_note: notes } : {}),
+        ...(encNotes !== undefined ? { manager_note: encNotes } : {}),
         last_updated: nowIso,
       })
       .eq('id', leadId)

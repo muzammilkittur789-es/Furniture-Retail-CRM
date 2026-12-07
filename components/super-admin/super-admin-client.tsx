@@ -12,10 +12,6 @@ import {
   PlanActionType,
 } from '@/app/super-admin/actions';
 import {
-  generateVaultKey,
-  wrapVaultKeyWithPassphrase,
-} from '@/lib/security/zk-crypto';
-import {
   ShieldCheck,
   Database,
   Plus,
@@ -68,14 +64,6 @@ export function SuperAdminClient({
   >('trial_14d');
   const [seedCatalog, setSeedCatalog] = useState(true);
   const [formMsg, setFormMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-  const [onboardingKit, setOnboardingKit] = useState<{
-    showroomName: string;
-    slug: string;
-    ownerPin: string;
-    recoveryCode: string;
-    vaultKey: string;
-  } | null>(null);
-  const [copiedOnboarding, setCopiedOnboarding] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'trial' | 'attention'>('all');
@@ -118,7 +106,6 @@ export function SuperAdminClient({
   const handleCreateTrial = (e: React.FormEvent) => {
     e.preventDefault();
     setFormMsg(null);
-    setOnboardingKit(null);
 
     if (!/^\d{4}$/.test(ownerPin)) {
       setFormMsg({ type: 'err', text: 'Initial Owner PIN must be exactly 4 digits.' });
@@ -135,14 +122,6 @@ export function SuperAdminClient({
     };
 
     startTransition(async () => {
-      // Pre-provision 256-bit Zero-Knowledge Vault in browser so E2EE works automatically on Day 0
-      const freshVaultKey = generateVaultKey();
-      const recoveryCode = `ZK-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random()
-        .toString(36)
-        .slice(2, 6)
-        .toUpperCase()}`;
-      const envelope = await wrapVaultKeyWithPassphrase(freshVaultKey, recoveryCode);
-
       const res = await createTrialShowroomAction({
         name,
         slug,
@@ -151,23 +130,14 @@ export function SuperAdminClient({
         ownerPin,
         trialDays: planDaysMap[selectedPlan],
         planType: selectedPlan,
-        encryptedVaultKey: envelope.encryptedVaultKey,
-        vaultSalt: envelope.salt,
         seedStarterCatalog: seedCatalog,
       });
 
       if (res.success && res.showroom) {
         setShowrooms((prev) => [...prev, res.showroom!]);
-        setOnboardingKit({
-          showroomName: res.showroom.name,
-          slug: res.showroom.slug,
-          ownerPin,
-          recoveryCode,
-          vaultKey: freshVaultKey,
-        });
         setFormMsg({
           type: 'ok',
-          text: `Workspace created for "${res.showroom.name}" (${res.showroom.plan_name}) with End-to-End Privacy active by default!`,
+          text: `Workspace created for "${res.showroom.name}" (${res.showroom.plan_name})! Share link: /s/${res.showroom.slug} (Owner PIN: ${ownerPin})`,
         });
         setName('');
         setSlug('');
@@ -196,27 +166,6 @@ export function SuperAdminClient({
         alert(res.error || 'Could not delete showroom.');
       }
     });
-  };
-
-  const handleCopyOnboardingMessage = async () => {
-    if (!onboardingKit || typeof window === 'undefined') return;
-    const pairedUrl = `${window.location.origin}/s/${onboardingKit.slug}#vault=${encodeURIComponent(
-      onboardingKit.vaultKey
-    )}`;
-    const msg = [
-      `Welcome to ShowroomOS — ${onboardingKit.showroomName}`,
-      ``,
-      `1. Open your Private Showroom Link (auto-enables End-to-End Encryption):`,
-      pairedUrl,
-      ``,
-      `2. Owner PIN: ${onboardingKit.ownerPin}`,
-      `3. Backup Privacy Recovery Code: ${onboardingKit.recoveryCode}`,
-      `(Tip: Set your own personal Recovery Passphrase inside Admin -> E2EE Privacy so your data stays private even from support.)`,
-    ].join('\n');
-
-    await navigator.clipboard?.writeText(msg);
-    setCopiedOnboarding(true);
-    setTimeout(() => setCopiedOnboarding(false), 3000);
   };
 
   const statsAndFilteredShowrooms = useMemo(() => {
@@ -552,29 +501,6 @@ export function SuperAdminClient({
               {formMsg.text}
             </div>
           )}
-
-          {onboardingKit && (
-            <div className="p-4 rounded-2xl bg-indigo-50/90 border border-indigo-200 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs font-extrabold text-indigo-950 flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  <span>Client Welcome Kit Ready (Pre-Paired Zero-Knowledge E2EE)</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleCopyOnboardingMessage}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer"
-                >
-                  {copiedOnboarding ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedOnboarding ? 'Copied Welcome Kit!' : 'Copy WhatsApp Welcome Kit'}</span>
-                </button>
-              </div>
-              <div className="text-[11px] text-indigo-900 font-mono bg-white/80 rounded-xl p-2.5 border border-indigo-100 break-all">
-                URL: /s/{onboardingKit.slug}#vault={onboardingKit.vaultKey} • PIN: {onboardingKit.ownerPin} •
-                Recovery Code: {onboardingKit.recoveryCode}
-              </div>
-            </div>
-          )}
         </form>
 
         {/* Fleet Metrics + Search/Filter for 500+ Clients */}
@@ -684,12 +610,10 @@ export function SuperAdminClient({
                           ? `Paid • ${sr.plan_name}${daysLeft !== null ? ` (${daysLeft}d left)` : ''}`
                           : `Trial • ${daysLeft ?? 14}d remaining`}
                       </span>
-                      {sr.encrypted_vault_key && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
-                          <ShieldCheck className="w-3 h-3" />
-                          <span>E2EE</span>
-                        </span>
-                      )}
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
+                        <ShieldCheck className="w-3 h-3" />
+                        <span>DB Encrypted</span>
+                      </span>
                     </div>
 
                     <div className="text-xs text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">

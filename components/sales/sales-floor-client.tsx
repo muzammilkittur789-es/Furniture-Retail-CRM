@@ -17,10 +17,7 @@ import {
 } from '@/app/(sales)/sales/actions';
 import { formatINR, isLeadActiveForMorningShift } from '@/lib/utils';
 import { SubscriptionExpiryBanner } from '@/components/common/subscription-expiry-banner';
-import { PrivacyVaultModal } from '@/components/common/privacy-vault-modal';
-import { encryptZkString } from '@/lib/security/zk-crypto';
-import { useShowroomVault, useZkDecryptFollowUps } from '@/lib/security/use-zk-decrypt';
-import { Lock, ShoppingBag, ChevronUp, Armchair, PhoneCall, Plus, Camera, X, ArrowLeft, Check, ShieldCheck } from 'lucide-react';
+import { Lock, ShoppingBag, ChevronUp, Armchair, PhoneCall, Plus, Camera, X, ArrowLeft, Check } from 'lucide-react';
 
 interface SalesFloorClientProps {
   initialProducts: Product[];
@@ -51,15 +48,6 @@ export function SalesFloorClient({
   const [unlockedThisMount, setUnlockedThisMount] = useState(
     Boolean(autoUnlockOwner && initialStaffSession)
   );
-  const [isVaultModalOpen, setIsVaultModalOpen] = useState(false);
-  const {
-    vaultKey,
-    isVaultConfigured,
-    isUnlocked,
-    needsUnlock,
-    storeKeyOnDevice,
-    lockThisDevice,
-  } = useShowroomVault(showroomSlug, showroom?.encrypted_vault_key);
   const isLocked = !unlockedThisMount || !activeStaff;
 
   const [activeTab, setActiveTab] = useState<'catalog' | 'followups'>('catalog');
@@ -174,8 +162,6 @@ export function SalesFloorClient({
       : morningLeads.filter((l) => l.assignedStaffId === activeStaff.id);
   }, [activeStaff, initialFollowUps]);
 
-  const decryptedFollowUps = useZkDecryptFollowUps(staffFollowUps, vaultKey);
-
   const pendingCallsCount = staffFollowUps.filter(
     (l) => l.status === 'pending' || l.status === 'called_no_answer'
   ).length;
@@ -245,28 +231,17 @@ export function SalesFloorClient({
     const target = directSaleProduct;
 
     startDirectSaleTransition(async () => {
-      const wireName = vaultKey
-        ? await encryptZkString(payload.customerName, vaultKey)
-        : payload.customerName;
-      const wirePhone = vaultKey
-        ? await encryptZkString(payload.customerPhone, vaultKey)
-        : payload.customerPhone;
-      const wireNotes =
-        payload.orderNotes && vaultKey
-          ? await encryptZkString(payload.orderNotes, vaultKey)
-          : payload.orderNotes;
-
       const res = await directMarkProductSoldAction(
         target.id,
         1,
         activeStaff?.id,
         activeStaff?.name,
-        wireName,
-        wirePhone,
+        payload.customerName,
+        payload.customerPhone,
         {
           discountType: payload.discountType,
           discountValue: payload.discountValue,
-          orderNotes: wireNotes,
+          orderNotes: payload.orderNotes,
           advanceDeposit: payload.advanceDeposit,
         }
       );
@@ -382,22 +357,6 @@ export function SalesFloorClient({
                   )}
                 </div>
 
-                {isVaultConfigured && (
-                  <button
-                    type="button"
-                    onClick={() => setIsVaultModalOpen(true)}
-                    className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 shadow-2xs active:scale-95 ${
-                      isUnlocked
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                        : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                    }`}
-                    title={isUnlocked ? 'E2EE Privacy Vault Unlocked' : 'Unlock Privacy Vault'}
-                  >
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    <span className="hidden md:inline">{isUnlocked ? 'Vault E2EE' : 'Unlock Vault'}</span>
-                  </button>
-                )}
-
                 <button
                   type="button"
                   onClick={handleLockTerminal}
@@ -475,30 +434,12 @@ export function SalesFloorClient({
       {/* 3. Main Floor Layout */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-7">
         {unlockedThisMount && activeStaff && (
-          <div className="mb-4 space-y-2.5">
+          <div className="mb-4">
             <SubscriptionExpiryBanner
               showroom={showroom}
               daysRemaining={daysRemaining}
               compact
             />
-            {isVaultConfigured && needsUnlock && (
-              <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 text-xs font-medium">
-                <div className="flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-amber-600 shrink-0" />
-                  <span>
-                    <strong>Privacy Vault Locked:</strong> Pair this device with the Owner&apos;s Vault Key so new
-                    quotes stay E2EE encrypted and customer follow-up names appear clearly.
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsVaultModalOpen(true)}
-                  className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 transition"
-                >
-                  Unlock Vault
-                </button>
-              </div>
-            )}
           </div>
         )}
         {/* Module Switcher: Catalog vs Follow-Ups */}
@@ -539,7 +480,7 @@ export function SalesFloorClient({
           /* Salesman Pending Follow-Ups View */
           <SalesmanFollowupsView
             staff={activeStaff}
-            initialLeads={decryptedFollowUps}
+            initialLeads={staffFollowUps}
             showroomName={showroomName}
             onDealClosed={handleQuoteDealClosed}
           />
@@ -588,7 +529,6 @@ export function SalesFloorClient({
                   onUpdateQuantity={handleUpdateQuantity}
                   staff={activeStaff}
                   showroom={showroom}
-                  vaultKey={vaultKey}
                   onRemoveProduct={handleRemoveProduct}
                   onClearCart={handleClearCart}
                   onDealClosed={handleQuoteDealClosed}
@@ -646,7 +586,6 @@ export function SalesFloorClient({
               onUpdateQuantity={handleUpdateQuantity}
               staff={activeStaff}
               showroom={showroom}
-              vaultKey={vaultKey}
               onRemoveProduct={handleRemoveProduct}
               onClearCart={handleClearCart}
               onCloseMobile={() => setIsMobileCartOpen(false)}
@@ -871,18 +810,6 @@ export function SalesFloorClient({
         onClose={() => setDirectSaleProduct(null)}
         onConfirm={handleConfirmDirectSale}
       />
-
-      {showroom && (
-        <PrivacyVaultModal
-          isOpen={isVaultModalOpen}
-          onClose={() => setIsVaultModalOpen(false)}
-          showroom={showroom}
-          mode="sales"
-          vaultKey={vaultKey}
-          onStoreKey={storeKeyOnDevice}
-          onLockDevice={lockThisDevice}
-        />
-      )}
     </div>
   );
 }
