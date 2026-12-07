@@ -256,7 +256,7 @@ export function PrivacyVaultModal({
               <ShieldCheck className="w-5 h-5 text-emerald-400" />
             </div>
             <div>
-              <h3 className="text-base font-extrabold tracking-tight">Zero-Knowledge Privacy Vault</h3>
+              <h3 className="text-base font-extrabold tracking-tight">End-to-End Privacy &amp; Recovery</h3>
               <p className="text-xs text-slate-300">{showroom.name}</p>
             </div>
           </div>
@@ -289,11 +289,11 @@ export function PrivacyVaultModal({
           {!isVaultConfigured && (
             <div className="space-y-4">
               <div className="p-4 rounded-2xl bg-indigo-50/80 border border-indigo-100 text-xs text-indigo-950 space-y-1.5 leading-relaxed">
-                <p className="font-bold text-indigo-900">100% Client-Side End-to-End Encryption</p>
+                <p className="font-bold text-indigo-900">Automatic End-to-End Customer Encryption</p>
                 <p>
-                  When activated, every customer name, WhatsApp number, and order note is encrypted using{' '}
-                  <strong>256-bit AES-GCM</strong> directly inside your showroom devices before saving to the cloud.
-                  Neither the software provider nor database administrators can read your customer records.
+                  Every customer name, WhatsApp number, and order note is encrypted with{' '}
+                  <strong>256-bit AES-GCM</strong> inside your showroom browser before reaching the cloud.
+                  Set or save a recovery passphrase below so you can restore access on new devices anytime.
                 </p>
               </div>
 

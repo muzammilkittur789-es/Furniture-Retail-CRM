@@ -654,8 +654,9 @@ export async function dispatchTest10pmReportAction(): Promise<{
  */
 export async function saveShowroomVaultKeyAction(
   encryptedVaultKey: string,
-  vaultSalt: string
-): Promise<{ success: boolean; error?: string }> {
+  vaultSalt: string,
+  onlyIfUnset: boolean = false
+): Promise<{ success: boolean; alreadySet?: boolean; error?: string }> {
   try {
     if (
       !encryptedVaultKey ||
@@ -673,14 +674,19 @@ export async function saveShowroomVaultKeyAction(
       return { success: false, error: auth.error };
     }
 
-    const res = await dbSaveShowroomEncryptedVaultKey(showroom.id, encryptedVaultKey, vaultSalt);
+    const res = await dbSaveShowroomEncryptedVaultKey(
+      showroom.id,
+      encryptedVaultKey,
+      vaultSalt,
+      onlyIfUnset
+    );
     if (!res.success) {
       return { success: false, error: res.error || 'Failed to save privacy vault envelope.' };
     }
 
     safeRevalidatePath('/admin');
     safeRevalidatePath('/sales');
-    return { success: true };
+    return { success: true, alreadySet: res.alreadySet };
   } catch (err: any) {
     console.error('Error saving encrypted vault key:', err);
     return { success: false, error: err?.message || 'Failed to save privacy vault envelope.' };

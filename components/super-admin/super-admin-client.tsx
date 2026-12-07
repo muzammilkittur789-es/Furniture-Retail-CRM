@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useTransition } from 'react';
+import React, { useState, useTransition, useMemo } from 'react';
 import { ShowroomConfig } from '@/lib/types/database';
 import {
   verifySuperAdminPinAction,
@@ -8,8 +8,13 @@ import {
   fetchSuperAdminOverviewAction,
   createTrialShowroomAction,
   updateShowroomStatusAction,
+  deleteShowroomAction,
   PlanActionType,
 } from '@/app/super-admin/actions';
+import {
+  generateVaultKey,
+  wrapVaultKeyWithPassphrase,
+} from '@/lib/security/zk-crypto';
 import {
   ShieldCheck,
   Database,
@@ -24,6 +29,8 @@ import {
   Sparkles,
   Lock,
   RefreshCw,
+  Search,
+  Trash2,
 } from 'lucide-react';
 
 interface SuperAdminClientProps {
@@ -61,7 +68,17 @@ export function SuperAdminClient({
   >('trial_14d');
   const [seedCatalog, setSeedCatalog] = useState(true);
   const [formMsg, setFormMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [onboardingKit, setOnboardingKit] = useState<{
+    showroomName: string;
+    slug: string;
+    ownerPin: string;
+    recoveryCode: string;
+    vaultKey: string;
+  } | null>(null);
+  const [copiedOnboarding, setCopiedOnboarding] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'trial' | 'attention'>('all');
 
   const handleUnlock = (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,6 +118,13 @@ export function SuperAdminClient({
   const handleCreateTrial = (e: React.FormEvent) => {
     e.preventDefault();
     setFormMsg(null);
+    setOnboardingKit(null);
+
+    if (!/^\d{4}$/.test(ownerPin)) {
+      setFormMsg({ type: 'err', text: 'Initial Owner PIN must be exactly 4 digits.' });
+      return;
+    }
+
     const planDaysMap: Record<Exclude<PlanActionType, 'pause' | 'extend_trial_14d'>, number> = {
       trial_7d: 7,
       trial_14d: 14,
@@ -111,6 +135,14 @@ export function SuperAdminClient({
     };
 
     startTransition(async () => {
+      // Pre-provision 256-bit Zero-Knowledge Vault in browser so E2EE works automatically on Day 0
+      const freshVaultKey = generateVaultKey();
+      const recoveryCode = `ZK-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random()
+        .toString(36)
+        .slice(2, 6)
+        .toUpperCase()}`;
+      const envelope = await wrapVaultKeyWithPassphrase(freshVaultKey, recoveryCode);
+
       const res = await createTrialShowroomAction({
         name,
         slug,
@@ -119,14 +151,23 @@ export function SuperAdminClient({
         ownerPin,
         trialDays: planDaysMap[selectedPlan],
         planType: selectedPlan,
+        encryptedVaultKey: envelope.encryptedVaultKey,
+        vaultSalt: envelope.salt,
         seedStarterCatalog: seedCatalog,
       });
 
       if (res.success && res.showroom) {
         setShowrooms((prev) => [...prev, res.showroom!]);
+        setOnboardingKit({
+          showroomName: res.showroom.name,
+          slug: res.showroom.slug,
+          ownerPin,
+          recoveryCode,
+          vaultKey: freshVaultKey,
+        });
         setFormMsg({
           type: 'ok',
-          text: `Workspace created for "${res.showroom.name}" (${res.showroom.plan_name})! Share link: /s/${res.showroom.slug} (Owner PIN: ${ownerPin})`,
+          text: `Workspace created for "${res.showroom.name}" (${res.showroom.plan_name}) with End-to-End Privacy active by default!`,
         });
         setName('');
         setSlug('');
@@ -137,6 +178,90 @@ export function SuperAdminClient({
       }
     });
   };
+
+  const handleDeleteShowroom = (sr: ShowroomConfig) => {
+    if (sr.slug === 'alishan') return;
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm(`Permanently delete showroom workspace "${sr.name}" (/s/${sr.slug})?`)
+    ) {
+      return;
+    }
+
+    startTransition(async () => {
+      const res = await deleteShowroomAction(sr.id);
+      if (res.success) {
+        setShowrooms((prev) => prev.filter((item) => item.id !== sr.id));
+      } else {
+        alert(res.error || 'Could not delete showroom.');
+      }
+    });
+  };
+
+  const handleCopyOnboardingMessage = async () => {
+    if (!onboardingKit || typeof window === 'undefined') return;
+    const pairedUrl = `${window.location.origin}/s/${onboardingKit.slug}#vault=${encodeURIComponent(
+      onboardingKit.vaultKey
+    )}`;
+    const msg = [
+      `Welcome to ShowroomOS — ${onboardingKit.showroomName}`,
+      ``,
+      `1. Open your Private Showroom Link (auto-enables End-to-End Encryption):`,
+      pairedUrl,
+      ``,
+      `2. Owner PIN: ${onboardingKit.ownerPin}`,
+      `3. Backup Privacy Recovery Code: ${onboardingKit.recoveryCode}`,
+      `(Tip: Set your own personal Recovery Passphrase inside Admin -> E2EE Privacy so your data stays private even from support.)`,
+    ].join('\n');
+
+    await navigator.clipboard?.writeText(msg);
+    setCopiedOnboarding(true);
+    setTimeout(() => setCopiedOnboarding(false), 3000);
+  };
+
+  const statsAndFilteredShowrooms = useMemo(() => {
+    let paidCount = 0;
+    let trialCount = 0;
+    let attentionCount = 0;
+
+    const enriched = showrooms.map((sr) => {
+      const isPaid = sr.subscription_status === 'active';
+      const isPaused = sr.subscription_status === 'paused';
+      const activeEndIso = isPaid ? sr.plan_ends_at : sr.trial_ends_at;
+      const msLeft = activeEndIso ? new Date(activeEndIso).getTime() - Date.now() : null;
+      const isExpired = msLeft !== null && msLeft <= 0;
+      const daysLeft = msLeft !== null ? Math.max(0, Math.ceil(msLeft / (24 * 60 * 60 * 1000))) : null;
+      const isExpiringSoon = !isExpired && daysLeft !== null && daysLeft <= 3;
+
+      if (isPaused || isExpired || isExpiringSoon) attentionCount += 1;
+      if (isPaid && !isPaused) paidCount += 1;
+      else if (sr.subscription_status === 'trial') trialCount += 1;
+
+      return { sr, isPaid, isPaused, isExpired, daysLeft, isExpiringSoon };
+    });
+
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = enriched.filter(({ sr, isPaid, isPaused, isExpired, isExpiringSoon }) => {
+      if (statusFilter === 'paid' && (!isPaid || isPaused)) return false;
+      if (statusFilter === 'trial' && sr.subscription_status !== 'trial') return false;
+      if (statusFilter === 'attention' && !(isPaused || isExpired || isExpiringSoon)) return false;
+      if (!q) return true;
+      return (
+        sr.name.toLowerCase().includes(q) ||
+        sr.slug.toLowerCase().includes(q) ||
+        sr.owner_name.toLowerCase().includes(q) ||
+        sr.phone.toLowerCase().includes(q)
+      );
+    });
+
+    return {
+      totalCount: showrooms.length,
+      paidCount,
+      trialCount,
+      attentionCount,
+      filtered,
+    };
+  }, [showrooms, searchQuery, statusFilter]);
 
   const handleStatusChange = (showroomId: string, action: PlanActionType) => {
     startTransition(async () => {
@@ -410,7 +535,9 @@ export function SuperAdminClient({
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-md shadow-indigo-600/20 transition cursor-pointer disabled:opacity-50"
             >
               <Plus className="w-4 h-4" />
-              <span>Create Trial Showroom</span>
+              <span>
+                {selectedPlan.startsWith('trial') ? 'Create Trial Showroom' : 'Launch Paid Showroom'}
+              </span>
             </button>
           </div>
 
@@ -425,28 +552,102 @@ export function SuperAdminClient({
               {formMsg.text}
             </div>
           )}
+
+          {onboardingKit && (
+            <div className="p-4 rounded-2xl bg-indigo-50/90 border border-indigo-200 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-extrabold text-indigo-950 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  <span>Client Welcome Kit Ready (Pre-Paired Zero-Knowledge E2EE)</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCopyOnboardingMessage}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer"
+                >
+                  {copiedOnboarding ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedOnboarding ? 'Copied Welcome Kit!' : 'Copy WhatsApp Welcome Kit'}</span>
+                </button>
+              </div>
+              <div className="text-[11px] text-indigo-900 font-mono bg-white/80 rounded-xl p-2.5 border border-indigo-100 break-all">
+                URL: /s/{onboardingKit.slug}#vault={onboardingKit.vaultKey} • PIN: {onboardingKit.ownerPin} •
+                Recovery Code: {onboardingKit.recoveryCode}
+              </div>
+            </div>
+          )}
         </form>
+
+        {/* Fleet Metrics + Search/Filter for 500+ Clients */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <button
+            type="button"
+            onClick={() => setStatusFilter('all')}
+            className={`text-left p-4 rounded-2xl border transition cursor-pointer ${
+              statusFilter === 'all' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200'
+            }`}
+          >
+            <div className="text-[11px] font-bold opacity-70 uppercase tracking-wider">Total Clients</div>
+            <div className="text-2xl font-display font-extrabold mt-0.5">{statsAndFilteredShowrooms.totalCount}</div>
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('paid')}
+            className={`text-left p-4 rounded-2xl border transition cursor-pointer ${
+              statusFilter === 'paid'
+                ? 'bg-emerald-700 text-white border-emerald-700'
+                : 'bg-white border-slate-200'
+            }`}
+          >
+            <div className="text-[11px] font-bold opacity-70 uppercase tracking-wider">Paid Active</div>
+            <div className="text-2xl font-display font-extrabold mt-0.5">{statsAndFilteredShowrooms.paidCount}</div>
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('trial')}
+            className={`text-left p-4 rounded-2xl border transition cursor-pointer ${
+              statusFilter === 'trial'
+                ? 'bg-amber-600 text-white border-amber-600'
+                : 'bg-white border-slate-200'
+            }`}
+          >
+            <div className="text-[11px] font-bold opacity-70 uppercase tracking-wider">On Trial</div>
+            <div className="text-2xl font-display font-extrabold mt-0.5">{statsAndFilteredShowrooms.trialCount}</div>
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('attention')}
+            className={`text-left p-4 rounded-2xl border transition cursor-pointer ${
+              statusFilter === 'attention'
+                ? 'bg-rose-700 text-white border-rose-700'
+                : 'bg-white border-slate-200'
+            }`}
+          >
+            <div className="text-[11px] font-bold opacity-70 uppercase tracking-wider">Needs Attention</div>
+            <div className="text-2xl font-display font-extrabold mt-0.5">{statsAndFilteredShowrooms.attentionCount}</div>
+          </button>
+        </div>
 
         {/* Active Showrooms List */}
         <div className="space-y-3">
-          <h2 className="font-display font-bold text-lg text-slate-900">
-            All Showrooms ({showrooms.length})
-          </h2>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h2 className="font-display font-bold text-lg text-slate-900">
+              Showrooms ({statsAndFilteredShowrooms.filtered.length}
+              {statusFilter !== 'all' || searchQuery ? ` of ${showrooms.length}` : ''})
+            </h2>
+            <div className="relative w-full sm:w-72">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search name, /slug, owner, phone..."
+                className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:border-indigo-600"
+              />
+            </div>
+          </div>
 
           <div className="grid grid-cols-1 gap-4">
-            {showrooms.map((sr) => {
-              const isPaid = sr.subscription_status === 'active';
-              const isPaused = sr.subscription_status === 'paused';
-              const activeEndIso = isPaid ? sr.plan_ends_at : sr.trial_ends_at;
-              const daysLeft = activeEndIso
-                ? Math.max(
-                    0,
-                    Math.ceil(
-                      (new Date(activeEndIso).getTime() - Date.now()) / (24 * 60 * 60 * 1000)
-                    )
-                  )
-                : null;
-
+            {statsAndFilteredShowrooms.filtered.map(({ sr, isPaid, isPaused, isExpired, daysLeft, isExpiringSoon }) => {
               return (
                 <div
                   key={sr.id}
@@ -462,21 +663,33 @@ export function SuperAdminClient({
                       </h3>
                       <span
                         className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
-                          isPaused
+                          isPaused || isExpired
                             ? 'bg-rose-50 text-rose-700 border-rose-200'
                             : isPaid
-                            ? daysLeft !== null && daysLeft <= 3
+                            ? isExpiringSoon
                               ? 'bg-rose-50 text-rose-700 border-rose-200'
                               : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            : isExpiringSoon
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
                             : 'bg-amber-50 text-amber-800 border-amber-200'
                         }`}
                       >
                         {isPaused
                           ? 'Paused'
+                          : isExpired
+                          ? isPaid
+                            ? `Plan Expired • ${sr.plan_name}`
+                            : 'Trial Expired'
                           : isPaid
                           ? `Paid • ${sr.plan_name}${daysLeft !== null ? ` (${daysLeft}d left)` : ''}`
                           : `Trial • ${daysLeft ?? 14}d remaining`}
                       </span>
+                      {sr.encrypted_vault_key && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
+                          <ShieldCheck className="w-3 h-3" />
+                          <span>E2EE</span>
+                        </span>
+                      )}
                     </div>
 
                     <div className="text-xs text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -576,15 +789,26 @@ export function SuperAdminClient({
                     </button>
 
                     {sr.slug !== 'alishan' && (
-                      <button
-                        type="button"
-                        disabled={isPending}
-                        onClick={() => handleStatusChange(sr.id, 'pause')}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition cursor-pointer disabled:opacity-50"
-                      >
-                        <PauseCircle className="w-3.5 h-3.5" />
-                        <span>Pause</span>
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => handleStatusChange(sr.id, 'pause')}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                        >
+                          <PauseCircle className="w-3.5 h-3.5" />
+                          <span>Pause</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => handleDeleteShowroom(sr)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-600 hover:text-white text-slate-600 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                          title="Delete Test / Cancelled Showroom"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>

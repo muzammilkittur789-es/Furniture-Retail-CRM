@@ -1345,6 +1345,121 @@ async function main() {
     );
   });
 
+  console.log('\n📦 MODULE 11: SUPER ADMIN MULTI-TENANT LIFECYCLE & EDGE CASES');
+
+  await runAsyncTest('Super Admin validates inputs cleanly (rejects invalid PIN, invalid phone, duplicate slug)', async () => {
+    const db = await import('../lib/store/db');
+
+    const badPinRes = await db.dbCreateTrialShowroom({
+      name: 'Invalid PIN Showroom',
+      slug: 'invalid-pin-sr',
+      owner_name: 'Test Owner',
+      phone: '9876543210',
+      owner_pin: '12',
+    });
+    assert.strictEqual(badPinRes.success, false);
+
+    const badPhoneRes = await db.dbCreateTrialShowroom({
+      name: 'Invalid Phone Showroom',
+      slug: 'invalid-phone-sr',
+      owner_name: 'Test Owner',
+      phone: '123',
+      owner_pin: '4455',
+    });
+    assert.strictEqual(badPhoneRes.success, false);
+
+    const dupSlugRes = await db.dbCreateTrialShowroom({
+      name: 'Duplicate Alishan',
+      slug: 'alishan',
+      owner_name: 'Imposter',
+      phone: '9876543210',
+      owner_pin: '5678',
+    });
+    assert.strictEqual(dupSlugRes.success, false);
+    assert.ok(dupSlugRes.error?.toLowerCase().includes('already exists'));
+  });
+
+  await runAsyncTest('Super Admin full lifecycle: create with default E2EE, seed catalog, verify PIN isolation, switch all plans, delete cleanup', async () => {
+    const db = await import('../lib/store/db');
+    const zk = await import('../lib/security/zk-crypto');
+
+    const vaultKey = zk.generateVaultKey();
+    const wrapped = await zk.wrapVaultKeyWithPassphrase(vaultKey, 'Onboarding#Pass2026');
+    const uniqueSlug = `royal-teak-${Date.now().toString().slice(-4)}`;
+
+    const created = await db.dbCreateTrialShowroom({
+      name: 'Royal Teak Palace',
+      slug: uniqueSlug,
+      owner_name: 'Imran Merchant',
+      phone: '+91 9820112233',
+      owner_pin: '4821',
+      trial_days: 7,
+      subscription_status: 'trial',
+      plan_name: '7-Day Free Trial',
+      encrypted_vault_key: wrapped.encryptedVaultKey,
+      vault_salt: wrapped.salt,
+      seedStarterCatalog: true,
+    });
+
+    assert.strictEqual(created.success, true);
+    assert.ok(created.showroom);
+    const srId = created.showroom!.id;
+    assert.strictEqual(created.showroom!.phone, '9820112233');
+    assert.strictEqual(created.showroom!.encrypted_vault_key, wrapped.encryptedVaultKey);
+
+    // Starter catalog must seed strictly inside the new showroom
+    const srProducts = await db.dbGetAllProducts(srId);
+    assert.strictEqual(srProducts.length, 4);
+
+    // Race-guard: onlyIfUnset = true must NOT overwrite existing encrypted_vault_key
+    const raceAttempt = await db.dbSaveShowroomEncryptedVaultKey(srId, 'wrap1:tamper', 'badsalt', true);
+    assert.strictEqual(raceAttempt.success, true);
+    assert.strictEqual(raceAttempt.alreadySet, true);
+    assert.strictEqual(
+      (await db.dbGetShowroomById(srId)).encrypted_vault_key,
+      wrapped.encryptedVaultKey
+    );
+
+    // Owner PIN works inside its showroom AND stays isolated from Alishan
+    const okLogin = await db.dbVerifyPin('4821', srId, true);
+    assert.strictEqual(okLogin.success, true);
+    const wrongShowroomLogin = await db.dbVerifyPin('4821', db.DEFAULT_SHOWROOM_ID, true);
+    assert.strictEqual(wrongShowroomLogin.success, false);
+
+    // Verify plan transitions (30d -> 365d -> paused -> expired)
+    const dayMs = 24 * 60 * 60 * 1000;
+    const paid365 = await db.dbUpdateShowroomSubscription(srId, {
+      subscription_status: 'active',
+      plan_ends_at: new Date(Date.now() + 365 * dayMs).toISOString(),
+      trial_ends_at: null,
+      plan_name: '1 Year Plan (365 Days)',
+    });
+    assert.strictEqual(paid365.success, true);
+    const access365 = db.evaluateShowroomAccess(paid365.showroom!);
+    assert.strictEqual(access365.isAllowed, true);
+    assert.ok((access365.daysRemaining ?? 0) >= 364);
+
+    const paused = await db.dbUpdateShowroomSubscription(srId, {
+      subscription_status: 'paused',
+      plan_name: 'Paused',
+    });
+    assert.strictEqual(paused.success, true);
+    const accessPaused = db.evaluateShowroomAccess(paused.showroom!);
+    assert.strictEqual(accessPaused.isAllowed, false);
+    assert.strictEqual(accessPaused.reason, 'paused');
+
+    // Primary Alishan showroom cannot be deleted
+    const delPrimary = await db.dbDeleteShowroomWorkspace(db.DEFAULT_SHOWROOM_ID);
+    assert.strictEqual(delPrimary.success, false);
+
+    // Test showroom deletes cleanly including child staff & products
+    const delTest = await db.dbDeleteShowroomWorkspace(srId);
+    assert.strictEqual(delTest.success, true);
+    const remaining = await db.dbGetAllShowrooms();
+    assert.strictEqual(remaining.some((s) => s.id === srId), false);
+    assert.strictEqual((await db.dbGetAllStaff(srId)).length, 0);
+  });
+
   console.log('\n===============================================================');
   console.log(`🎉 ALL ${passedTests} OF ${totalTests} COMPREHENSIVE TESTS PASSED WITH 100% SUCCESS!`);
   console.log('===============================================================\n');

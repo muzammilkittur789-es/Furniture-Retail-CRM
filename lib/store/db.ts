@@ -249,6 +249,8 @@ export async function dbCreateTrialShowroom(input: {
   trial_days?: number;
   subscription_status?: SubscriptionStatus;
   plan_name?: string;
+  encrypted_vault_key?: string | null;
+  vault_salt?: string | null;
   seedStarterCatalog?: boolean;
 }): Promise<{ success: boolean; showroom?: ShowroomConfig; error?: string }> {
   const cleanSlug =
@@ -258,14 +260,35 @@ export async function dbCreateTrialShowroom(input: {
       .replace(/-+/g, '-')
       .replace(/^-|-$/g, '') || '';
 
-  if (!cleanSlug || !input.name.trim() || !input.owner_name.trim()) {
-    return { success: false, error: 'Showroom Name, URL Slug, and Owner Name are required.' };
+  if (cleanSlug.length < 2 || !input.name.trim() || !input.owner_name.trim()) {
+    return { success: false, error: 'Showroom Name, URL Slug (min 2 chars), and Owner Name are required.' };
   }
 
-  const localRes = localStore.createShowroomInStore({ ...input, slug: cleanSlug });
+  const cleanPin = (input.owner_pin || '1234').trim();
+  if (!/^\d{4}$/.test(cleanPin)) {
+    return { success: false, error: 'Initial Owner PIN must be exactly 4 digits.' };
+  }
+
+  let digits = (input.phone || '').replace(/\D/g, '');
+  if (digits.startsWith('91') && digits.length === 12) digits = digits.slice(2);
+  else if (digits.startsWith('0') && digits.length === 11) digits = digits.slice(1);
+  if (!/^[6-9]\d{9}$/.test(digits)) {
+    return { success: false, error: 'Valid 10-digit Indian WhatsApp / phone number required.' };
+  }
 
   if (!isSupabaseConfigured()) {
-    return { success: true, showroom: localRes.showroom };
+    try {
+      const localRes = localStore.createShowroomInStore({
+        ...input,
+        slug: cleanSlug,
+        phone: digits,
+        whatsapp_number: digits,
+        owner_pin: cleanPin,
+      });
+      return { success: true, showroom: localRes.showroom };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Showroom URL code already exists.' };
+    }
   }
 
   try {
@@ -279,6 +302,14 @@ export async function dbCreateTrialShowroom(input: {
     if (existing) {
       return { success: false, error: `Showroom URL code "${cleanSlug}" already exists.` };
     }
+
+    const localRes = localStore.createShowroomInStore({
+      ...input,
+      slug: cleanSlug,
+      phone: digits,
+      whatsapp_number: digits,
+      owner_pin: cleanPin,
+    });
 
     const { error: srErr } = await supabase.from('showrooms').insert({
       id: localRes.showroom.id,
@@ -294,20 +325,29 @@ export async function dbCreateTrialShowroom(input: {
       trial_ends_at: localRes.showroom.trial_ends_at,
       plan_ends_at: localRes.showroom.plan_ends_at,
       plan_name: localRes.showroom.plan_name,
+      encrypted_vault_key: localRes.showroom.encrypted_vault_key ?? null,
+      vault_salt: localRes.showroom.vault_salt ?? null,
     });
 
     if (srErr) {
+      localStore.deleteShowroomFromStore(localRes.showroom.id);
       return { success: false, error: srErr.message };
     }
 
-    await supabase.from('staff').insert({
+    const { error: staffErr } = await supabase.from('staff').insert({
       id: localRes.ownerStaff.id,
       showroom_id: localRes.showroom.id,
       name: localRes.ownerStaff.name,
-      pin: hashPin(input.owner_pin || '1234'),
+      pin: hashPin(cleanPin),
       role: 'admin',
       is_active: true,
     });
+
+    if (staffErr) {
+      await supabase.from('showrooms').delete().eq('id', localRes.showroom.id);
+      localStore.deleteShowroomFromStore(localRes.showroom.id);
+      return { success: false, error: `Failed to provision owner account: ${staffErr.message}` };
+    }
 
     if (input.seedStarterCatalog) {
       const sampleProducts = localStore.getAllProducts().slice(0, 4);
@@ -373,18 +413,62 @@ export async function dbUpdateShowroomSubscription(
   }
 }
 
+export async function dbDeleteShowroomWorkspace(
+  showroomId: string
+): Promise<{ success: boolean; error?: string }> {
+  if (!showroomId || showroomId === DEFAULT_SHOWROOM_ID) {
+    return { success: false, error: 'Primary showroom workspace cannot be deleted.' };
+  }
+
+  localStore.deleteShowroomFromStore(showroomId);
+
+  if (!isSupabaseConfigured()) {
+    return { success: true };
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { data: sr } = await supabase
+      .from('showrooms')
+      .select('slug')
+      .eq('id', showroomId)
+      .maybeSingle();
+
+    if (sr?.slug === DEFAULT_SHOWROOM_SLUG) {
+      return { success: false, error: 'Primary showroom workspace cannot be deleted.' };
+    }
+
+    await supabase.from('followups').delete().eq('showroom_id', showroomId);
+    await supabase.from('quotes').delete().eq('showroom_id', showroomId);
+    await supabase.from('products').delete().eq('showroom_id', showroomId);
+    await supabase.from('staff').delete().eq('showroom_id', showroomId);
+    const { error } = await supabase.from('showrooms').delete().eq('id', showroomId);
+
+    if (error) return { success: false, error: error.message };
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to delete showroom.' };
+  }
+}
+
 export async function dbSaveShowroomEncryptedVaultKey(
   showroomId: string,
   encryptedVaultKey: string,
-  vaultSalt: string
-): Promise<{ success: boolean; showroom?: ShowroomConfig; error?: string }> {
+  vaultSalt: string,
+  onlyIfUnset: boolean = false
+): Promise<{ success: boolean; alreadySet?: boolean; showroom?: ShowroomConfig; error?: string }> {
+  const existingLocal = localStore.getAllShowroomsFromStore().find((s) => s.id === showroomId);
+  if (onlyIfUnset && existingLocal?.encrypted_vault_key) {
+    return { success: true, alreadySet: true, showroom: existingLocal };
+  }
+
   const nowIso = new Date().toISOString();
-  const localUpdated = localStore.updateShowroomInStore(showroomId, {
-    encrypted_vault_key: encryptedVaultKey,
-    vault_salt: vaultSalt,
-  });
 
   if (!isSupabaseConfigured()) {
+    const localUpdated = localStore.updateShowroomInStore(showroomId, {
+      encrypted_vault_key: encryptedVaultKey,
+      vault_salt: vaultSalt,
+    });
     return localUpdated
       ? { success: true, showroom: localUpdated }
       : { success: false, error: 'Showroom not found.' };
@@ -392,6 +476,22 @@ export async function dbSaveShowroomEncryptedVaultKey(
 
   try {
     const supabase = createServerClient();
+    if (onlyIfUnset) {
+      const { data: currentRow } = await supabase
+        .from('showrooms')
+        .select('*')
+        .eq('id', showroomId)
+        .maybeSingle();
+      if (currentRow?.encrypted_vault_key) {
+        return { success: true, alreadySet: true, showroom: currentRow as ShowroomConfig };
+      }
+    }
+
+    localStore.updateShowroomInStore(showroomId, {
+      encrypted_vault_key: encryptedVaultKey,
+      vault_salt: vaultSalt,
+    });
+
     const { data, error } = await supabase
       .from('showrooms')
       .update({
@@ -692,7 +792,9 @@ export async function dbDeleteStaff(
 
 export async function dbGetAllProducts(showroomId: string = DEFAULT_SHOWROOM_ID): Promise<Product[]> {
   if (!isSupabaseConfigured()) {
-    return localStore.getAllProducts();
+    return localStore
+      .getAllProducts()
+      .filter((p) => (p.showroom_id || DEFAULT_SHOWROOM_ID) === showroomId);
   }
 
   try {
@@ -714,7 +816,9 @@ export async function dbGetAllProducts(showroomId: string = DEFAULT_SHOWROOM_ID)
     console.warn('Supabase dbGetAllProducts fallback:', err);
   }
 
-  return localStore.getAllProducts();
+  return localStore
+    .getAllProducts()
+    .filter((p) => (p.showroom_id || DEFAULT_SHOWROOM_ID) === showroomId);
 }
 
 export async function dbAddProduct(
@@ -736,6 +840,7 @@ export async function dbAddProduct(
     ...productData,
     image_url: uploadedUrl,
   });
+  newProd.showroom_id = showroomId;
 
   if (!isSupabaseConfigured()) {
     return { success: true, product: newProd };
@@ -1034,7 +1139,9 @@ export async function dbGetAllQuotes(
   showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<localStore.StoredQuote[]> {
   if (!isSupabaseConfigured()) {
-    return localStore.getAllQuotes();
+    return localStore
+      .getAllQuotes()
+      .filter((q) => (q.showroom_id || DEFAULT_SHOWROOM_ID) === showroomId);
   }
 
   try {
@@ -1055,7 +1162,9 @@ export async function dbGetAllQuotes(
     console.warn('Supabase dbGetAllQuotes fallback:', err);
   }
 
-  return localStore.getAllQuotes();
+  return localStore
+    .getAllQuotes()
+    .filter((q) => (q.showroom_id || DEFAULT_SHOWROOM_ID) === showroomId);
 }
 
 export async function dbGetQuoteById(id: string): Promise<localStore.StoredQuote | null> {
@@ -1091,7 +1200,7 @@ export async function dbSaveQuoteAndFollowUp(
   staffId: string,
   showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<{ success: boolean; quoteId: string; error?: string }> {
-  localStore.saveNewQuote(quote);
+  localStore.saveNewQuote({ ...quote, showroom_id: showroomId });
   localStore.assignQuoteToStaff(
     quote.id,
     staffId,
@@ -1182,7 +1291,9 @@ export async function dbGetAllFollowUps(
   showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<FollowUpLead[]> {
   if (!isSupabaseConfigured()) {
-    return localStore.getAllFollowUps();
+    return localStore
+      .getAllFollowUps()
+      .filter((f) => ((f as any).showroom_id || DEFAULT_SHOWROOM_ID) === showroomId);
   }
 
   try {
@@ -1216,7 +1327,9 @@ export async function dbGetAllFollowUps(
     console.warn('Supabase dbGetAllFollowUps fallback:', err);
   }
 
-  return localStore.getAllFollowUps();
+  return localStore
+    .getAllFollowUps()
+    .filter((f) => ((f as any).showroom_id || DEFAULT_SHOWROOM_ID) === showroomId);
 }
 
 export async function dbAssignQuoteToStaff(

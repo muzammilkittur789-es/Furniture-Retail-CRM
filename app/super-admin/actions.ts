@@ -5,6 +5,7 @@ import {
   dbGetAllShowrooms,
   dbCreateTrialShowroom,
   dbUpdateShowroomSubscription,
+  dbDeleteShowroomWorkspace,
   dbTestSupabaseHealth,
 } from '@/lib/store/db';
 import {
@@ -101,6 +102,8 @@ export async function createTrialShowroomAction(input: {
   trialDays: number;
   planType?: Exclude<PlanActionType, 'pause' | 'extend_trial_14d'>;
   address?: string;
+  encryptedVaultKey?: string | null;
+  vaultSalt?: string | null;
   seedStarterCatalog?: boolean;
 }): Promise<{ success: boolean; showroom?: ShowroomConfig; error?: string }> {
   const auth = await assertServerSuperAdminSession();
@@ -149,6 +152,8 @@ export async function createTrialShowroomAction(input: {
     subscription_status: status,
     plan_name: planName,
     address: input.address,
+    encrypted_vault_key: input.encryptedVaultKey ?? null,
+    vault_salt: input.vaultSalt ?? null,
     seedStarterCatalog: input.seedStarterCatalog ?? true,
   });
 
@@ -165,6 +170,13 @@ export async function updateShowroomStatusAction(
   const auth = await assertServerSuperAdminSession();
   if (!auth.ok) {
     return { success: false, error: auth.error };
+  }
+
+  if (
+    actionType === 'pause' &&
+    (showroomId === 'alishan-showroom-001' || showroomId === 'alishan')
+  ) {
+    return { success: false, error: 'Primary showcase workspace cannot be paused.' };
   }
   const now = Date.now();
   const dayMs = 24 * 60 * 60 * 1000;
@@ -212,6 +224,21 @@ export async function updateShowroomStatusAction(
   if (res.success) {
     safeRevalidate('/super-admin');
     safeRevalidate('/');
+  }
+  return res;
+}
+
+export async function deleteShowroomAction(
+  showroomId: string
+): Promise<{ success: boolean; error?: string }> {
+  const auth = await assertServerSuperAdminSession();
+  if (!auth.ok) {
+    return { success: false, error: auth.error };
+  }
+
+  const res = await dbDeleteShowroomWorkspace(showroomId);
+  if (res.success) {
+    safeRevalidate('/super-admin');
   }
   return res;
 }

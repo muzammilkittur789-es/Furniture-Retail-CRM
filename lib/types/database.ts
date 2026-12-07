@@ -11,6 +11,7 @@ export type FollowUpStatus =
 
 export interface FollowUpLead {
   id: string;
+  showroom_id?: string;
   customerName: string;
   customerWhatsapp: string;
   assignedStaffId: string;
@@ -76,6 +77,7 @@ export interface StaffMember {
 
 export interface Product {
   id: string;
+  showroom_id?: string;
   name: string;
   price: number;
   material: string;

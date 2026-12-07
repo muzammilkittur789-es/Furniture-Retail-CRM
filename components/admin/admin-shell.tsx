@@ -1,15 +1,20 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { StaffSession, ShowroomConfig } from '@/lib/types/database';
 import { AdminPinModal } from './admin-pin-modal';
 import { LiveClock } from '@/components/common/live-clock';
 import { SubscriptionExpiryBanner } from '@/components/common/subscription-expiry-banner';
-import { logoutAdminAction } from '@/app/(admin)/admin/actions';
+import { logoutAdminAction, saveShowroomVaultKeyAction } from '@/app/(admin)/admin/actions';
 import { PrivacyVaultModal } from '@/components/common/privacy-vault-modal';
 import { useShowroomVault } from '@/lib/security/use-zk-decrypt';
+import {
+  generateVaultKey,
+  getLocalVaultKey,
+  wrapVaultKeyWithPassphrase,
+} from '@/lib/security/zk-crypto';
 import { Lock } from 'lucide-react';
 import {
   LayoutDashboard,
@@ -63,9 +68,11 @@ export function AdminShell({
   const [unlockedThisMount, setUnlockedThisMount] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isVaultModalOpen, setIsVaultModalOpen] = useState(false);
+  const [autoActivatedBanner, setAutoActivatedBanner] = useState(false);
+  const autoInitRef = useRef(false);
   const {
     vaultKey,
-    isVaultConfigured,
+    hydrated,
     isUnlocked,
     needsUnlock,
     storeKeyOnDevice,
@@ -75,6 +82,37 @@ export function AdminShell({
   useEffect(() => {
     setAdminSession(initialSession);
   }, [initialSession]);
+
+  // Auto-enable End-to-End Zero-Knowledge Encryption by default with zero setup friction
+  useEffect(() => {
+    if (!hydrated || !unlockedThisMount || !adminSession || !showroom) return;
+    if (showroom.encrypted_vault_key || vaultKey || getLocalVaultKey(showroom.slug)) return;
+    if (autoInitRef.current) return;
+    autoInitRef.current = true;
+
+    (async () => {
+      try {
+        const freshKey = generateVaultKey();
+        const autoRecoverySecret = generateVaultKey();
+        const wrapped = await wrapVaultKeyWithPassphrase(freshKey, autoRecoverySecret);
+        const res = await saveShowroomVaultKeyAction(
+          wrapped.encryptedVaultKey,
+          wrapped.salt,
+          true
+        );
+
+        if (res.success && !res.alreadySet) {
+          storeKeyOnDevice(freshKey);
+          setAutoActivatedBanner(true);
+          router.refresh();
+        } else if (res.alreadySet) {
+          router.refresh();
+        }
+      } catch (err) {
+        console.warn('Auto E2EE vault initialization deferred:', err);
+      }
+    })();
+  }, [hydrated, unlockedThisMount, adminSession, showroom, vaultKey, storeKeyOnDevice, router]);
 
   const handleAdminSuccess = (admin: StaffSession) => {
     setAdminSession(admin);
@@ -224,10 +262,10 @@ export function AdminShell({
                 )}
                 <span>
                   {isUnlocked
-                    ? 'E2EE Vault Unlocked'
+                    ? 'E2EE Privacy Active'
                     : needsUnlock
                     ? 'Unlock Privacy Vault'
-                    : 'Setup Privacy Vault'}
+                    : 'Initializing E2EE...'}
                 </span>
               </div>
               <ChevronRight className="w-3.5 h-3.5 opacity-60" />
@@ -275,6 +313,37 @@ export function AdminShell({
           {unlockedThisMount && adminSession ? (
             <div className="space-y-4 sm:space-y-6">
               <SubscriptionExpiryBanner showroom={showroom} daysRemaining={daysRemaining} />
+              {showroom && autoActivatedBanner && isUnlocked && (
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-950 shadow-2xs">
+                  <div className="flex items-center gap-2.5 text-xs font-medium">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>
+                      <strong>End-to-End Privacy Active:</strong> Customer names and WhatsApp numbers are automatically
+                      encrypted in your browser before saving. Download a backup Recovery Key or set a custom passphrase
+                      anytime.
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAutoActivatedBanner(false);
+                        setIsVaultModalOpen(true);
+                      }}
+                      className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
+                    >
+                      Backup Key / Passphrase
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAutoActivatedBanner(false)}
+                      className="px-2 py-1 text-xs font-semibold text-emerald-700 hover:text-emerald-900"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+              )}
               {showroom && needsUnlock && (
                 <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 shadow-2xs">
                   <div className="flex items-center gap-2.5 text-xs font-medium">

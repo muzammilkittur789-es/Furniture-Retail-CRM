@@ -2530,6 +2530,9 @@ export function createShowroomInStore(input: {
   trial_days?: number;
   subscription_status?: SubscriptionStatus;
   plan_name?: string;
+  encrypted_vault_key?: string | null;
+  vault_salt?: string | null;
+  seedStarterCatalog?: boolean;
 }): { showroom: ShowroomConfig; ownerStaff: StaffMember } {
   initStoresIfNeeded();
   const cleanSlug = input.slug
@@ -2537,6 +2540,12 @@ export function createShowroomInStore(input: {
     .replace(/[^a-z0-9-]/g, '-')
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '') || `showroom-${Date.now().toString().slice(-4)}`;
+
+  const existingList = global.__ALISHAN_SHOWROOMS_STORE__ || [...DEFAULT_SHOWROOMS];
+  const existingShowroom = existingList.find((s) => s.slug.toLowerCase() === cleanSlug);
+  if (existingShowroom) {
+    throw new Error(`Showroom URL code "${cleanSlug}" already exists.`);
+  }
 
   const showroomId = `sr-${cleanSlug}-${Date.now().toString(36)}`;
   const words = input.name.trim().split(/\s+/);
@@ -2580,6 +2589,8 @@ export function createShowroomInStore(input: {
     trial_ends_at: trialEndsAt,
     plan_ends_at: planEndsAt,
     plan_name: input.plan_name || defaultPlanName,
+    encrypted_vault_key: input.encrypted_vault_key ?? null,
+    vault_salt: input.vault_salt ?? null,
     created_at: new Date().toISOString(),
   };
 
@@ -2599,8 +2610,43 @@ export function createShowroomInStore(input: {
   const currentStaff = global.__ALISHAN_STAFF_STORE__ || [...DEFAULT_STAFF];
   global.__ALISHAN_STAFF_STORE__ = [...currentStaff, ownerStaff];
 
+  if (input.seedStarterCatalog) {
+    const currentProds = global.__ALISHAN_PRODUCTS_STORE__ || [];
+    const starters = getAllProducts().slice(0, 4).map((p, idx) => ({
+      ...p,
+      id: `prod-${cleanSlug}-${idx + 1}-${Date.now().toString(36).slice(-3)}`,
+      showroom_id: showroomId,
+      created_at: new Date().toISOString(),
+    }));
+    global.__ALISHAN_PRODUCTS_STORE__ = [...currentProds, ...starters];
+  }
+
   saveDatabaseToDisk();
   return { showroom, ownerStaff };
+}
+
+export function deleteShowroomFromStore(showroomId: string): boolean {
+  initStoresIfNeeded();
+  if (!showroomId || showroomId === DEFAULT_ALISHAN_SHOWROOM_ID) return false;
+  const list = global.__ALISHAN_SHOWROOMS_STORE__ || [...DEFAULT_SHOWROOMS];
+  const target = list.find((s) => s.id === showroomId);
+  if (!target || target.slug === 'alishan') return false;
+
+  global.__ALISHAN_SHOWROOMS_STORE__ = list.filter((s) => s.id !== showroomId);
+  global.__ALISHAN_STAFF_STORE__ = (global.__ALISHAN_STAFF_STORE__ || []).filter(
+    (st) => st.showroom_id !== showroomId
+  );
+  global.__ALISHAN_PRODUCTS_STORE__ = (global.__ALISHAN_PRODUCTS_STORE__ || []).filter(
+    (p) => p.showroom_id !== showroomId
+  );
+  global.__ALISHAN_QUOTES_STORE__ = (global.__ALISHAN_QUOTES_STORE__ || []).filter(
+    (q) => q.showroom_id !== showroomId
+  );
+  global.__ALISHAN_FOLLOWUPS_STORE__ = (global.__ALISHAN_FOLLOWUPS_STORE__ || []).filter(
+    (f) => f.showroom_id !== showroomId
+  );
+  saveDatabaseToDisk();
+  return true;
 }
 
 export function updateShowroomInStore(
