@@ -1522,6 +1522,34 @@ async function main() {
     store.deleteQuoteFromStore(quoteId);
   });
 
+  await runAsyncTest('Super Admin Access Gate rejects direct /super-admin access without SUPER_ADMIN_ACCESS_KEY', async () => {
+    const actions = await import('../app/super-admin/actions');
+    const prevKey = process.env.SUPER_ADMIN_ACCESS_KEY;
+    const prevPin = process.env.SUPER_ADMIN_PIN;
+
+    process.env.SUPER_ADMIN_ACCESS_KEY = 'founder-secret-9988';
+    process.env.SUPER_ADMIN_PIN = '654321';
+
+    try {
+      // Valid PIN without gate key must be blocked
+      const noKeyRes = await actions.verifySuperAdminPinAction('654321');
+      assert.strictEqual(noKeyRes.success, false);
+
+      // Wrong gate key must be blocked
+      const wrongKeyRes = await actions.verifySuperAdminPinAction('654321', 'wrong-key');
+      assert.strictEqual(wrongKeyRes.success, false);
+
+      // Valid PIN + matching gate key succeeds
+      const okRes = await actions.verifySuperAdminPinAction('654321', 'founder-secret-9988');
+      assert.strictEqual(okRes.success, true);
+    } finally {
+      if (prevKey === undefined) delete process.env.SUPER_ADMIN_ACCESS_KEY;
+      else process.env.SUPER_ADMIN_ACCESS_KEY = prevKey;
+      if (prevPin === undefined) delete process.env.SUPER_ADMIN_PIN;
+      else process.env.SUPER_ADMIN_PIN = prevPin;
+    }
+  });
+
   console.log('\n===============================================================');
   console.log(`🎉 ALL ${passedTests} OF ${totalTests} COMPREHENSIVE TESTS PASSED WITH 100% SUCCESS!`);
   console.log('===============================================================\n');

@@ -38,12 +38,14 @@ interface SuperAdminClientProps {
     error?: string;
   };
   initialUnlocked?: boolean;
+  gateKey?: string;
 }
 
 export function SuperAdminClient({
   initialShowrooms,
   initialHealth,
   initialUnlocked = false,
+  gateKey = '',
 }: SuperAdminClientProps) {
   const [unlocked, setUnlocked] = useState(initialUnlocked);
   const [pinInput, setPinInput] = useState('');
@@ -72,8 +74,11 @@ export function SuperAdminClient({
     e.preventDefault();
     setPinError('');
     startTransition(async () => {
-      const res = await verifySuperAdminPinAction(pinInput);
+      const res = await verifySuperAdminPinAction(pinInput, gateKey);
       if (res.success) {
+        if (typeof window !== 'undefined' && window.location.search.includes('key=')) {
+          window.history.replaceState({}, '', '/super-admin');
+        }
         const fresh = await fetchSuperAdminOverviewAction();
         setShowrooms(fresh.showrooms);
         setHealth(fresh.health);

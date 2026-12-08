@@ -1,5 +1,6 @@
 'use server';
 
+import crypto from 'crypto';
 import { revalidatePath } from 'next/cache';
 import {
   dbGetAllShowrooms,
@@ -27,7 +28,17 @@ function safeRevalidate(path: string) {
   } catch {}
 }
 
-export async function verifySuperAdminPinAction(pin: string): Promise<{
+function safeEquals(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+export async function verifySuperAdminPinAction(
+  pin: string,
+  gateKey?: string
+): Promise<{
   success: boolean;
   error?: string;
 }> {
@@ -40,8 +51,31 @@ export async function verifySuperAdminPinAction(pin: string): Promise<{
     };
   }
 
-  const expectedPin = (process.env.SUPER_ADMIN_PIN || '7860').trim();
-  if (pin.trim() === expectedPin) {
+  const requiredGateKey = (process.env.SUPER_ADMIN_ACCESS_KEY || '').trim();
+  if (requiredGateKey) {
+    if (!gateKey || !safeEquals(gateKey.trim(), requiredGateKey)) {
+      const fail = recordFailedAttempt(rateKey);
+      return {
+        success: false,
+        error: fail.isLocked
+          ? `Too many invalid attempts. Locked for ${fail.retryAfterSeconds}s.`
+          : 'Unauthorized access key.',
+      };
+    }
+  }
+
+  const configuredPin = (process.env.SUPER_ADMIN_PIN || '').trim();
+  const expectedPin =
+    configuredPin || (process.env.NODE_ENV === 'production' ? '' : '7860');
+
+  if (!expectedPin) {
+    return {
+      success: false,
+      error: 'SUPER_ADMIN_PIN is not configured in Vercel Environment Variables.',
+    };
+  }
+
+  if (safeEquals(pin.trim(), expectedPin)) {
     resetRateLimit(rateKey);
     await setSuperAdminSessionCookie();
     return { success: true };
