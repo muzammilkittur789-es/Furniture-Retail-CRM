@@ -231,11 +231,10 @@ export async function compileDaily10pmClosingReport(showroomInput?: ShowroomConf
 
   const closedQuotes = todayQuotes.filter((q) => q.status === 'closed');
   const pendingQuotesToday = todayQuotes.filter((q) => q.status === 'pending');
+  const allPendingQuotes = quotes.filter((q) => q.status === 'pending');
 
   const todayRevenue = closedQuotes.reduce((acc, q) => acc + (q.final_price || 0), 0);
-  const totalPendingPipeline = quotes
-    .filter((q) => q.status === 'pending')
-    .reduce((acc, q) => acc + (q.final_price || 0), 0);
+  const totalPendingPipeline = allPendingQuotes.reduce((acc, q) => acc + (q.final_price || 0), 0);
 
   const advanceCollected =
     closedQuotes.reduce((acc, q) => acc + (q.advance_deposit || 0), 0) +
@@ -382,8 +381,7 @@ export async function compileDaily10pmClosingReport(showroomInput?: ShowroomConf
 • 💵 *Revenue Closed Today:* ${formatINR(todayRevenue)} (${closedQuotes.length} Deals)
 • 💳 *Advance Tokens Collected:* ${formatINR(advanceCollected)}
 • 🛋️ *Showroom Pieces Sold:* ${totalUnitsSold} ${totalUnitsSold === 1 ? 'Unit' : 'Units'}
-• 📋 *Pending Open Pipeline:* ${formatINR(totalPendingPipeline)}
-• 🧾 *Quotes Active Today:* ${todayQuotes.length} Quotes
+• 🧾 *Quotes Pending:* ${allPendingQuotes.length} ${allPendingQuotes.length === 1 ? 'Quote' : 'Quotes'}
 
 ━━━━━━━━━━━━━━━━━━━━━━
 🛋️ *PIECES CLEARED OFF THE FLOOR TODAY*
