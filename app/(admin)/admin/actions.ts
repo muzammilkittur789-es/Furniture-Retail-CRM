@@ -29,6 +29,7 @@ import {
   dbAssignQuoteToStaff,
   dbGetAllFollowUps,
   dbUpdateFollowUpStatus,
+  dbUpdateShowroomBranding,
   dbSaveShowroomEncryptedVaultKey,
 } from '@/lib/store/db';
 import {
@@ -690,5 +691,42 @@ export async function saveShowroomVaultKeyAction(
   } catch (err: any) {
     console.error('Error saving encrypted vault key:', err);
     return { success: false, error: err?.message || 'Failed to save privacy vault envelope.' };
+  }
+}
+
+export async function updateShowroomBrandingAction(input: {
+  logoUrl?: string | null;
+  signatureUrl?: string | null;
+  signatoryName?: string | null;
+  signatoryTitle?: string | null;
+}): Promise<{ success: boolean; showroom?: any; error?: string }> {
+  try {
+    const showroom = await dbGetShowroomBySlug();
+    const auth = await assertServerAdminSession(showroom.id);
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
+
+    const res = await dbUpdateShowroomBranding(showroom.id, {
+      logo_url: input.logoUrl,
+      signature_url: input.signatureUrl,
+      signatory_name: input.signatoryName?.slice(0, 80) ?? null,
+      signatory_title: input.signatoryTitle?.slice(0, 80) ?? null,
+    });
+
+    if (!res.success) {
+      return { success: false, error: res.error || 'Failed to save showroom branding.' };
+    }
+
+    safeRevalidatePath('/admin');
+    safeRevalidatePath('/admin/branding');
+    safeRevalidatePath('/sales');
+    safeRevalidatePath(`/s/${showroom.slug}`);
+    safeRevalidatePath('/');
+
+    return { success: true, showroom: res.showroom };
+  } catch (err: any) {
+    console.error('Error updating showroom branding:', err);
+    return { success: false, error: err?.message || 'Failed to save showroom branding.' };
   }
 }

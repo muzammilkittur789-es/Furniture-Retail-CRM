@@ -313,9 +313,16 @@ export function SalesFloorClient({
         <div className="max-w-7xl mx-auto px-3.5 sm:px-6 py-2.5 sm:py-3.5 flex items-center justify-between gap-3">
           {/* Brand Logo & Showroom Title (Guaranteed un-truncated on all screen widths) */}
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-800 text-white flex items-center justify-center font-display font-bold text-sm sm:text-base shadow-md shadow-indigo-600/20 border border-indigo-400/30 shrink-0">
-              {showroomCode}
-            </div>
+            {showroom?.logo_url ? (
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-white border border-slate-200 p-1 flex items-center justify-center overflow-hidden shadow-xs shrink-0">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={showroom.logo_url} alt={showroomName} className="w-full h-full object-contain" />
+              </div>
+            ) : (
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-800 text-white flex items-center justify-center font-display font-bold text-sm sm:text-base shadow-md shadow-indigo-600/20 border border-indigo-400/30 shrink-0">
+                {showroomCode}
+              </div>
+            )}
             <div className="min-w-0">
               <h1 className="font-display text-sm sm:text-lg font-bold tracking-tight text-slate-900 leading-tight whitespace-nowrap truncate max-w-[180px] sm:max-w-none">
                 {showroomName.toUpperCase()}

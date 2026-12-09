@@ -60,6 +60,10 @@ export interface ShowroomConfig {
   trial_ends_at: string | null;
   plan_ends_at?: string | null;
   plan_name: string;
+  logo_url?: string | null;
+  signature_url?: string | null;
+  signatory_name?: string | null;
+  signatory_title?: string | null;
   encrypted_vault_key?: string | null;
   vault_salt?: string | null;
   created_at?: string;

@@ -197,6 +197,10 @@ ${showroomName}`;
         showroomName,
         showroomShortCode,
         showroomTagline,
+        showroomLogoUrl: showroom?.logo_url ?? null,
+        showroomSignatureUrl: showroom?.signature_url ?? null,
+        signatoryName: showroom?.signatory_name ?? null,
+        signatoryTitle: showroom?.signatory_title ?? null,
         dateFormatted: new Date().toLocaleDateString('en-IN', {
           day: 'numeric',
           month: 'long',

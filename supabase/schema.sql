@@ -20,7 +20,11 @@ CREATE TABLE IF NOT EXISTS public.showrooms (
   subscription_status TEXT NOT NULL DEFAULT 'trial' CHECK (subscription_status IN ('trial', 'active', 'paused')),
   trial_ends_at TIMESTAMPTZ,
   plan_ends_at TIMESTAMPTZ,
-  plan_name TEXT NOT NULL DEFAULT '14-Day Free Trial',
+  plan_name TEXT NOT NULL DEFAULT '15-Day Free Trial',
+  logo_url TEXT,
+  signature_url TEXT,
+  signatory_name TEXT,
+  signatory_title TEXT DEFAULT 'Authorized Signatory',
   encrypted_vault_key TEXT,
   vault_salt TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -30,6 +34,10 @@ CREATE TABLE IF NOT EXISTS public.showrooms (
 -- Safe idempotent column additions for existing deployments
 ALTER TABLE public.showrooms ADD COLUMN IF NOT EXISTS encrypted_vault_key TEXT;
 ALTER TABLE public.showrooms ADD COLUMN IF NOT EXISTS vault_salt TEXT;
+ALTER TABLE public.showrooms ADD COLUMN IF NOT EXISTS logo_url TEXT;
+ALTER TABLE public.showrooms ADD COLUMN IF NOT EXISTS signature_url TEXT;
+ALTER TABLE public.showrooms ADD COLUMN IF NOT EXISTS signatory_name TEXT;
+ALTER TABLE public.showrooms ADD COLUMN IF NOT EXISTS signatory_title TEXT DEFAULT 'Authorized Signatory';
 
 -- 2. STAFF TABLE (Owner & Salespeople PINs per Showroom - app stores salted scrypt:... hashes)
 CREATE TABLE IF NOT EXISTS public.staff (

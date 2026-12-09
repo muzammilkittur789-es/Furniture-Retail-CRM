@@ -145,6 +145,49 @@ export async function uploadProductImageIfNeeded(
   }
 }
 
+export async function uploadBrandingAssetIfNeeded(
+  dataUrlOrUrl: string | null | undefined,
+  showroomId: string,
+  kind: 'logo' | 'signature'
+): Promise<string | null> {
+  if (!dataUrlOrUrl || !dataUrlOrUrl.trim()) return null;
+  const trimmed = dataUrlOrUrl.trim();
+  if (!trimmed.startsWith('data:image/') || !isSupabaseConfigured()) {
+    return trimmed;
+  }
+
+  try {
+    const match = trimmed.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
+    if (!match) return trimmed;
+
+    const ext = match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase();
+    const buffer = Buffer.from(match[2], 'base64');
+    const fileName = `${showroomId}/branding/${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${ext}`;
+
+    const supabase = createServerClient();
+    const { error } = await supabase.storage
+      .from('furniture-images')
+      .upload(fileName, buffer, {
+        contentType: `image/${match[1]}`,
+        upsert: true,
+      });
+
+    if (error) {
+      console.warn(`Supabase Storage ${kind} upload warning (falling back inline):`, error.message);
+      return trimmed;
+    }
+
+    const { data: publicUrlData } = supabase.storage
+      .from('furniture-images')
+      .getPublicUrl(fileName);
+
+    return publicUrlData?.publicUrl || trimmed;
+  } catch (err) {
+    console.warn(`Error uploading branding ${kind}:`, err);
+    return trimmed;
+  }
+}
+
 /* =====================================================================
  * SHOWROOMS (MULTI-TENANT WORKSPACES & SUBSCRIPTIONS)
  * ===================================================================== */
@@ -543,6 +586,62 @@ export async function dbDeleteShowroomWorkspace(
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to delete showroom.' };
+  }
+}
+
+export async function dbUpdateShowroomBranding(
+  showroomId: string,
+  updates: {
+    logo_url?: string | null;
+    signature_url?: string | null;
+    signatory_name?: string | null;
+    signatory_title?: string | null;
+  }
+): Promise<{ success: boolean; showroom?: ShowroomConfig; error?: string }> {
+  const uploadedLogo =
+    updates.logo_url !== undefined
+      ? await uploadBrandingAssetIfNeeded(updates.logo_url, showroomId, 'logo')
+      : undefined;
+  const uploadedSignature =
+    updates.signature_url !== undefined
+      ? await uploadBrandingAssetIfNeeded(updates.signature_url, showroomId, 'signature')
+      : undefined;
+
+  const cleanUpdates: Partial<ShowroomConfig> = {
+    ...(uploadedLogo !== undefined ? { logo_url: uploadedLogo } : {}),
+    ...(uploadedSignature !== undefined ? { signature_url: uploadedSignature } : {}),
+    ...(updates.signatory_name !== undefined
+      ? { signatory_name: updates.signatory_name?.trim() || null }
+      : {}),
+    ...(updates.signatory_title !== undefined
+      ? { signatory_title: updates.signatory_title?.trim() || null }
+      : {}),
+  };
+
+  const localUpdated = localStore.updateShowroomInStore(showroomId, cleanUpdates);
+
+  if (!isSupabaseConfigured()) {
+    return localUpdated
+      ? { success: true, showroom: localUpdated }
+      : { success: false, error: 'Showroom not found.' };
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { data, error } = await supabase
+      .from('showrooms')
+      .update({
+        ...cleanUpdates,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', showroomId)
+      .select('*')
+      .single();
+
+    if (error) return { success: false, error: error.message };
+    return { success: true, showroom: data as ShowroomConfig };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to update showroom branding.' };
   }
 }
 

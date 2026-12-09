@@ -117,9 +117,20 @@ export function QuoteDocument({ quote, showroom }: QuoteDocumentProps) {
       {/* Top Header - Unified structure for both mobile and desktop */}
       <header className="p-5 sm:p-8 md:p-12 border-b border-slate-100 flex items-center justify-between gap-3 sm:gap-6">
         <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
-          <span className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-800 text-white flex items-center justify-center font-display text-base sm:text-xl font-bold shadow-md shadow-indigo-600/25 shrink-0">
-            {showroomCode}
-          </span>
+          {showroom?.logo_url ? (
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white border border-slate-200 p-1 flex items-center justify-center overflow-hidden shadow-xs shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={showroom.logo_url}
+                alt={`${showroomName} logo`}
+                className="w-full h-full object-contain"
+              />
+            </div>
+          ) : (
+            <span className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-800 text-white flex items-center justify-center font-display text-base sm:text-xl font-bold shadow-md shadow-indigo-600/25 shrink-0">
+              {showroomCode}
+            </span>
+          )}
           <div className="min-w-0">
             <span className="font-display text-base sm:text-2xl tracking-wide font-extrabold text-slate-900 uppercase block truncate">
               {showroomName}
@@ -402,6 +413,35 @@ export function QuoteDocument({ quote, showroom }: QuoteDocumentProps) {
             . Please contact us if you need any assistance.
           </p>
         </div>
+
+        {/* Authorized Showroom Signature Block */}
+        {(showroom?.signature_url || showroom?.signatory_name) && (
+          <div className="w-full flex flex-col items-end pt-2 border-t border-slate-200/70">
+            <div className="text-right space-y-1 min-w-[170px]">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                For {showroomName}
+              </p>
+              {showroom.signature_url && (
+                <div className="h-12 flex items-center justify-end">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={showroom.signature_url}
+                    alt="Authorized Signature"
+                    className="max-h-12 max-w-[160px] object-contain"
+                  />
+                </div>
+              )}
+              <div className="border-t border-slate-300 pt-1">
+                {showroom.signatory_name && (
+                  <p className="text-xs font-bold text-slate-900">{showroom.signatory_name}</p>
+                )}
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  {showroom.signatory_title || 'Authorized Signatory'}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Customer Quick Actions - Instant Booking via WhatsApp & Phone Call */}
         <div className="w-full max-w-md space-y-2.5 no-print">

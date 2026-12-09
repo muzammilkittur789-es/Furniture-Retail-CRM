@@ -1585,6 +1585,53 @@ async function main() {
     await db.dbDeleteShowroomWorkspace(srId);
   });
 
+  await runAsyncTest('Showroom Quote Branding: saves logo/signature and embeds cleanly inside Quote PDF bytes', async () => {
+    const db = await import('../lib/store/db');
+    const pdf = await import('../lib/pdf/quote-pdf');
+
+    // Valid 1x1 transparent PNG data URL
+    const samplePng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+    const brandRes = await db.dbUpdateShowroomBranding(db.DEFAULT_SHOWROOM_ID, {
+      logo_url: samplePng,
+      signature_url: samplePng,
+      signatory_name: 'Muzammil Kittur',
+      signatory_title: 'Proprietor',
+    });
+    assert.strictEqual(brandRes.success, true);
+    assert.strictEqual(brandRes.showroom?.signatory_name, 'Muzammil Kittur');
+    assert.strictEqual(brandRes.showroom?.signatory_title, 'Proprietor');
+
+    const payload = pdf.formatQuoteToPdfPayload(
+      {
+        id: 'quote-brand-001',
+        created_at: new Date().toISOString(),
+        customer_name: 'Ayesha Patel',
+        customer_whatsapp: '9876543210',
+        subtotal: 120000,
+        final_price: 110000,
+        items: [],
+      },
+      brandRes.showroom
+    );
+    assert.strictEqual(payload.showroomLogoUrl, samplePng);
+    assert.strictEqual(payload.showroomSignatureUrl, samplePng);
+    assert.strictEqual(payload.signatoryName, 'Muzammil Kittur');
+
+    const pdfBytes = await pdf.generateQuotePdfBytes(payload);
+    assert.ok(pdfBytes.length > 2000);
+    assert.strictEqual(Buffer.from(pdfBytes.slice(0, 5)).toString('ascii'), '%PDF-');
+
+    // Clean up test branding fields
+    await db.dbUpdateShowroomBranding(db.DEFAULT_SHOWROOM_ID, {
+      logo_url: null,
+      signature_url: null,
+      signatory_name: null,
+      signatory_title: 'Authorized Signatory',
+    });
+  });
+
   console.log('\n===============================================================');
   console.log(`🎉 ALL ${passedTests} OF ${totalTests} COMPREHENSIVE TESTS PASSED WITH 100% SUCCESS!`);
   console.log('===============================================================\n');

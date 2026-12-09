@@ -19,6 +19,7 @@ import {
   ChevronRight,
   ShieldCheck,
   KeyRound,
+  Stamp,
 } from 'lucide-react';
 
 interface AdminShellProps {
@@ -43,6 +44,11 @@ const NAV_ITEMS = [
     name: 'Sales Staff & PINs',
     href: '/admin/staff',
     icon: KeyRound,
+  },
+  {
+    name: 'Quote Branding',
+    href: '/admin/branding',
+    icon: Stamp,
   },
 ];
 
@@ -93,9 +99,16 @@ export function AdminShell({
       {/* 2. Mobile Top Bar */}
       <div className="md:hidden bg-slate-900 text-white border-b border-slate-800 px-4 py-3 flex items-center justify-between sticky top-0 z-40">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white flex items-center justify-center font-display text-xs font-bold shadow-xs">
-            {showroomCode}
-          </div>
+          {showroom?.logo_url ? (
+            <div className="w-8 h-8 rounded-xl bg-white p-0.5 flex items-center justify-center overflow-hidden shadow-xs shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={showroom.logo_url} alt={showroomName} className="w-full h-full object-contain" />
+            </div>
+          ) : (
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white flex items-center justify-center font-display text-xs font-bold shadow-xs">
+              {showroomCode}
+            </div>
+          )}
           <div>
             <span className="font-display font-bold text-white text-sm block leading-none">
               {showroomName}
@@ -133,9 +146,16 @@ export function AdminShell({
           {/* Logo & Mobile Close Button */}
           <div className="flex items-center justify-between pb-5 border-b border-slate-800">
             <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white flex items-center justify-center font-display text-base font-bold shadow-md shadow-indigo-600/30 shrink-0">
-                {showroomCode}
-              </div>
+              {showroom?.logo_url ? (
+                <div className="w-10 h-10 rounded-2xl bg-white p-1 flex items-center justify-center overflow-hidden shadow-md shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={showroom.logo_url} alt={showroomName} className="w-full h-full object-contain" />
+                </div>
+              ) : (
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white flex items-center justify-center font-display text-base font-bold shadow-md shadow-indigo-600/30 shrink-0">
+                  {showroomCode}
+                </div>
+              )}
               <div className="min-w-0">
                 <h1 className="font-display text-base font-bold tracking-wide text-white leading-tight truncate">
                   {showroomName}

@@ -285,9 +285,20 @@ export function QuotePdfModal({ quote, showroom, onClose }: QuotePdfModalProps) 
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b border-slate-100">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-display font-extrabold text-sm shadow-xs">
-                        {showroomShortCode}
-                      </div>
+                      {showroom?.logo_url ? (
+                        <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 p-0.5 flex items-center justify-center overflow-hidden shadow-xs shrink-0">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={showroom.logo_url}
+                            alt={`${showroomName} logo`}
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                      ) : (
+                        <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-display font-extrabold text-sm shadow-xs shrink-0">
+                          {showroomShortCode}
+                        </div>
+                      )}
                       <span className="font-display font-extrabold text-lg sm:text-xl text-slate-900 tracking-tight uppercase">
                         {showroomName}
                       </span>
@@ -455,6 +466,35 @@ export function QuotePdfModal({ quote, showroom, onClose }: QuotePdfModalProps) 
                     )}
                   </div>
                 </div>
+
+                {/* Authorized Signature Block */}
+                {(showroom?.signature_url || showroom?.signatory_name) && (
+                  <div className="pt-3 border-t border-slate-100 flex justify-end">
+                    <div className="text-right space-y-1 min-w-[160px]">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        For {showroomName}
+                      </p>
+                      {showroom.signature_url && (
+                        <div className="h-11 flex items-center justify-end">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={showroom.signature_url}
+                            alt="Authorized Signature"
+                            className="max-h-11 max-w-[150px] object-contain"
+                          />
+                        </div>
+                      )}
+                      <div className="border-t border-slate-300 pt-1">
+                        {showroom.signatory_name && (
+                          <p className="text-xs font-bold text-slate-900">{showroom.signatory_name}</p>
+                        )}
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                          {showroom.signatory_title || 'Authorized Signatory'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* Reassurance & Terms Footer */}
                 <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-500">

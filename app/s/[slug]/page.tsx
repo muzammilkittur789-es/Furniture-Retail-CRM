@@ -37,9 +37,16 @@ export default async function ShowroomSlugEntryPage({
 
       <header className="relative z-10 max-w-6xl w-full mx-auto flex items-center justify-between border-b border-slate-200/80 pb-4 sm:pb-6 gap-3">
         <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
-          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white flex items-center justify-center font-display text-base sm:text-xl font-bold shadow-md shadow-indigo-600/20 shrink-0">
-            {showroom.short_code}
-          </div>
+          {showroom.logo_url ? (
+            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-white border border-slate-200 p-1 flex items-center justify-center overflow-hidden shadow-xs shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={showroom.logo_url} alt={showroom.name} className="w-full h-full object-contain" />
+            </div>
+          ) : (
+            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white flex items-center justify-center font-display text-base sm:text-xl font-bold shadow-md shadow-indigo-600/20 shrink-0">
+              {showroom.short_code}
+            </div>
+          )}
           <div className="min-w-0">
             <span className="font-display text-base sm:text-2xl font-bold tracking-tight text-slate-900 block leading-tight truncate">
               {showroom.name}

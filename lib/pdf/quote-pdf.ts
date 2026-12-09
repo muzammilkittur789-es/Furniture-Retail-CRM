@@ -29,6 +29,10 @@ export interface QuotePdfPayload {
   showroomName?: string;
   showroomShortCode?: string;
   showroomTagline?: string;
+  showroomLogoUrl?: string | null;
+  showroomSignatureUrl?: string | null;
+  signatoryName?: string | null;
+  signatoryTitle?: string | null;
 }
 
 // Official Lucide Indian Rupee SVG vector path
@@ -218,7 +222,7 @@ export async function generateQuotePdfBytes(data: QuotePdfPayload): Promise<Uint
   const pdfDoc = await PDFDocument.create();
 
   // A4 Page Size (595.28 x 841.89 points at 72 DPI)
-  const page = pdfDoc.addPage([595.28, 841.89]);
+  let page = pdfDoc.addPage([595.28, 841.89]);
   const { width, height } = page.getSize();
 
   const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
@@ -226,7 +230,7 @@ export async function generateQuotePdfBytes(data: QuotePdfPayload): Promise<Uint
 
   // Exact Palette matching the Showroom UI
   const colorNavy = rgb(15 / 255, 23 / 255, 42 / 255); // #0F172A
-  const colorIndigo = rgb(67 / 255, 56 / 255, 202 / 255); // #4338CA
+  const colorIndigo = rgb(108 / 255, 60 / 255, 244 / 255); // #6C3CF4
   const colorEmeraldBg = rgb(236 / 255, 253 / 255, 245 / 255); // #ECFDF5
   const colorEmeraldBorder = rgb(167 / 255, 243 / 255, 208 / 255); // #A7F3D0
   const colorEmeraldText = rgb(6 / 255, 95 / 255, 70 / 255); // #065F46
@@ -246,25 +250,50 @@ export async function generateQuotePdfBytes(data: QuotePdfPayload): Promise<Uint
 
   // 1. TOP HEADER: Logo & Showroom Title (Left) + Price Quote Pill & Date (Right)
   const logoSize = 40;
-  page.drawRectangle({
-    x: margin,
-    y: currentY - logoSize + 12,
-    width: logoSize,
-    height: logoSize,
-    color: colorIndigo,
-  });
-
   const showroomName = (data.showroomName || 'Alishan Furnitures').toUpperCase();
   const showroomCode = (data.showroomShortCode || 'AF').slice(0, 3).toUpperCase();
   const showroomSub = (data.showroomTagline || 'FURNITURE SHOWROOM').toUpperCase();
 
-  page.drawText(showroomCode, {
-    x: margin + 10,
-    y: currentY - logoSize + 23,
-    size: 16,
-    font: fontBold,
-    color: colorWhite,
-  });
+  const embeddedLogo = data.showroomLogoUrl
+    ? await fetchAndEmbedImage(pdfDoc, data.showroomLogoUrl)
+    : null;
+
+  if (embeddedLogo) {
+    const scale = Math.min(logoSize / embeddedLogo.width, logoSize / embeddedLogo.height);
+    const drawW = embeddedLogo.width * scale;
+    const drawH = embeddedLogo.height * scale;
+    page.drawRectangle({
+      x: margin,
+      y: currentY - logoSize + 12,
+      width: logoSize,
+      height: logoSize,
+      color: colorWhite,
+      borderColor: colorBorder,
+      borderWidth: 1,
+    });
+    page.drawImage(embeddedLogo, {
+      x: margin + (logoSize - drawW) / 2,
+      y: currentY - logoSize + 12 + (logoSize - drawH) / 2,
+      width: drawW,
+      height: drawH,
+    });
+  } else {
+    page.drawRectangle({
+      x: margin,
+      y: currentY - logoSize + 12,
+      width: logoSize,
+      height: logoSize,
+      color: colorIndigo,
+    });
+
+    page.drawText(showroomCode, {
+      x: margin + 10,
+      y: currentY - logoSize + 23,
+      size: 16,
+      font: fontBold,
+      color: colorWhite,
+    });
+  }
 
   page.drawText(showroomName, {
     x: margin + logoSize + 12,
@@ -845,7 +874,83 @@ export async function generateQuotePdfBytes(data: QuotePdfPayload): Promise<Uint
     }
   );
 
-  currentY -= noticeH + 28;
+  currentY -= noticeH + 22;
+
+  // 6B. AUTHORIZED SHOWROOM SIGNATURE BLOCK (if uploaded/configured in Admin Branding)
+  const embeddedSignature = data.showroomSignatureUrl
+    ? await fetchAndEmbedImage(pdfDoc, data.showroomSignatureUrl)
+    : null;
+  const hasSignatory = Boolean(embeddedSignature || data.signatoryName?.trim());
+
+  if (hasSignatory) {
+    const sigBlockH = 82;
+    if (currentY - sigBlockH - 60 < 35) {
+      page = pdfDoc.addPage([595.28, 841.89]);
+      currentY = height - 55;
+    }
+
+    const sigBoxW = 165;
+    const sigBoxX = width - margin - sigBoxW;
+
+    const forLabel = `For ${data.showroomName || 'Alishan Furnitures'}`;
+    page.drawText(fitTextToWidth(fontBold, forLabel, 8.5, sigBoxW), {
+      x: width - margin - Math.min(sigBoxW, fontBold.widthOfTextAtSize(forLabel, 8.5)),
+      y: currentY - 6,
+      size: 8.5,
+      font: fontBold,
+      color: colorSlate,
+    });
+
+    if (embeddedSignature) {
+      const sigScale = Math.min(130 / embeddedSignature.width, 38 / embeddedSignature.height);
+      const drawW = embeddedSignature.width * sigScale;
+      const drawH = embeddedSignature.height * sigScale;
+      page.drawImage(embeddedSignature, {
+        x: width - margin - drawW - 6,
+        y: currentY - 50 + (38 - drawH) / 2,
+        width: drawW,
+        height: drawH,
+      });
+    }
+
+    page.drawLine({
+      start: { x: sigBoxX, y: currentY - 53 },
+      end: { x: width - margin, y: currentY - 53 },
+      thickness: 0.9,
+      color: rgb(203 / 255, 213 / 255, 225 / 255),
+    });
+
+    let labelY = currentY - 64;
+    if (data.signatoryName && data.signatoryName.trim()) {
+      const sName = data.signatoryName.trim();
+      page.drawText(sName, {
+        x: width - margin - fontBold.widthOfTextAtSize(sName, 8.5),
+        y: labelY,
+        size: 8.5,
+        font: fontBold,
+        color: colorNavy,
+      });
+      labelY -= 11;
+    }
+
+    const sTitle = (data.signatoryTitle?.trim() || 'Authorized Signatory').toUpperCase();
+    page.drawText(sTitle, {
+      x: width - margin - fontBold.widthOfTextAtSize(sTitle, 7),
+      y: labelY,
+      size: 7,
+      font: fontBold,
+      color: colorSlate,
+    });
+
+    currentY -= sigBlockH + 14;
+  } else {
+    currentY -= 6;
+  }
+
+  if (currentY - 55 < 35) {
+    page = pdfDoc.addPage([595.28, 841.89]);
+    currentY = height - 55;
+  }
 
   // 7. FOOTER CARD (Light grey card matching the image)
   const footerH = 50;
@@ -983,5 +1088,9 @@ export function formatQuoteToPdfPayload(
     showroomName: showroom?.name,
     showroomShortCode: showroom?.short_code,
     showroomTagline: showroom?.tagline,
+    showroomLogoUrl: (showroom as any)?.logo_url ?? null,
+    showroomSignatureUrl: (showroom as any)?.signature_url ?? null,
+    signatoryName: (showroom as any)?.signatory_name ?? null,
+    signatoryTitle: (showroom as any)?.signatory_title ?? null,
   };
 }
