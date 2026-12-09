@@ -8,6 +8,7 @@ import {
   fetchSuperAdminOverviewAction,
   createTrialShowroomAction,
   updateShowroomStatusAction,
+  regenerateShowroomSlugAction,
   deleteShowroomAction,
   PlanActionType,
 } from '@/app/super-admin/actions';
@@ -170,7 +171,7 @@ export function SuperAdminClient({
   };
 
   const handleDeleteShowroom = (sr: ShowroomConfig) => {
-    if (sr.slug === 'alishan') return;
+    if (sr.id === 'alishan-showroom-001' || sr.slug === 'alishan') return;
     if (
       typeof window !== 'undefined' &&
       !window.confirm(`Permanently delete showroom workspace "${sr.name}" (/s/${sr.slug})?`)
@@ -184,6 +185,28 @@ export function SuperAdminClient({
         setShowrooms((prev) => prev.filter((item) => item.id !== sr.id));
       } else {
         alert(res.error || 'Could not delete showroom.');
+      }
+    });
+  };
+
+  const handleRotateSlug = (sr: ShowroomConfig) => {
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm(
+        `Generate a new secret link for "${sr.name}"?\n\nOld /s/${sr.slug} bookmarks will stop working, while all furniture stock, staff PINs, and quotes stay 100% preserved.`
+      )
+    ) {
+      return;
+    }
+
+    startTransition(async () => {
+      const res = await regenerateShowroomSlugAction(sr.id);
+      if (res.success && res.showroom) {
+        setShowrooms((prev) =>
+          prev.map((item) => (item.id === sr.id ? res.showroom! : item))
+        );
+      } else {
+        alert(res.error || 'Could not generate new secret link.');
       }
     });
   };
@@ -678,6 +701,17 @@ export function SuperAdminClient({
                     <button
                       type="button"
                       disabled={isPending}
+                      onClick={() => handleRotateSlug(sr)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 text-slate-700 border border-slate-200 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                      title="Generate unguessable secret /s/... link for this showroom"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      <span>Rotate URL</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isPending}
                       onClick={() => handleStatusChange(sr.id, 'trial_7d')}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition cursor-pointer disabled:opacity-50"
                     >
@@ -732,7 +766,7 @@ export function SuperAdminClient({
                       <span>1Y (365d)</span>
                     </button>
 
-                    {sr.slug !== 'alishan' && (
+                    {sr.id !== 'alishan-showroom-001' && sr.slug !== 'alishan' && (
                       <>
                         <button
                           type="button"

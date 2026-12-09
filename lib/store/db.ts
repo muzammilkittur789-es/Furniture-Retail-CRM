@@ -151,12 +151,15 @@ export async function uploadProductImageIfNeeded(
 
 export async function dbGetShowroomBySlug(slug?: string): Promise<ShowroomConfig> {
   const targetSlug = await getActiveShowroomSlug(slug);
-  const localDefault =
-    localStore.getShowroomBySlugFromStore(targetSlug) ||
+  const localMatch =
+    localStore
+      .getAllShowroomsFromStore()
+      .find((s) => s.slug.toLowerCase() === targetSlug) ||
+    localStore.getShowroomByIdFromStore(DEFAULT_SHOWROOM_ID) ||
     localStore.getShowroomBySlugFromStore(DEFAULT_SHOWROOM_SLUG)!;
 
   if (!isSupabaseConfigured()) {
-    return localDefault;
+    return localMatch;
   }
 
   try {
@@ -171,20 +174,18 @@ export async function dbGetShowroomBySlug(slug?: string): Promise<ShowroomConfig
       return data as ShowroomConfig;
     }
 
-    // Fallback to flagship alishan row if requested slug wasn't found
-    if (targetSlug !== DEFAULT_SHOWROOM_SLUG) {
-      const { data: fallbackRow } = await supabase
-        .from('showrooms')
-        .select('*')
-        .eq('slug', DEFAULT_SHOWROOM_SLUG)
-        .maybeSingle();
-      if (fallbackRow) return fallbackRow as ShowroomConfig;
-    }
+    // Fallback to flagship workspace row by immutable ID if requested slug wasn't found
+    const { data: fallbackRow } = await supabase
+      .from('showrooms')
+      .select('*')
+      .eq('id', DEFAULT_SHOWROOM_ID)
+      .maybeSingle();
+    if (fallbackRow) return fallbackRow as ShowroomConfig;
   } catch (err) {
     console.warn('Supabase dbGetShowroomBySlug fallback:', err);
   }
 
-  return localDefault;
+  return localMatch;
 }
 
 /**
@@ -449,6 +450,61 @@ export async function dbUpdateShowroomSubscription(
     return { success: true, showroom: data as ShowroomConfig };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to update subscription.' };
+  }
+}
+
+export async function dbUpdateShowroomSlug(
+  showroomId: string,
+  newSlug: string
+): Promise<{ success: boolean; showroom?: ShowroomConfig; error?: string }> {
+  const cleanSlug = (newSlug || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+
+  if (cleanSlug.length < 4) {
+    return { success: false, error: 'Invalid showroom URL slug.' };
+  }
+
+  const allLocal = localStore.getAllShowroomsFromStore();
+  if (allLocal.some((s) => s.slug.toLowerCase() === cleanSlug && s.id !== showroomId)) {
+    return { success: false, error: 'Generated URL slug collided. Please retry.' };
+  }
+
+  if (!isSupabaseConfigured()) {
+    const updated = localStore.updateShowroomInStore(showroomId, { slug: cleanSlug });
+    return updated
+      ? { success: true, showroom: updated }
+      : { success: false, error: 'Showroom not found.' };
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { data: collision } = await supabase
+      .from('showrooms')
+      .select('id')
+      .eq('slug', cleanSlug)
+      .neq('id', showroomId)
+      .maybeSingle();
+
+    if (collision) {
+      return { success: false, error: 'Generated URL slug collided. Please retry.' };
+    }
+
+    const { data, error } = await supabase
+      .from('showrooms')
+      .update({ slug: cleanSlug, updated_at: new Date().toISOString() })
+      .eq('id', showroomId)
+      .select('*')
+      .single();
+
+    if (error) return { success: false, error: error.message };
+    localStore.updateShowroomInStore(showroomId, { slug: cleanSlug });
+    return { success: true, showroom: data as ShowroomConfig };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to rotate showroom URL.' };
   }
 }
 

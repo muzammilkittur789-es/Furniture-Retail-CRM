@@ -1560,6 +1560,31 @@ async function main() {
     assert.strictEqual(guessed, null);
   });
 
+  await runAsyncTest('Rotating existing showroom slug keeps all data intact and blocks old plain URL', async () => {
+    const db = await import('../lib/store/db');
+    const created = await db.dbCreateTrialShowroom({
+      name: 'Legacy Plains Showroom',
+      slug: 'legacy-plains',
+      owner_name: 'Tariq Ahmed',
+      phone: '9822334455',
+      owner_pin: '3344',
+      seedStarterCatalog: true,
+    });
+    assert.strictEqual(created.success, true);
+    const srId = created.showroom!.id;
+
+    const rotated = await db.dbUpdateShowroomSlug(srId, 'legacy-plains-9x4k2m');
+    assert.strictEqual(rotated.success, true);
+    assert.strictEqual(rotated.showroom!.slug, 'legacy-plains-9x4k2m');
+
+    // Old guessable link now returns null (404), new secret link resolves, all 4 products stay linked
+    assert.strictEqual(await db.dbFindShowroomByExactSlug('legacy-plains'), null);
+    assert.ok(await db.dbFindShowroomByExactSlug('legacy-plains-9x4k2m'));
+    assert.strictEqual((await db.dbGetAllProducts(srId)).length, 4);
+
+    await db.dbDeleteShowroomWorkspace(srId);
+  });
+
   console.log('\n===============================================================');
   console.log(`🎉 ALL ${passedTests} OF ${totalTests} COMPREHENSIVE TESTS PASSED WITH 100% SUCCESS!`);
   console.log('===============================================================\n');

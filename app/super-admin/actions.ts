@@ -4,8 +4,10 @@ import crypto from 'crypto';
 import { revalidatePath } from 'next/cache';
 import {
   dbGetAllShowrooms,
+  dbGetShowroomById,
   dbCreateTrialShowroom,
   dbUpdateShowroomSubscription,
+  dbUpdateShowroomSlug,
   dbDeleteShowroomWorkspace,
   dbTestSupabaseHealth,
 } from '@/lib/store/db';
@@ -258,6 +260,40 @@ export async function updateShowroomStatusAction(
   if (res.success) {
     safeRevalidate('/super-admin');
     safeRevalidate('/');
+  }
+  return res;
+}
+
+export async function regenerateShowroomSlugAction(
+  showroomId: string
+): Promise<{ success: boolean; showroom?: ShowroomConfig; error?: string }> {
+  const auth = await assertServerSuperAdminSession();
+  if (!auth.ok) {
+    return { success: false, error: auth.error };
+  }
+
+  const target = await dbGetShowroomById(showroomId);
+  if (!target || target.id !== showroomId) {
+    return { success: false, error: 'Showroom not found.' };
+  }
+
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const randBytes = crypto.randomBytes(6);
+  let suffix = '';
+  for (let i = 0; i < randBytes.length; i++) {
+    suffix += chars[randBytes[i] % chars.length];
+  }
+
+  // Strip any previous 6-char random suffix before appending a fresh secret code
+  const strippedBase = target.slug
+    .replace(/-[a-z0-9]{6}$/, '')
+    .slice(0, 22)
+    .replace(/-+$/, '');
+  const nextSlug = `${strippedBase || 'showroom'}-${suffix}`;
+
+  const res = await dbUpdateShowroomSlug(showroomId, nextSlug);
+  if (res.success) {
+    safeRevalidate('/super-admin');
   }
   return res;
 }
