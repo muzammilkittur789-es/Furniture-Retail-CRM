@@ -645,195 +645,215 @@ export function SuperAdminClient({
 
           <div className="grid grid-cols-1 gap-4">
             {statsAndFilteredShowrooms.filtered.map(({ sr, isPaid, isPaused, isExpired, daysLeft, isExpiringSoon, expiryDateFormatted }) => {
-              const daysLabel =
-                daysLeft === null
-                  ? 'Lifetime Plan (No Expiry)'
-                  : isExpired
-                  ? `0 days left — EXPIRED${expiryDateFormatted ? ` (Ended ${expiryDateFormatted})` : ''}`
-                  : `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left${
-                      expiryDateFormatted ? ` (Expires ${expiryDateFormatted})` : ''
-                    }`;
+              const countdownText = isPaused
+                ? 'Paused (Access Locked)'
+                : daysLeft === null
+                ? 'Lifetime Plan • Unlimited'
+                : isExpired
+                ? `0 days left — EXPIRED${expiryDateFormatted ? ` (${expiryDateFormatted})` : ''}`
+                : `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left${
+                    expiryDateFormatted ? ` • Ends ${expiryDateFormatted}` : ''
+                  }`;
 
               return (
                 <div
                   key={sr.id}
-                  className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                  className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs hover:shadow-md hover:border-slate-300/80 transition-all space-y-4"
                 >
-                  <div className="space-y-1.5 min-w-0">
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                      <span className="w-8 h-8 rounded-xl bg-indigo-600 text-white font-display font-bold text-xs flex items-center justify-center shrink-0">
+                  {/* Top Row: Showroom Identity + Status Countdown & Quick URL Tools */}
+                  <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                    {/* Left: Brand Avatar, Name, Encryption Badge & Metadata */}
+                    <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                      <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-700 text-white font-display font-extrabold text-sm flex items-center justify-center shrink-0 shadow-xs">
                         {sr.short_code}
                       </span>
-                      <h3 className="font-display font-extrabold text-base sm:text-lg text-slate-900">
-                        {sr.name}
-                      </h3>
-                      <span
-                        className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
-                          isPaused || isExpired
-                            ? 'bg-rose-50 text-rose-700 border-rose-200'
-                            : isPaid
-                            ? isExpiringSoon
-                              ? 'bg-rose-50 text-rose-700 border-rose-200'
-                              : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                            : isExpiringSoon
-                            ? 'bg-rose-50 text-rose-700 border-rose-200'
-                            : 'bg-amber-50 text-amber-800 border-amber-200'
-                        }`}
-                      >
-                        {isPaused
-                          ? 'Paused'
-                          : isPaid
-                          ? `Paid • ${sr.plan_name || 'Active Plan'}`
-                          : `Trial • ${sr.plan_name || 'Free Trial'}`}
-                      </span>
 
-                      <span
-                        className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border inline-flex items-center gap-1 ${
-                          isPaused || isExpired
-                            ? 'bg-rose-600 text-white border-rose-600'
-                            : isExpiringSoon
-                            ? 'bg-amber-500 text-white border-amber-500 animate-pulse'
-                            : 'bg-slate-900 text-white border-slate-900'
-                        }`}
-                      >
-                        <Clock className="w-3 h-3" />
-                        <span>{isPaused ? 'Access Locked (Paused)' : daysLabel}</span>
-                      </span>
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="font-display font-extrabold text-base sm:text-lg text-slate-900 leading-snug">
+                            {sr.name}
+                          </h3>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1 shrink-0">
+                            <ShieldCheck className="w-3 h-3" />
+                            <span>DB Encrypted</span>
+                          </span>
+                        </div>
 
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
-                        <ShieldCheck className="w-3 h-3" />
-                        <span>DB Encrypted</span>
-                      </span>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-600">
+                          <span>
+                            Owner: <strong className="text-slate-800">{sr.owner_name}</strong>
+                          </span>
+                          <span className="text-slate-300">•</span>
+                          <span className="font-mono text-slate-600">+91 {sr.phone}</span>
+                          <span className="text-slate-300">•</span>
+                          <code className="px-2 py-0.5 rounded-lg bg-slate-100 text-indigo-700 font-mono text-[11px] font-semibold break-all">
+                            /s/{sr.slug}
+                          </code>
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="text-xs text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span>Owner: <strong className="text-slate-700">{sr.owner_name}</strong></span>
-                      <span>•</span>
-                      <span className="font-mono">+91 {sr.phone}</span>
-                      <span>•</span>
-                      <span className="font-mono text-indigo-700 font-semibold">/s/{sr.slug}</span>
+                    {/* Right: Subscription Plan + Days Remaining + Workspace Link Actions */}
+                    <div className="flex flex-col sm:flex-row lg:flex-col lg:items-end justify-between gap-2.5 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+                        <span
+                          className={`text-[11px] font-bold px-3 py-1 rounded-xl border ${
+                            isPaused || isExpired
+                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                              : isPaid
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                          }`}
+                        >
+                          {isPaused
+                            ? 'Paused'
+                            : isPaid
+                            ? sr.plan_name || 'Paid Plan'
+                            : sr.plan_name || 'Free Trial'}
+                        </span>
+
+                        <span
+                          className={`text-[11px] font-extrabold px-3 py-1 rounded-xl inline-flex items-center gap-1.5 ${
+                            isPaused || isExpired
+                              ? 'bg-rose-600 text-white'
+                              : isExpiringSoon
+                              ? 'bg-amber-500 text-white animate-pulse'
+                              : 'bg-slate-900 text-white'
+                          }`}
+                        >
+                          <Clock className="w-3 h-3 shrink-0" />
+                          <span>{countdownText}</span>
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyLink(sr.slug, sr.id)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
+                        >
+                          {copiedId === sr.id ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-emerald-600" />
+                              <span>Copied!</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              <span>Copy Link</span>
+                            </>
+                          )}
+                        </button>
+
+                        <a
+                          href={`/s/${sr.slug}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold border border-indigo-200 transition"
+                        >
+                          <span>Open</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => handleRotateSlug(sr)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 text-slate-700 border border-slate-200 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                          title="Generate unguessable secret /s/... link for this showroom"
+                        >
+                          <RefreshCw className="w-3 h-3" />
+                          <span>Rotate URL</span>
+                        </button>
+
+                        {sr.id !== 'alishan-showroom-001' && sr.slug !== 'alishan' && (
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => handleDeleteShowroom(sr)}
+                            className="inline-flex items-center justify-center p-1.5 rounded-xl bg-slate-100 hover:bg-rose-600 hover:text-white text-slate-500 transition cursor-pointer disabled:opacity-50"
+                            title="Delete Test / Cancelled Showroom"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
 
-                  {/* Quick Actions: Trial -> Paid / Copy Link */}
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleCopyLink(sr.slug, sr.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
-                    >
-                      {copiedId === sr.id ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Copied Link!</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3.5 h-3.5" />
-                          <span>Copy Link</span>
-                        </>
-                      )}
-                    </button>
+                  {/* Bottom Row: Organized Subscription Plan Switcher */}
+                  <div className="pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+                        Set / Renew Plan:
+                      </span>
 
-                    <a
-                      href={`/s/${sr.slug}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold border border-indigo-200 transition"
-                    >
-                      <span>Open</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => handleStatusChange(sr.id, 'trial_7d')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                      >
+                        <span>7d Trial</span>
+                      </button>
 
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onClick={() => handleRotateSlug(sr)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 text-slate-700 border border-slate-200 text-xs font-bold transition cursor-pointer disabled:opacity-50"
-                      title="Generate unguessable secret /s/... link for this showroom"
-                    >
-                      <RefreshCw className="w-3 h-3" />
-                      <span>Rotate URL</span>
-                    </button>
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => handleStatusChange(sr.id, 'trial_14d')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-100/80 hover:bg-amber-200 text-amber-950 border border-amber-200 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                      >
+                        <span>14d Trial</span>
+                      </button>
 
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onClick={() => handleStatusChange(sr.id, 'trial_7d')}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition cursor-pointer disabled:opacity-50"
-                    >
-                      <Clock className="w-3 h-3" />
-                      <span>7d Trial</span>
-                    </button>
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => handleStatusChange(sr.id, 'activate_30d')}
+                        className="inline-flex items-center px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                      >
+                        1M (30d)
+                      </button>
 
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onClick={() => handleStatusChange(sr.id, 'trial_14d')}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold transition cursor-pointer disabled:opacity-50"
-                    >
-                      <Clock className="w-3 h-3" />
-                      <span>14d Trial</span>
-                    </button>
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => handleStatusChange(sr.id, 'activate_90d')}
+                        className="inline-flex items-center px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                      >
+                        3M (90d)
+                      </button>
 
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onClick={() => handleStatusChange(sr.id, 'activate_30d')}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
-                    >
-                      <span>1M (30d)</span>
-                    </button>
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => handleStatusChange(sr.id, 'activate_180d')}
+                        className="inline-flex items-center px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                      >
+                        6M (180d)
+                      </button>
 
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onClick={() => handleStatusChange(sr.id, 'activate_90d')}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
-                    >
-                      <span>3M (90d)</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onClick={() => handleStatusChange(sr.id, 'activate_180d')}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
-                    >
-                      <span>6M (180d)</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onClick={() => handleStatusChange(sr.id, 'activate_365d')}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
-                    >
-                      <ShieldCheck className="w-3 h-3" />
-                      <span>1Y (365d)</span>
-                    </button>
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => handleStatusChange(sr.id, 'activate_365d')}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                      >
+                        <ShieldCheck className="w-3 h-3" />
+                        <span>1Y (365d)</span>
+                      </button>
+                    </div>
 
                     {sr.id !== 'alishan-showroom-001' && sr.slug !== 'alishan' && (
-                      <>
-                        <button
-                          type="button"
-                          disabled={isPending}
-                          onClick={() => handleStatusChange(sr.id, 'pause')}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition cursor-pointer disabled:opacity-50"
-                        >
-                          <PauseCircle className="w-3.5 h-3.5" />
-                          <span>Pause</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isPending}
-                          onClick={() => handleDeleteShowroom(sr)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-600 hover:text-white text-slate-600 text-xs font-bold transition cursor-pointer disabled:opacity-50"
-                          title="Delete Test / Cancelled Showroom"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => handleStatusChange(sr.id, 'pause')}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition cursor-pointer disabled:opacity-50 ml-auto"
+                      >
+                        <PauseCircle className="w-3.5 h-3.5" />
+                        <span>Pause</span>
+                      </button>
                     )}
                   </div>
                 </div>
