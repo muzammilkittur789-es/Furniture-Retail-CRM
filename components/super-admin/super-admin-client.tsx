@@ -70,6 +70,7 @@ export function SuperAdminClient({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'trial' | 'attention'>('all');
+  const [sortByExpiry, setSortByExpiry] = useState(true);
   const [slugSecretSuffix, setSlugSecretSuffix] = useState(() => generateRandomSlugToken());
 
   function generateRandomSlugToken(): string {
@@ -224,27 +225,41 @@ export function SuperAdminClient({
       const isExpired = msLeft !== null && msLeft <= 0;
       const daysLeft = msLeft !== null ? Math.max(0, Math.ceil(msLeft / (24 * 60 * 60 * 1000))) : null;
       const isExpiringSoon = !isExpired && daysLeft !== null && daysLeft <= 3;
+      const expiryDateFormatted = activeEndIso
+        ? new Date(activeEndIso).toLocaleDateString('en-IN', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          })
+        : null;
 
       if (isPaused || isExpired || isExpiringSoon) attentionCount += 1;
       if (isPaid && !isPaused) paidCount += 1;
       else if (sr.subscription_status === 'trial') trialCount += 1;
 
-      return { sr, isPaid, isPaused, isExpired, daysLeft, isExpiringSoon };
+      return { sr, isPaid, isPaused, isExpired, daysLeft, isExpiringSoon, expiryDateFormatted, msLeft };
     });
 
     const q = searchQuery.trim().toLowerCase();
-    const filtered = enriched.filter(({ sr, isPaid, isPaused, isExpired, isExpiringSoon }) => {
-      if (statusFilter === 'paid' && (!isPaid || isPaused)) return false;
-      if (statusFilter === 'trial' && sr.subscription_status !== 'trial') return false;
-      if (statusFilter === 'attention' && !(isPaused || isExpired || isExpiringSoon)) return false;
-      if (!q) return true;
-      return (
-        sr.name.toLowerCase().includes(q) ||
-        sr.slug.toLowerCase().includes(q) ||
-        sr.owner_name.toLowerCase().includes(q) ||
-        sr.phone.toLowerCase().includes(q)
-      );
-    });
+    const filtered = enriched
+      .filter(({ sr, isPaid, isPaused, isExpired, isExpiringSoon }) => {
+        if (statusFilter === 'paid' && (!isPaid || isPaused)) return false;
+        if (statusFilter === 'trial' && sr.subscription_status !== 'trial') return false;
+        if (statusFilter === 'attention' && !(isPaused || isExpired || isExpiringSoon)) return false;
+        if (!q) return true;
+        return (
+          sr.name.toLowerCase().includes(q) ||
+          sr.slug.toLowerCase().includes(q) ||
+          sr.owner_name.toLowerCase().includes(q) ||
+          sr.phone.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        if (!sortByExpiry) return 0;
+        const scoreA = a.isPaused ? -1 : a.msLeft ?? Number.MAX_SAFE_INTEGER;
+        const scoreB = b.isPaused ? -1 : b.msLeft ?? Number.MAX_SAFE_INTEGER;
+        return scoreA - scoreB;
+      });
 
     return {
       totalCount: showrooms.length,
@@ -253,7 +268,7 @@ export function SuperAdminClient({
       attentionCount,
       filtered,
     };
-  }, [showrooms, searchQuery, statusFilter]);
+  }, [showrooms, searchQuery, statusFilter, sortByExpiry]);
 
   const handleStatusChange = (showroomId: string, action: PlanActionType) => {
     startTransition(async () => {
@@ -603,20 +618,42 @@ export function SuperAdminClient({
               Showrooms ({statsAndFilteredShowrooms.filtered.length}
               {statusFilter !== 'all' || searchQuery ? ` of ${showrooms.length}` : ''})
             </h2>
-            <div className="relative w-full sm:w-72">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search name, /slug, owner, phone..."
-                className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:border-indigo-600"
-              />
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <button
+                type="button"
+                onClick={() => setSortByExpiry((v) => !v)}
+                className={`px-3 py-2 rounded-xl border text-xs font-bold transition cursor-pointer shrink-0 ${
+                  sortByExpiry
+                    ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
+                    : 'bg-white border-slate-200 text-slate-600'
+                }`}
+              >
+                {sortByExpiry ? 'Sorted: Expiring Soonest' : 'Sort: Default Order'}
+              </button>
+              <div className="relative flex-1 sm:w-72">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search name, /slug, owner, phone..."
+                  className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:border-indigo-600"
+                />
+              </div>
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4">
-            {statsAndFilteredShowrooms.filtered.map(({ sr, isPaid, isPaused, isExpired, daysLeft, isExpiringSoon }) => {
+            {statsAndFilteredShowrooms.filtered.map(({ sr, isPaid, isPaused, isExpired, daysLeft, isExpiringSoon, expiryDateFormatted }) => {
+              const daysLabel =
+                daysLeft === null
+                  ? 'Lifetime Plan (No Expiry)'
+                  : isExpired
+                  ? `0 days left — EXPIRED${expiryDateFormatted ? ` (Ended ${expiryDateFormatted})` : ''}`
+                  : `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left${
+                      expiryDateFormatted ? ` (Expires ${expiryDateFormatted})` : ''
+                    }`;
+
               return (
                 <div
                   key={sr.id}
@@ -645,14 +682,24 @@ export function SuperAdminClient({
                       >
                         {isPaused
                           ? 'Paused'
-                          : isExpired
-                          ? isPaid
-                            ? `Plan Expired • ${sr.plan_name}`
-                            : 'Trial Expired'
                           : isPaid
-                          ? `Paid • ${sr.plan_name}${daysLeft !== null ? ` (${daysLeft}d left)` : ''}`
-                          : `Trial • ${daysLeft ?? 14}d remaining`}
+                          ? `Paid • ${sr.plan_name || 'Active Plan'}`
+                          : `Trial • ${sr.plan_name || 'Free Trial'}`}
                       </span>
+
+                      <span
+                        className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border inline-flex items-center gap-1 ${
+                          isPaused || isExpired
+                            ? 'bg-rose-600 text-white border-rose-600'
+                            : isExpiringSoon
+                            ? 'bg-amber-500 text-white border-amber-500 animate-pulse'
+                            : 'bg-slate-900 text-white border-slate-900'
+                        }`}
+                      >
+                        <Clock className="w-3 h-3" />
+                        <span>{isPaused ? 'Access Locked (Paused)' : daysLabel}</span>
+                      </span>
+
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
                         <ShieldCheck className="w-3 h-3" />
                         <span>DB Encrypted</span>
