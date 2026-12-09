@@ -28,6 +28,7 @@ import {
   RefreshCw,
   Search,
   Trash2,
+  X,
 } from 'lucide-react';
 
 interface SuperAdminClientProps {
@@ -71,7 +72,15 @@ export function SuperAdminClient({
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'trial' | 'attention'>('all');
   const [sortByExpiry, setSortByExpiry] = useState(true);
+  const [cloudNotice, setCloudNotice] = useState<string | null>(null);
   const [slugSecretSuffix, setSlugSecretSuffix] = useState(() => generateRandomSlugToken());
+
+  const showCloudNotice = (msg: string) => {
+    setCloudNotice(msg);
+    setTimeout(() => {
+      setCloudNotice((curr) => (curr === msg ? null : curr));
+    }, 6000);
+  };
 
   function generateRandomSlugToken(): string {
     const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -111,6 +120,11 @@ export function SuperAdminClient({
       const fresh = await fetchSuperAdminOverviewAction();
       setShowrooms(fresh.showrooms);
       setHealth(fresh.health);
+      if (fresh.health.tablesReady) {
+        showCloudNotice(
+          `Supabase Cloud Connected (${fresh.health.showroomCount} showroom workspaces saved permanently)`
+        );
+      }
     });
   };
 
@@ -155,7 +169,14 @@ export function SuperAdminClient({
       });
 
       if (res.success && res.showroom) {
+        const nextCount = showrooms.length + 1;
         setShowrooms((prev) => [...prev, res.showroom!]);
+        setHealth((prev) => ({ ...prev, showroomCount: nextCount }));
+        if (health.tablesReady) {
+          showCloudNotice(
+            `Supabase Cloud Connected (${nextCount} showroom workspaces saved permanently)`
+          );
+        }
         setFormMsg({
           type: 'ok',
           text: `Workspace created for "${res.showroom.name}" (${res.showroom.plan_name})! Share link: /s/${res.showroom.slug} (Owner PIN: ${ownerPin})`,
@@ -345,7 +366,7 @@ export function SuperAdminClient({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900 text-white rounded-3xl p-6 shadow-xl">
           <div>
             <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-indigo-400 font-bold block">
-              ShowroomOS Multi-Tenant Control
+              Furniture OS Multi-Tenant Control
             </span>
             <h1 className="text-2xl sm:text-3xl font-display font-extrabold mt-0.5">
               Client Trials &amp; Subscriptions
@@ -381,36 +402,41 @@ export function SuperAdminClient({
           </div>
         </div>
 
-        {/* Supabase Connection Status Card */}
-        <div
-          className={`rounded-2xl p-4 border flex items-start gap-3 ${
-            health.tablesReady
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-              : 'bg-amber-50 border-amber-300 text-amber-950'
-          }`}
-        >
-          {health.tablesReady ? (
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-          ) : (
-            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-          )}
-          <div className="text-xs space-y-1">
-            <div className="font-bold flex items-center gap-2">
-              <Database className="w-3.5 h-3.5" />
-              <span>
-                {health.tablesReady
-                  ? `Supabase Cloud Connected (${health.showroomCount} showroom workspaces saved permanently)`
-                  : 'Supabase Setup Incomplete — Currently Running in Local Fallback Mode'}
-              </span>
+        {/* Ephemeral Supabase Sync Notification Toast (appears after adding client or manual status refresh) */}
+        {cloudNotice && (
+          <div className="fixed top-4 right-4 z-50 max-w-md rounded-2xl p-3.5 pr-4 border bg-emerald-50 border-emerald-200 text-emerald-950 shadow-xl flex items-center gap-3 animate-in fade-in slide-in-from-top-2 duration-200">
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+            <div className="text-xs font-bold flex items-center gap-2 min-w-0">
+              <Database className="w-3.5 h-3.5 shrink-0" />
+              <span>{cloudNotice}</span>
             </div>
-            {!health.tablesReady && (
+            <button
+              type="button"
+              onClick={() => setCloudNotice(null)}
+              className="p-1 rounded-lg hover:bg-emerald-100 text-emerald-700 transition cursor-pointer shrink-0"
+              aria-label="Dismiss notification"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Only show permanent banner if Supabase is disconnected / misconfigured */}
+        {!health.tablesReady && (
+          <div className="rounded-2xl p-4 border flex items-start gap-3 bg-amber-50 border-amber-300 text-amber-950">
+            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="text-xs space-y-1">
+              <div className="font-bold flex items-center gap-2">
+                <Database className="w-3.5 h-3.5" />
+                <span>Supabase Setup Incomplete — Currently Running in Local Fallback Mode</span>
+              </div>
               <p className="text-amber-900 leading-relaxed">
                 {health.error}{' '}
                 Make sure you have: (1) Pasted your secret <code className="font-mono bg-amber-100 px-1 rounded">SUPABASE_SERVICE_ROLE_KEY</code> in <code className="font-mono bg-amber-100 px-1 rounded">.env.local</code> (and Vercel), and (2) Run <code className="font-mono bg-amber-100 px-1 rounded">supabase/schema.sql</code> in Supabase SQL Editor.
               </p>
-            )}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Create New Branded Trial Showroom */}
         <form
