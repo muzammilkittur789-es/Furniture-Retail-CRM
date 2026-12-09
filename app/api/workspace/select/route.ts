@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { SHOWROOM_COOKIE_NAME } from '@/lib/store/db';
+import { SHOWROOM_COOKIE_NAME, dbFindShowroomByExactSlug } from '@/lib/store/db';
 import { ADMIN_SESSION_COOKIE, SALES_SESSION_COOKIE } from '@/lib/security/session';
 
 export async function GET(request: NextRequest) {
   const slug = request.nextUrl.searchParams.get('slug') || 'alishan';
   const cleanSlug = slug.trim().toLowerCase() || 'alishan';
+
+  const validShowroom = await dbFindShowroomByExactSlug(cleanSlug);
+  if (!validShowroom) {
+    return NextResponse.json({ success: false, error: 'Showroom workspace not found.' }, { status: 404 });
+  }
+
   const redirectTarget = request.nextUrl.searchParams.get('redirect');
   const safeRedirect =
     redirectTarget && redirectTarget.startsWith('/') && !redirectTarget.startsWith('//')

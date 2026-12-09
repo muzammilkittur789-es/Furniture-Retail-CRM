@@ -1550,6 +1550,16 @@ async function main() {
     }
   });
 
+  await runAsyncTest('Exact showroom slug lookup blocks URL guessing (returns null for unknown slugs)', async () => {
+    const db = await import('../lib/store/db');
+    const valid = await db.dbFindShowroomByExactSlug('alishan');
+    assert.ok(valid);
+    assert.strictEqual(valid!.slug, 'alishan');
+
+    const guessed = await db.dbFindShowroomByExactSlug('nonexistent-competitor-showroom');
+    assert.strictEqual(guessed, null);
+  });
+
   console.log('\n===============================================================');
   console.log(`🎉 ALL ${passedTests} OF ${totalTests} COMPREHENSIVE TESTS PASSED WITH 100% SUCCESS!`);
   console.log('===============================================================\n');

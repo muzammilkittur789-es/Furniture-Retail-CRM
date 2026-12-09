@@ -69,6 +69,20 @@ export function SuperAdminClient({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'trial' | 'attention'>('all');
+  const [slugSecretSuffix, setSlugSecretSuffix] = useState(() => generateRandomSlugToken());
+
+  function generateRandomSlugToken(): string {
+    const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+    let out = '';
+    if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+      const arr = new Uint8Array(6);
+      window.crypto.getRandomValues(arr);
+      for (let i = 0; i < arr.length; i++) out += chars[arr[i] % chars.length];
+      return out;
+    }
+    for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
 
   const handleUnlock = (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,12 +114,12 @@ export function SuperAdminClient({
 
   const handleNameChange = (val: string) => {
     setName(val);
-    const autoSlug = val
+    const baseSlug = val
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '')
-      .slice(0, 24);
-    setSlug(autoSlug);
+      .slice(0, 22);
+    setSlug(baseSlug ? `${baseSlug}-${slugSecretSuffix}` : '');
   };
 
   const handleCreateTrial = (e: React.FormEvent) => {
@@ -146,6 +160,7 @@ export function SuperAdminClient({
         });
         setName('');
         setSlug('');
+        setSlugSecretSuffix(generateRandomSlugToken());
         setOwnerName('');
         setPhone('');
       } else {

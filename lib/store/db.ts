@@ -187,6 +187,44 @@ export async function dbGetShowroomBySlug(slug?: string): Promise<ShowroomConfig
   return localDefault;
 }
 
+/**
+ * Strict exact-match lookup by URL slug (never falls back to default showcase).
+ * Used by /s/[slug] and /api/workspace/select so unknown/guessed URLs return 404.
+ */
+export async function dbFindShowroomByExactSlug(slug: string): Promise<ShowroomConfig | null> {
+  const clean = (slug || '').trim().toLowerCase();
+  if (!clean) return null;
+
+  if (!isSupabaseConfigured()) {
+    return (
+      localStore
+        .getAllShowroomsFromStore()
+        .find((s) => s.slug.toLowerCase() === clean) || null
+    );
+  }
+
+  try {
+    const supabase = createServerClient();
+    const { data, error } = await supabase
+      .from('showrooms')
+      .select('*')
+      .eq('slug', clean)
+      .maybeSingle();
+
+    if (!error && data) {
+      return data as ShowroomConfig;
+    }
+    return null;
+  } catch (err) {
+    console.warn('Supabase dbFindShowroomByExactSlug error:', err);
+    return (
+      localStore
+        .getAllShowroomsFromStore()
+        .find((s) => s.slug.toLowerCase() === clean) || null
+    );
+  }
+}
+
 export async function dbGetShowroomById(showroomId?: string): Promise<ShowroomConfig> {
   const targetId = showroomId || DEFAULT_SHOWROOM_ID;
   const localMatch =

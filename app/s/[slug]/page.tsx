@@ -1,5 +1,6 @@
 import { Tablet, LayoutDashboard, ArrowRight, Sparkles, Clock } from 'lucide-react';
-import { dbGetShowroomBySlug, evaluateShowroomAccess } from '@/lib/store/db';
+import { notFound } from 'next/navigation';
+import { dbFindShowroomByExactSlug, evaluateShowroomAccess } from '@/lib/store/db';
 import { SubscriptionLockScreen } from '@/components/common/subscription-lock-screen';
 import { SubscriptionExpiryBanner } from '@/components/common/subscription-expiry-banner';
 import { WorkspaceCookieSync } from '@/components/common/workspace-cookie-sync';
@@ -12,7 +13,10 @@ export default async function ShowroomSlugEntryPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const showroom = await dbGetShowroomBySlug(slug);
+  const showroom = await dbFindShowroomByExactSlug(slug);
+  if (!showroom) {
+    notFound();
+  }
   const access = evaluateShowroomAccess(showroom);
 
   if (!access.isAllowed) {
