@@ -63,8 +63,8 @@ export function SuperAdminClient({
   const [phone, setPhone] = useState('');
   const [ownerPin, setOwnerPin] = useState('1234');
   const [selectedPlan, setSelectedPlan] = useState<
-    Exclude<PlanActionType, 'pause' | 'extend_trial_14d'>
-  >('trial_14d');
+    Exclude<PlanActionType, 'pause' | 'extend_trial_15d'>
+  >('trial_15d');
   const [seedCatalog, setSeedCatalog] = useState(true);
   const [formMsg, setFormMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -133,9 +133,9 @@ export function SuperAdminClient({
       return;
     }
 
-    const planDaysMap: Record<Exclude<PlanActionType, 'pause' | 'extend_trial_14d'>, number> = {
+    const planDaysMap: Record<Exclude<PlanActionType, 'pause' | 'extend_trial_15d'>, number> = {
       trial_7d: 7,
-      trial_14d: 14,
+      trial_15d: 15,
       activate_30d: 30,
       activate_90d: 90,
       activate_180d: 180,
@@ -510,13 +510,13 @@ export function SuperAdminClient({
                 value={selectedPlan}
                 onChange={(e) =>
                   setSelectedPlan(
-                    e.target.value as Exclude<PlanActionType, 'pause' | 'extend_trial_14d'>
+                    e.target.value as Exclude<PlanActionType, 'pause' | 'extend_trial_15d'>
                   )
                 }
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-indigo-600"
               >
                 <option value="trial_7d">7 Days Trial</option>
-                <option value="trial_14d">14 Days Trial</option>
+                <option value="trial_15d">15 Days Trial</option>
                 <option value="activate_30d">1 Month (30 Days)</option>
                 <option value="activate_90d">3 Months (90 Days)</option>
                 <option value="activate_180d">6 Months (180 Days)</option>
@@ -800,10 +800,10 @@ export function SuperAdminClient({
                       <button
                         type="button"
                         disabled={isPending}
-                        onClick={() => handleStatusChange(sr.id, 'trial_14d')}
+                        onClick={() => handleStatusChange(sr.id, 'trial_15d')}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-100/80 hover:bg-amber-200 text-amber-950 border border-amber-200 text-xs font-bold transition cursor-pointer disabled:opacity-50"
                       >
-                        <span>14d Trial</span>
+                        <span>15d Trial</span>
                       </button>
 
                       <button

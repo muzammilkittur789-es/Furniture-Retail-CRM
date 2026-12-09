@@ -121,12 +121,12 @@ export async function fetchSuperAdminOverviewAction(): Promise<{
 
 export type PlanActionType =
   | 'trial_7d'
-  | 'trial_14d'
+  | 'trial_15d'
   | 'activate_30d'
   | 'activate_90d'
   | 'activate_180d'
   | 'activate_365d'
-  | 'extend_trial_14d'
+  | 'extend_trial_15d'
   | 'pause';
 
 export async function createTrialShowroomAction(input: {
@@ -136,7 +136,7 @@ export async function createTrialShowroomAction(input: {
   phone: string;
   ownerPin: string;
   trialDays: number;
-  planType?: Exclude<PlanActionType, 'pause' | 'extend_trial_14d'>;
+  planType?: Exclude<PlanActionType, 'pause' | 'extend_trial_15d'>;
   address?: string;
   encryptedVaultKey?: string | null;
   vaultSalt?: string | null;
@@ -148,17 +148,17 @@ export async function createTrialShowroomAction(input: {
   }
 
   let status: SubscriptionStatus = 'trial';
-  let durationDays = input.trialDays || 14;
+  let durationDays = input.trialDays || 15;
   let planName: string | undefined;
 
   if (input.planType === 'trial_7d') {
     status = 'trial';
     durationDays = 7;
     planName = '7-Day Free Trial';
-  } else if (input.planType === 'trial_14d') {
+  } else if (input.planType === 'trial_15d') {
     status = 'trial';
-    durationDays = 14;
-    planName = '14-Day Free Trial';
+    durationDays = 15;
+    planName = '15-Day Free Trial';
   } else if (input.planType === 'activate_30d') {
     status = 'active';
     durationDays = 30;
@@ -225,10 +225,10 @@ export async function updateShowroomStatusAction(
     status = 'trial';
     trialEndsAt = new Date(now + 7 * dayMs).toISOString();
     planName = '7-Day Free Trial';
-  } else if (actionType === 'trial_14d' || actionType === 'extend_trial_14d') {
+  } else if (actionType === 'trial_15d' || actionType === 'extend_trial_15d') {
     status = 'trial';
-    trialEndsAt = new Date(now + 14 * dayMs).toISOString();
-    planName = '14-Day Free Trial';
+    trialEndsAt = new Date(now + 15 * dayMs).toISOString();
+    planName = '15-Day Free Trial';
   } else if (actionType === 'activate_30d') {
     status = 'active';
     planEndsAt = new Date(now + 30 * dayMs).toISOString();

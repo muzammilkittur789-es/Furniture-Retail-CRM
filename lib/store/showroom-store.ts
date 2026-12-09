@@ -2556,7 +2556,7 @@ export function createShowroomInStore(input: {
       : input.name.trim().slice(0, 2).toUpperCase()) ||
     'SR';
 
-  const durationDays = Math.max(1, Math.min(365, input.trial_days ?? 14));
+  const durationDays = Math.max(1, Math.min(365, input.trial_days ?? 15));
   const status: SubscriptionStatus = input.subscription_status || 'trial';
   const endDateIso = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
   const trialEndsAt = status === 'trial' ? endDateIso : null;

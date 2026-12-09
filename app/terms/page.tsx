@@ -53,7 +53,7 @@ export default function TermsOfServicePage() {
             2. Workspace Trials, Subscription Plans &amp; Access Lockout
           </h2>
           <p>
-            Showroom workspaces may be provisioned on a <strong>7-day or 14-day Free Trial</strong> or
+            Showroom workspaces may be provisioned on a <strong>7-day or 15-day Free Trial</strong> or
             activated on <strong>1-Month (30 days), 3-Month (90 days), 6-Month (180 days), or 1-Year (365 days)</strong>{' '}
             subscription plans. Advance renewal reminders appear automatically starting 3 days before
             expiry. If a trial or paid term expires or is paused without renewal, dashboard and sales
