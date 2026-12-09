@@ -5,6 +5,7 @@ import {
   dbGetAllProducts,
   dbGetAllShowrooms,
   dbGetShowroomBySlug,
+  evaluateShowroomAccess,
 } from '@/lib/store/db';
 import type { ShowroomConfig } from '@/lib/types/database';
 import { formatINR } from '@/lib/utils';
@@ -210,6 +211,7 @@ export async function compileDaily10pmClosingReport(showroomInput?: ShowroomConf
     day: 'numeric',
     month: 'short',
     year: 'numeric',
+    timeZone: 'Asia/Kolkata',
   });
 
   const [quotes, followUps, staff, products] = await Promise.all([
@@ -368,8 +370,8 @@ export async function compileDaily10pmClosingReport(showroomInput?: ShowroomConf
   }
 
   const appBaseUrl =
-    process.env.NEXT_PUBLIC_APP_URL || 'https://alishan-furnitures01.vercel.app';
-  const adminUrl = `${appBaseUrl}/admin`;
+    (process.env.NEXT_PUBLIC_APP_URL || 'https://wisemantech.vercel.app').replace(/\/$/, '');
+  const adminUrl = `${appBaseUrl}/s/${showroom.slug}`;
   const showroomTitle = showroom.name || 'Alishan Furnitures';
 
   const message = `🏛️ *${showroomTitle} - Daily Closing Report*
@@ -445,7 +447,7 @@ export async function dispatchDaily10pmWhatsAppReport(
   }
 
   const allShowrooms = await dbGetAllShowrooms();
-  const activeShowrooms = allShowrooms.filter((s) => s.subscription_status !== 'paused');
+  const activeShowrooms = allShowrooms.filter((s) => evaluateShowroomAccess(s).isAllowed);
   const queue = activeShowrooms.length > 0 ? activeShowrooms : [await dbGetShowroomBySlug()];
 
   let primaryResult: TwilioSendResult = { success: true, simulated: true };

@@ -5,7 +5,6 @@ import Image from 'next/image';
 import { formatINR, extractValidIndianPhone, isWalkInSaleRecord } from '@/lib/utils';
 import { PendingQuotesTable, PendingQuoteRow } from './pending-quotes-table';
 import { ExportReportModal } from './export-report-modal';
-import { Daily10pmReportModal } from './daily-10pm-report-modal';
 import type { StaffMember, QuoteStatus, DiscountType, ShowroomConfig } from '@/lib/types/database';
 import { LiveClock } from '@/components/common/live-clock';
 import {
@@ -212,13 +211,6 @@ export function AdminDashboardClient({
         {/* Time Filter Segmented Tabs, Download PDF Button & Live Clock */}
         <div className="flex flex-col sm:items-end gap-2.5">
           <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
-            <Daily10pmReportModal
-              quotes={quotes}
-              showroom={showroom}
-              totalPendingAmount={pendingAmount}
-              totalPendingCount={pendingQuotes.length}
-              todayClosedAmount={revenue}
-            />
             <button
               type="button"
               onClick={() => setIsExportModalOpen(true)}
