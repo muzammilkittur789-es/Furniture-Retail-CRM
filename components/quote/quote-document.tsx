@@ -160,42 +160,56 @@ export function QuoteDocument({ quote, showroom }: QuoteDocumentProps) {
         </div>
       </header>
 
-      {/* Sales Person Info & Customer Greeting */}
-      <div className="px-5 sm:px-8 md:px-12 py-3 sm:py-4 bg-slate-50 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <UserCheck className="w-4 h-4 text-indigo-600 shrink-0" />
-          <span className="text-xs text-slate-500 font-medium">Attended by:</span>
-          <span className="text-xs font-display font-bold text-slate-900">
-            {quote.staff?.name || 'Showroom Staff'}
+      {/* Structured 2-Column Client & Quotation Details Panel */}
+      <div className="px-5 sm:px-8 md:px-12 py-4 bg-slate-50/90 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-6">
+        <div className="space-y-0.5">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+            Prepared For
           </span>
+          <p className="text-sm font-display font-bold text-slate-900">
+            {quote.customer_name && !isZkEncrypted(quote.customer_name)
+              ? quote.customer_name
+              : 'Showroom Walk-in Client'}
+          </p>
+          <p className="text-[11px] text-slate-500">
+            {quote.customer_whatsapp &&
+            !isZkEncrypted(quote.customer_whatsapp) &&
+            quote.customer_whatsapp.replace(/\D/g, '').length >= 10
+              ? `WhatsApp: ••••${quote.customer_whatsapp.replace(/\D/g, '').slice(-4)}`
+              : 'Walk-in Showroom Consultation'}
+          </p>
         </div>
-        {quote.customer_name && (
-          <div className="text-xs text-slate-700 font-medium">
-            Prepared for:{' '}
-            <span className="font-bold text-slate-900">
-              {isZkEncrypted(quote.customer_name) ? 'Valued Customer' : quote.customer_name}
+
+        <div className="sm:text-right flex sm:flex-col justify-between sm:justify-start gap-2 sm:gap-1 border-t sm:border-t-0 pt-2.5 sm:pt-0 border-slate-200/60">
+          <div className="flex sm:justify-end items-center gap-1.5 text-xs">
+            <UserCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+            <span className="text-slate-500">Sales Advisor:</span>
+            <span className="font-display font-bold text-slate-900">
+              {quote.staff?.name || 'Showroom Staff'}
             </span>
           </div>
-        )}
-        <div className="text-xs font-mono font-medium text-slate-400">
-          Ref: #{shortRef}
+          <div className="text-[11px] text-slate-500">
+            Valid Until:{' '}
+            <span className="font-mono font-bold text-indigo-700">{validUntilFormatted}</span>
+          </div>
         </div>
       </div>
 
-      {/* Body: Item List - Unified row layout with thumbnail + details on left and price on right */}
+      {/* Body: Structured Item Schedule */}
       <section className="p-5 sm:p-8 md:p-12">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-5 sm:mb-6">
-          Selected Items ({quote.items.length})
-        </h2>
+        <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-100/90 border border-slate-200/90 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-600 mb-3">
+          <span>Selected Items ({quote.items.length}) &amp; Specifications</span>
+          <span>Amount</span>
+        </div>
 
-        <div className="divide-y divide-slate-100">
+        <div className="border border-slate-200/80 rounded-2xl divide-y divide-slate-100 bg-white overflow-hidden">
           {quote.items.map((item) => {
             const qty = item.quantity && item.quantity > 1 ? item.quantity : 1;
             const lineTotal = Number(item.price_at_time) * qty;
             return (
               <div
                 key={item.id}
-                className="py-4 sm:py-6 first:pt-0 last:pb-0 flex items-center justify-between gap-3 sm:gap-5 break-inside-avoid"
+                className="p-3.5 sm:p-5 flex items-center justify-between gap-3 sm:gap-5 break-inside-avoid"
               >
                 <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
                   {/* Thumbnail */}
@@ -332,7 +346,7 @@ export function QuoteDocument({ quote, showroom }: QuoteDocumentProps) {
                   </span>
                 </div>
                 <p className="text-[11px] sm:text-xs text-emerald-900 leading-relaxed font-medium">
-                  Thank you for choosing Alishan Furnitures. Your order is confirmed and our showroom team is preparing your pieces for dispatch and white-glove installation.
+                  Thank you for choosing {showroomName}. Your order is confirmed and our showroom team is preparing your pieces for dispatch and white-glove installation.
                 </p>
               </div>
             </div>
@@ -371,6 +385,35 @@ export function QuoteDocument({ quote, showroom }: QuoteDocumentProps) {
             </div>
           )}
         </div>
+
+        {/* Authorized Showroom Signature Block (Inside main white sheet above footer) */}
+        {(showroom?.signature_url || showroom?.signatory_name) && (
+          <div className="mt-8 pt-6 border-t border-slate-100 flex justify-end">
+            <div className="text-right space-y-1.5 min-w-[190px]">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                For {showroomName}
+              </p>
+              {showroom.signature_url && (
+                <div className="h-12 flex items-center justify-end">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={showroom.signature_url}
+                    alt="Authorized Signature"
+                    className="max-h-12 max-w-[160px] object-contain"
+                  />
+                </div>
+              )}
+              <div className="border-t border-slate-300 pt-1.5">
+                {showroom.signatory_name && (
+                  <p className="text-xs font-bold text-slate-900">{showroom.signatory_name}</p>
+                )}
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  {showroom.signatory_title || 'Authorized Signatory'}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Footer & Actions */}
@@ -413,35 +456,6 @@ export function QuoteDocument({ quote, showroom }: QuoteDocumentProps) {
             . Please contact us if you need any assistance.
           </p>
         </div>
-
-        {/* Authorized Showroom Signature Block */}
-        {(showroom?.signature_url || showroom?.signatory_name) && (
-          <div className="w-full flex flex-col items-end pt-2 border-t border-slate-200/70">
-            <div className="text-right space-y-1 min-w-[170px]">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                For {showroomName}
-              </p>
-              {showroom.signature_url && (
-                <div className="h-12 flex items-center justify-end">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={showroom.signature_url}
-                    alt="Authorized Signature"
-                    className="max-h-12 max-w-[160px] object-contain"
-                  />
-                </div>
-              )}
-              <div className="border-t border-slate-300 pt-1">
-                {showroom.signatory_name && (
-                  <p className="text-xs font-bold text-slate-900">{showroom.signatory_name}</p>
-                )}
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                  {showroom.signatory_title || 'Authorized Signatory'}
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* Customer Quick Actions - Instant Booking via WhatsApp & Phone Call */}
         <div className="w-full max-w-md space-y-2.5 no-print">
