@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useTransition } from 'react';
+import React, { useEffect, useState, useRef, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { ShowroomConfig } from '@/lib/types/database';
 import { updateShowroomBrandingAction } from '@/app/(admin)/admin/actions';
@@ -77,15 +77,27 @@ function exportTrimmedSignatureFromCanvas(source: HTMLCanvasElement): string {
 export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [isSavingAction, setIsSavingAction] = useState(false);
 
   const [logoUrl, setLogoUrl] = useState<string | null>(showroom.logo_url || null);
   const [signatureUrl, setSignatureUrl] = useState<string | null>(showroom.signature_url || null);
+  const [sessionOriginalLogo, setSessionOriginalLogo] = useState<string | null>(null);
+  const [sessionOriginalSignature, setSessionOriginalSignature] = useState<string | null>(null);
   const [signatoryName, setSignatoryName] = useState<string>(
     showroom.signatory_name ?? showroom.owner_name ?? ''
   );
   const [signatoryTitle, setSignatoryTitle] = useState<string>(
     showroom.signatory_title ?? 'Authorized Signatory'
   );
+
+  const busy = isPending || isSavingAction;
+
+  useEffect(() => {
+    if (!isSavingAction) {
+      setLogoUrl(showroom.logo_url || null);
+      setSignatureUrl(showroom.signature_url || null);
+    }
+  }, [showroom.logo_url, showroom.signature_url, isSavingAction]);
 
   const [sigMode, setSigMode] = useState<'draw' | 'upload'>('draw');
   const [hasDrawnInk, setHasDrawnInk] = useState(false);
@@ -162,6 +174,7 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
     setHasDrawnInk(false);
     setDrawnConfirmed(false);
     setPendingDrawnConfirm(null);
+    setSessionOriginalSignature(null);
     setSignatureUrl(null);
   };
 
@@ -171,6 +184,7 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
     setFeedback(null);
     try {
       const dataUrl = await readFileAsDataUrl(file);
+      setSessionOriginalLogo(dataUrl);
       setCropSession({ mode: 'logo', src: dataUrl });
     } catch (err: any) {
       setFeedback({ type: 'err', text: err?.message || 'Failed to read logo image.' });
@@ -184,6 +198,7 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
     setFeedback(null);
     try {
       const dataUrl = await readFileAsDataUrl(file);
+      setSessionOriginalSignature(dataUrl);
       setCropSession({ mode: 'signature', src: dataUrl });
     } catch (err: any) {
       setFeedback({ type: 'err', text: err?.message || 'Failed to read signature image.' });
@@ -191,45 +206,52 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
     e.target.value = '';
   };
 
-  const commitBrandingSave = (
+  const commitBrandingSave = async (
     nextSignatureUrl: string | null,
     nextLogoUrl: string | null = logoUrl,
     customOkMessage?: string
-  ) => {
+  ): Promise<{ success: boolean; error?: string }> => {
     setFeedback(null);
-    startTransition(async () => {
-      try {
-        const res = await updateShowroomBrandingAction({
-          logoUrl: nextLogoUrl,
-          signatureUrl: nextSignatureUrl,
-          signatoryName,
-          signatoryTitle,
-        });
+    setIsSavingAction(true);
+    try {
+      const res = await updateShowroomBrandingAction({
+        logoUrl: nextLogoUrl,
+        signatureUrl: nextSignatureUrl,
+        signatoryName,
+        signatoryTitle,
+      });
 
-        if (res.success) {
-          if (res.showroom?.logo_url !== undefined) setLogoUrl(res.showroom.logo_url);
-          if (res.showroom?.signature_url !== undefined) setSignatureUrl(res.showroom.signature_url);
-          setDrawnConfirmed(true);
-          setPendingDrawnConfirm(null);
-          setFeedback({
-            type: 'ok',
-            text:
-              customOkMessage ||
-              'Showroom Logo & Quote Signature saved! All future quote PDFs and customer quote links now use this branding.',
-          });
-          router.refresh();
-        } else {
-          setPendingDrawnConfirm(null);
-          setFeedback({ type: 'err', text: res.error || 'Could not save branding settings.' });
-        }
-      } catch (err: any) {
+      if (res.success) {
+        setLogoUrl(res.showroom?.logo_url !== undefined ? res.showroom.logo_url : nextLogoUrl);
+        setSignatureUrl(
+          res.showroom?.signature_url !== undefined ? res.showroom.signature_url : nextSignatureUrl
+        );
+        setDrawnConfirmed(true);
         setPendingDrawnConfirm(null);
         setFeedback({
-          type: 'err',
-          text: err?.message || 'Upload failed or timed out. Please try cropping again.',
+          type: 'ok',
+          text:
+            customOkMessage ||
+            'Showroom Logo & Quote Signature saved! All future quote PDFs and customer quote links now use this branding.',
         });
+        startTransition(() => {
+          router.refresh();
+        });
+        return { success: true };
+      } else {
+        const errMsg = res.error || 'Could not save branding settings.';
+        setPendingDrawnConfirm(null);
+        setFeedback({ type: 'err', text: errMsg });
+        return { success: false, error: errMsg };
       }
-    });
+    } catch (err: any) {
+      const errMsg = err?.message || 'Upload failed or timed out. Please try cropping again.';
+      setPendingDrawnConfirm(null);
+      setFeedback({ type: 'err', text: errMsg });
+      return { success: false, error: errMsg };
+    } finally {
+      setIsSavingAction(false);
+    }
   };
 
   const handleOpenDrawnConfirmation = () => {
@@ -267,11 +289,11 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
         <button
           type="button"
           onClick={handleSaveBranding}
-          disabled={isPending}
+          disabled={busy}
           className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold shadow-brand transition cursor-pointer shrink-0"
         >
           <Sparkles className="w-4 h-4" />
-          <span>{isPending ? 'Saving Branding...' : 'Save Logo & Signature'}</span>
+          <span>{busy ? 'Saving Branding...' : 'Save Logo & Signature'}</span>
         </button>
       </div>
 
@@ -312,8 +334,12 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
             {logoUrl && (
               <button
                 type="button"
-                onClick={() => setLogoUrl(null)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 text-[11px] font-semibold whitespace-nowrap shrink-0 transition cursor-pointer focus:outline-none"
+                disabled={busy}
+                onClick={() => {
+                  setSessionOriginalLogo(null);
+                  setLogoUrl(null);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 disabled:opacity-50 text-rose-700 border border-rose-200/80 text-[11px] font-semibold whitespace-nowrap shrink-0 transition cursor-pointer focus:outline-none"
               >
                 <Trash2 className="w-3.5 h-3.5 shrink-0" />
                 <span>Remove</span>
@@ -322,10 +348,10 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-5 p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80">
-            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border border-slate-200 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border border-slate-200 bg-white flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
               {logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={logoUrl} alt={`${showroom.name} logo`} className="w-full h-full object-cover" />
+                <img key={logoUrl} src={logoUrl} alt={`${showroom.name} logo`} className="w-full h-full object-contain" />
               ) : (
                 <div className="w-full h-full bg-indigo-600 text-white font-display font-bold text-2xl flex items-center justify-center">
                   {showroom.short_code}
@@ -349,8 +375,8 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
                 {logoUrl && (
                   <button
                     type="button"
-                    disabled={isPending}
-                    onClick={() => setCropSession({ mode: 'logo', src: logoUrl })}
+                    disabled={busy}
+                    onClick={() => setCropSession({ mode: 'logo', src: sessionOriginalLogo || logoUrl })}
                     className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 disabled:opacity-50 text-slate-700 border border-slate-200 text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer focus:outline-none"
                   >
                     <Crop className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
@@ -504,17 +530,20 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
                 {signatureUrl && (
                   <button
                     type="button"
-                    onClick={() => setCropSession({ mode: 'signature', src: signatureUrl })}
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold whitespace-nowrap transition cursor-pointer focus:outline-none"
+                    disabled={busy}
+                    onClick={() =>
+                      setCropSession({ mode: 'signature', src: sessionOriginalSignature || signatureUrl })
+                    }
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 disabled:opacity-50 text-slate-700 border border-slate-200 text-xs font-semibold whitespace-nowrap transition cursor-pointer focus:outline-none"
                   >
                     <Crop className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                    <span>Crop &amp; Clean</span>
+                    <span>Crop Signature</span>
                   </button>
                 )}
               </div>
 
               <p className="text-[11px] text-slate-500">
-                Includes cropping &amp; white-paper background removal for phone photos.
+                Includes interactive cropping &amp; rotation before saving.
               </p>
             </div>
           )}
@@ -570,9 +599,9 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 pb-4 border-b border-slate-100">
               <div className="flex items-center gap-3 min-w-0 flex-1">
                 {logoUrl ? (
-                  <div className="w-12 h-12 rounded-xl border border-slate-200/90 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
+                  <div className="w-12 h-12 rounded-xl border border-slate-200/90 bg-white flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={logoUrl} alt="Preview Logo" className="w-full h-full object-cover" />
+                    <img key={logoUrl} src={logoUrl} alt="Preview Logo" className="w-full h-full object-contain" />
                   </div>
                 ) : (
                   <span className="w-12 h-12 rounded-xl bg-indigo-600 text-white font-display font-bold text-base flex items-center justify-center shrink-0">
@@ -662,7 +691,7 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
       {pendingDrawnConfirm && (
         <div
           className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => !isPending && setPendingDrawnConfirm(null)}
+          onClick={() => !busy && setPendingDrawnConfirm(null)}
         >
           <div
             className="max-w-md w-full bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 space-y-5"
@@ -682,7 +711,7 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
               </div>
               <button
                 type="button"
-                disabled={isPending}
+                disabled={busy}
                 onClick={() => setPendingDrawnConfirm(null)}
                 className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer disabled:opacity-50"
                 aria-label="Cancel signature upload"
@@ -716,7 +745,7 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
             <div className="flex items-center justify-end gap-2.5">
               <button
                 type="button"
-                disabled={isPending}
+                disabled={busy}
                 onClick={() => setPendingDrawnConfirm(null)}
                 className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition cursor-pointer disabled:opacity-50"
               >
@@ -724,45 +753,48 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
               </button>
               <button
                 type="button"
-                disabled={isPending}
+                disabled={busy}
                 onClick={() => commitBrandingSave(pendingDrawnConfirm)}
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>{isPending ? 'Uploading...' : 'Confirm & Upload'}</span>
+                <span>{busy ? 'Uploading...' : 'Confirm & Upload'}</span>
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Interactive Crop & Signature Clean Modal */}
+      {/* Interactive Crop Modal */}
       {cropSession && (
         <ImageCropModal
           imageSrc={cropSession.src}
           mode={cropSession.mode}
-          onCancel={() => setCropSession(null)}
-          onApply={(croppedPng) => {
+          onCancel={() => !busy && setCropSession(null)}
+          onApply={async (croppedDataUrl) => {
             const currentMode = cropSession.mode;
-            setCropSession(null);
-            if (currentMode === 'logo') {
-              setLogoUrl(croppedPng);
-              commitBrandingSave(
-                signatureUrl,
-                croppedPng,
-                'Showroom Logo cropped and saved! All future quote PDFs and headers now use the updated logo.'
-              );
-            } else {
-              setSignatureUrl(croppedPng);
-              hasDrawnInkRef.current = false;
-              setHasDrawnInk(false);
-              setDrawnConfirmed(true);
-              commitBrandingSave(
-                croppedPng,
-                logoUrl,
-                'Authorized Signature cropped and saved! All future quote PDFs and links now use this signature.'
-              );
+            const res =
+              currentMode === 'logo'
+                ? await commitBrandingSave(
+                    signatureUrl,
+                    croppedDataUrl,
+                    'Showroom Logo cropped and saved! All future quote PDFs and headers now use the updated logo.'
+                  )
+                : await commitBrandingSave(
+                    croppedDataUrl,
+                    logoUrl,
+                    'Authorized Signature cropped and saved! All future quote PDFs and links now use this signature.'
+                  );
+
+            if (res.success) {
+              if (currentMode === 'signature') {
+                hasDrawnInkRef.current = false;
+                setHasDrawnInk(false);
+                setDrawnConfirmed(true);
+              }
+              setCropSession(null);
             }
+            return res;
           }}
         />
       )}

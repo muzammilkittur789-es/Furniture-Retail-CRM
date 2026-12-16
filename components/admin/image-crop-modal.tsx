@@ -2,13 +2,12 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   Crop,
-  Eraser,
   Loader2,
   RotateCcw,
   RotateCw,
-  Sparkles,
   X,
 } from 'lucide-react';
 
@@ -16,7 +15,9 @@ export interface ImageCropModalProps {
   imageSrc: string;
   mode: 'logo' | 'signature';
   onCancel: () => void;
-  onApply: (croppedPngDataUrl: string) => void;
+  onApply: (
+    croppedDataUrl: string
+  ) => Promise<{ success: boolean; error?: string } | void> | { success: boolean; error?: string } | void;
 }
 
 interface CropRect {
@@ -41,53 +42,22 @@ const ASPECT_PRESETS: Record<'logo' | 'signature', { label: string; ratio: numbe
   ],
 };
 
-/**
- * Strips light paper / off-white backgrounds while boosting dark ink for crisp transparent signatures.
- */
-function applyPaperCleanup(ctx: CanvasRenderingContext2D, w: number, h: number) {
-  const imgData = ctx.getImageData(0, 0, w, h);
-  const d = imgData.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const a = d[i + 3];
-    if (a === 0) continue;
-    const r = d[i];
-    const g = d[i + 1];
-    const b = d[i + 2];
-    const max = Math.max(r, g, b);
-    const min = Math.min(r, g, b);
-    const chroma = max - min;
-    const luma = 0.299 * r + 0.587 * g + 0.114 * b;
-
-    if (luma > 165 && chroma < 42) {
-      d[i + 3] = 0;
-    } else if (luma > 135 && chroma < 35) {
-      const fade = Math.max(0, Math.min(1, (165 - luma) / 30));
-      d[i + 3] = Math.round(a * fade);
-      d[i] = Math.round(r * 0.65);
-      d[i + 1] = Math.round(g * 0.65);
-      d[i + 2] = Math.round(b * 0.72);
-    } else if (luma < 120) {
-      d[i] = Math.max(0, Math.round(r * 0.75));
-      d[i + 1] = Math.max(0, Math.round(g * 0.75));
-      d[i + 2] = Math.max(0, Math.round(b * 0.82));
-    }
-  }
-  ctx.putImageData(imgData, 0, 0);
-}
-
 function buildCenteredAspectCrop(
   imgW: number,
   imgH: number,
   ratio: number | null
 ): CropRect {
   if (!ratio) {
-    return { x: 0.08, y: 0.08, w: 0.84, h: 0.84 };
+    return { x: 0, y: 0, w: 1, h: 1 };
   }
   const imgRatio = imgW / Math.max(1, imgH);
-  let w = 0.82;
+  if (Math.abs(imgRatio - ratio) < 0.02) {
+    return { x: 0, y: 0, w: 1, h: 1 };
+  }
+  let w = 0.94;
   let h = (w * imgRatio) / ratio;
-  if (h > 0.84) {
-    h = 0.84;
+  if (h > 0.94) {
+    h = 0.94;
     w = (h * ratio) / imgRatio;
   }
   return {
@@ -107,9 +77,10 @@ export function ImageCropModal({
   const presets = ASPECT_PRESETS[mode];
   const [lockedRatio, setLockedRatio] = useState<number | null>(null);
   const [rotationDeg, setRotationDeg] = useState<number>(0);
-  const [cleanPaper, setCleanPaper] = useState<boolean>(mode === 'signature');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string>('');
+  const [isApplying, setIsApplying] = useState<boolean>(false);
+  const [applyError, setApplyError] = useState<string>('');
 
   // Working rotated image & dimensions (cached offscreen canvas so export is instantaneous & CORS-clean)
   const [workImage, setWorkImage] = useState<{
@@ -119,8 +90,10 @@ export function ImageCropModal({
   } | null>(null);
   const workCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const rawImgRef = useRef<HTMLImageElement | null>(null);
+  const lockedRatioRef = useRef<number | null>(null);
+  const workImageRef = useRef<{ width: number; height: number } | null>(null);
 
-  const [crop, setCrop] = useState<CropRect>({ x: 0.08, y: 0.08, w: 0.84, h: 0.84 });
+  const [crop, setCrop] = useState<CropRect>({ x: 0, y: 0, w: 1, h: 1 });
   const containerRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{
     active: boolean;
@@ -159,6 +132,8 @@ export function ImageCropModal({
     ctx.drawImage(img, -img.width / 2, -img.height / 2);
     ctx.restore();
 
+    lockedRatioRef.current = nextLockedRatio;
+    workImageRef.current = { width: w, height: h };
     workCanvasRef.current = canvas;
     setWorkImage({
       src: canvas.toDataURL('image/png'),
@@ -223,46 +198,35 @@ export function ImageCropModal({
 
   const handleSelectPreset = (ratio: number | null) => {
     setLockedRatio(ratio);
+    lockedRatioRef.current = ratio;
     if (workImage) {
       setCrop(buildCenteredAspectCrop(workImage.width, workImage.height, ratio));
     }
   };
 
   const handleRotate = () => {
-    if (!rawImgRef.current) return;
+    if (!rawImgRef.current || isApplying) return;
     const nextDeg = (rotationDeg + 90) % 360;
     setRotationDeg(nextDeg);
     rebuildRotatedWorkCanvas(rawImgRef.current, nextDeg, lockedRatio);
   };
 
   const handleReset = () => {
-    if (!rawImgRef.current) return;
+    if (!rawImgRef.current || isApplying) return;
     setRotationDeg(0);
     setLockedRatio(null);
+    lockedRatioRef.current = null;
     rebuildRotatedWorkCanvas(rawImgRef.current, 0, null);
   };
 
-  const beginDrag = (e: React.PointerEvent, handle: DragHandle) => {
-    e.preventDefault();
-    e.stopPropagation();
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    dragRef.current = {
-      active: true,
-      handle,
-      startX: e.clientX,
-      startY: e.clientY,
-      startCrop: { ...crop },
-    };
-  };
-
-  const onDragMove = (e: React.PointerEvent) => {
+  const updateDragFromClientPoint = (clientX: number, clientY: number) => {
     const drag = dragRef.current;
     const container = containerRef.current;
     if (!drag?.active || !container) return;
 
     const rect = container.getBoundingClientRect();
-    const dx = (e.clientX - drag.startX) / Math.max(1, rect.width);
-    const dy = (e.clientY - drag.startY) / Math.max(1, rect.height);
+    const dx = (clientX - drag.startX) / Math.max(1, rect.width);
+    const dy = (clientY - drag.startY) / Math.max(1, rect.height);
     const s = drag.startCrop;
     const minSize = 0.08;
 
@@ -294,89 +258,126 @@ export function ImageCropModal({
     let nw = right - left;
     let nh = bottom - top;
 
-    if (lockedRatio && workImage) {
-      const imgRatio = workImage.width / Math.max(1, workImage.height);
-      nh = (nw * imgRatio) / lockedRatio;
+    const activeRatio = lockedRatioRef.current;
+    const activeWork = workImageRef.current;
+    if (activeRatio && activeWork) {
+      const imgRatio = activeWork.width / Math.max(1, activeWork.height);
+      nh = (nw * imgRatio) / activeRatio;
       if (drag.handle === 'nw' || drag.handle === 'ne') {
         top = bottom - nh;
         if (top < 0) {
           top = 0;
           nh = bottom;
-          nw = (nh * lockedRatio) / imgRatio;
+          nw = (nh * activeRatio) / imgRatio;
           if (drag.handle === 'nw') left = right - nw;
         }
       } else {
         bottom = top + nh;
         if (bottom > 1) {
           nh = 1 - top;
-          nw = (nh * lockedRatio) / imgRatio;
+          nw = (nh * activeRatio) / imgRatio;
           if (drag.handle === 'sw') left = right - nw;
         }
       }
       if (left < 0) left = 0;
       if (left + nw > 1) nw = 1 - left;
-      nh = (nw * imgRatio) / lockedRatio;
+      nh = (nw * imgRatio) / activeRatio;
     }
 
     setCrop({ x: left, y: top, w: Math.max(minSize, nw), h: Math.max(minSize, nh) });
   };
 
-  const endDrag = (e: React.PointerEvent) => {
-    if (!dragRef.current?.active) return;
-    dragRef.current = null;
-    try {
-      (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
-    } catch {}
+  useEffect(() => {
+    const handleWindowMove = (e: PointerEvent) => {
+      if (!dragRef.current?.active) return;
+      updateDragFromClientPoint(e.clientX, e.clientY);
+    };
+    const handleWindowUp = () => {
+      dragRef.current = null;
+    };
+    window.addEventListener('pointermove', handleWindowMove);
+    window.addEventListener('pointerup', handleWindowUp);
+    window.addEventListener('pointercancel', handleWindowUp);
+    return () => {
+      window.removeEventListener('pointermove', handleWindowMove);
+      window.removeEventListener('pointerup', handleWindowUp);
+      window.removeEventListener('pointercancel', handleWindowUp);
+    };
+  }, []);
+
+  const beginDrag = (e: React.PointerEvent, handle: DragHandle) => {
+    if (isApplying) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragRef.current = {
+      active: true,
+      handle,
+      startX: e.clientX,
+      startY: e.clientY,
+      startCrop: { ...crop },
+    };
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     const srcCanvas = workCanvasRef.current;
-    if (!srcCanvas) return;
+    if (!srcCanvas || isApplying) return;
 
-    const sx = Math.max(0, Math.round(crop.x * srcCanvas.width));
-    const sy = Math.max(0, Math.round(crop.y * srcCanvas.height));
-    const sw = Math.max(8, Math.min(srcCanvas.width - sx, Math.round(crop.w * srcCanvas.width)));
-    const sh = Math.max(8, Math.min(srcCanvas.height - sy, Math.round(crop.h * srcCanvas.height)));
+    setApplyError('');
+    setIsApplying(true);
 
-    const maxOut = mode === 'logo' ? 420 : 620;
-    const scale = Math.min(1, maxOut / Math.max(sw, sh));
-    const outW = Math.max(16, Math.round(sw * scale));
-    const outH = Math.max(16, Math.round(sh * scale));
+    try {
+      const sx = Math.max(0, Math.round(crop.x * srcCanvas.width));
+      const sy = Math.max(0, Math.round(crop.y * srcCanvas.height));
+      const sw = Math.max(8, Math.min(srcCanvas.width - sx, Math.round(crop.w * srcCanvas.width)));
+      const sh = Math.max(8, Math.min(srcCanvas.height - sy, Math.round(crop.h * srcCanvas.height)));
 
-    const exportCanvas = document.createElement('canvas');
-    exportCanvas.width = outW;
-    exportCanvas.height = outH;
-    const ctx = exportCanvas.getContext('2d');
-    if (!ctx) return;
+      const maxOut = mode === 'logo' ? 420 : 620;
+      const scale = Math.min(1, maxOut / Math.max(sw, sh));
+      const outW = Math.max(16, Math.round(sw * scale));
+      const outH = Math.max(16, Math.round(sh * scale));
 
-    ctx.clearRect(0, 0, outW, outH);
-    ctx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, outW, outH);
-
-    if (cleanPaper) {
-      applyPaperCleanup(ctx, outW, outH);
-    }
-
-    // Check if image actually has transparent pixels; if opaque, export compact JPEG (~30KB vs 900KB PNG)
-    const pixels = ctx.getImageData(0, 0, outW, outH).data;
-    let hasTransparency = false;
-    for (let i = 3; i < pixels.length; i += 4) {
-      if (pixels[i] < 250) {
-        hasTransparency = true;
-        break;
+      const exportCanvas = document.createElement('canvas');
+      exportCanvas.width = outW;
+      exportCanvas.height = outH;
+      const ctx = exportCanvas.getContext('2d');
+      if (!ctx) {
+        setIsApplying(false);
+        return;
       }
+
+      ctx.clearRect(0, 0, outW, outH);
+      ctx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, outW, outH);
+
+      // Check if image actually has transparent pixels; if opaque, export compact JPEG (~30KB vs 900KB PNG)
+      const pixels = ctx.getImageData(0, 0, outW, outH).data;
+      let hasTransparency = false;
+      for (let i = 3; i < pixels.length; i += 4) {
+        if (pixels[i] < 250) {
+          hasTransparency = true;
+          break;
+        }
+      }
+
+      const dataUrl = hasTransparency
+        ? exportCanvas.toDataURL('image/png')
+        : exportCanvas.toDataURL('image/jpeg', 0.92);
+
+      const res = await onApply(dataUrl);
+      if (res && res.success === false) {
+        setApplyError(res.error || 'Could not save cropped image. Please try again.');
+        setIsApplying(false);
+        return;
+      }
+    } catch (err: any) {
+      setApplyError(err?.message || 'Failed to save cropped image.');
+      setIsApplying(false);
     }
-
-    const dataUrl = hasTransparency
-      ? exportCanvas.toDataURL('image/png')
-      : exportCanvas.toDataURL('image/jpeg', 0.92);
-
-    onApply(dataUrl);
   };
 
   return (
     <div
       className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5"
-      onClick={onCancel}
+      onClick={() => !isApplying && onCancel()}
     >
       <div
         className="w-full max-w-xl bg-white rounded-3xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
@@ -393,14 +394,15 @@ export function ImageCropModal({
                 {mode === 'logo' ? 'Crop Showroom Logo' : 'Crop Signature'}
               </h3>
               <p className="text-[11px] text-slate-500">
-                Drag corners to crop tightly around your {mode === 'logo' ? 'logo' : 'signature'}
+                Drag corners to crop or apply full image for your {mode === 'logo' ? 'logo' : 'signature'}
               </p>
             </div>
           </div>
           <button
             type="button"
+            disabled={isApplying}
             onClick={onCancel}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-50 transition cursor-pointer"
             aria-label="Close cropper"
           >
             <X className="w-4 h-4" />
@@ -478,9 +480,6 @@ export function ImageCropModal({
             ) : (
               <div
                 ref={containerRef}
-                onPointerMove={onDragMove}
-                onPointerUp={endDrag}
-                onPointerCancel={endDrag}
                 className="relative inline-block select-none touch-none"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -538,7 +537,7 @@ export function ImageCropModal({
                     width: `${crop.w * 100}%`,
                     height: `${crop.h * 100}%`,
                   }}
-                  className="absolute border-2 border-white cursor-move touch-none"
+                  className="absolute z-10 border-2 border-white cursor-move touch-none"
                 >
                   {/* Grid Lines */}
                   <div className="pointer-events-none absolute inset-0">
@@ -553,95 +552,69 @@ export function ImageCropModal({
                     type="button"
                     aria-label="Resize top-left"
                     onPointerDown={(e) => beginDrag(e, 'nw')}
-                    className="absolute -top-2.5 -left-2.5 w-6 h-6 flex items-center justify-center cursor-nwse-resize touch-none"
+                    className="absolute z-20 -top-4 -left-4 w-9 h-9 flex items-center justify-center cursor-nwse-resize touch-none"
                   >
-                    <span className="w-3.5 h-3.5 rounded-full bg-indigo-600 border-2 border-white shadow" />
+                    <span className="w-4 h-4 rounded-full bg-indigo-600 border-2 border-white shadow-md" />
                   </button>
                   <button
                     type="button"
                     aria-label="Resize top-right"
                     onPointerDown={(e) => beginDrag(e, 'ne')}
-                    className="absolute -top-2.5 -right-2.5 w-6 h-6 flex items-center justify-center cursor-nesw-resize touch-none"
+                    className="absolute z-20 -top-4 -right-4 w-9 h-9 flex items-center justify-center cursor-nesw-resize touch-none"
                   >
-                    <span className="w-3.5 h-3.5 rounded-full bg-indigo-600 border-2 border-white shadow" />
+                    <span className="w-4 h-4 rounded-full bg-indigo-600 border-2 border-white shadow-md" />
                   </button>
                   <button
                     type="button"
                     aria-label="Resize bottom-left"
                     onPointerDown={(e) => beginDrag(e, 'sw')}
-                    className="absolute -bottom-2.5 -left-2.5 w-6 h-6 flex items-center justify-center cursor-nesw-resize touch-none"
+                    className="absolute z-20 -bottom-4 -left-4 w-9 h-9 flex items-center justify-center cursor-nesw-resize touch-none"
                   >
-                    <span className="w-3.5 h-3.5 rounded-full bg-indigo-600 border-2 border-white shadow" />
+                    <span className="w-4 h-4 rounded-full bg-indigo-600 border-2 border-white shadow-md" />
                   </button>
                   <button
                     type="button"
                     aria-label="Resize bottom-right"
                     onPointerDown={(e) => beginDrag(e, 'se')}
-                    className="absolute -bottom-2.5 -right-2.5 w-6 h-6 flex items-center justify-center cursor-nwse-resize touch-none"
+                    className="absolute z-20 -bottom-4 -right-4 w-9 h-9 flex items-center justify-center cursor-nwse-resize touch-none"
                   >
-                    <span className="w-3.5 h-3.5 rounded-full bg-indigo-600 border-2 border-white shadow" />
+                    <span className="w-4 h-4 rounded-full bg-indigo-600 border-2 border-white shadow-md" />
                   </button>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Paper Background Cleanup Toggle */}
-          <button
-            type="button"
-            onClick={() => setCleanPaper((v) => !v)}
-            className={`w-full px-3.5 py-2.5 rounded-2xl border flex items-center justify-between gap-3 text-left transition cursor-pointer ${
-              cleanPaper
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-            }`}
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div
-                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                  cleanPaper
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-white text-slate-500 border border-slate-200'
-                }`}
-              >
-                {cleanPaper ? <Sparkles className="w-4 h-4" /> : <Eraser className="w-4 h-4" />}
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold">Remove White Paper Background</p>
-                <p className="text-[11px] opacity-80 truncate">
-                  {mode === 'signature'
-                    ? 'Leaves clean transparent ink from paper photos'
-                    : 'Best for dark logos snapped on white paper'}
-                </p>
-              </div>
+          {applyError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-2 text-xs font-semibold text-rose-700">
+              <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />
+              <span>{applyError}</span>
             </div>
-            <span
-              className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase shrink-0 ${
-                cleanPaper ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'
-              }`}
-            >
-              {cleanPaper ? 'ON' : 'OFF'}
-            </span>
-          </button>
+          )}
         </div>
 
         {/* Footer */}
         <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2.5">
           <button
             type="button"
+            disabled={isApplying}
             onClick={onCancel}
-            className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition cursor-pointer"
+            className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-50 text-slate-700 text-xs font-bold transition cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={handleConfirm}
-            disabled={isLoading || !workImage || Boolean(loadError)}
+            disabled={isLoading || !workImage || Boolean(loadError) || isApplying}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold shadow-xs transition cursor-pointer"
           >
-            <Check className="w-3.5 h-3.5" />
-            <span>Apply &amp; Save Crop</span>
+            {isApplying ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Check className="w-3.5 h-3.5" />
+            )}
+            <span>{isApplying ? 'Saving...' : 'Apply & Save Crop'}</span>
           </button>
         </div>
       </div>
