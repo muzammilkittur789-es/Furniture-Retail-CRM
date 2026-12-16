@@ -457,6 +457,125 @@ export async function dbCreateTrialShowroom(input: {
   }
 }
 
+export type PlanActionType =
+  | 'trial_7d'
+  | 'trial_15d'
+  | 'activate_30d'
+  | 'activate_90d'
+  | 'activate_180d'
+  | 'activate_365d'
+  | 'extend_trial_15d'
+  | 'pause'
+  | 'resume';
+
+/**
+ * Computes subscription fields for Super Admin plan switches, Pause (preserving dates),
+ * and Resume (restoring saved trial/paid state or granting a safe 15-day trial if legacy null).
+ */
+export function resolveShowroomPlanUpdate(
+  actionType: PlanActionType,
+  existing?: ShowroomConfig | null,
+  nowMs: number = Date.now()
+): {
+  subscription_status: SubscriptionStatus;
+  trial_ends_at: string | null;
+  plan_ends_at: string | null;
+  plan_name: string;
+} {
+  const dayMs = 24 * 60 * 60 * 1000;
+
+  if (actionType === 'trial_7d') {
+    return {
+      subscription_status: 'trial',
+      trial_ends_at: new Date(nowMs + 7 * dayMs).toISOString(),
+      plan_ends_at: null,
+      plan_name: '7-Day Free Trial',
+    };
+  }
+  if (actionType === 'trial_15d' || actionType === 'extend_trial_15d') {
+    return {
+      subscription_status: 'trial',
+      trial_ends_at: new Date(nowMs + 15 * dayMs).toISOString(),
+      plan_ends_at: null,
+      plan_name: '15-Day Free Trial',
+    };
+  }
+  if (actionType === 'activate_30d') {
+    return {
+      subscription_status: 'active',
+      trial_ends_at: null,
+      plan_ends_at: new Date(nowMs + 30 * dayMs).toISOString(),
+      plan_name: '1 Month Plan (30 Days)',
+    };
+  }
+  if (actionType === 'activate_90d') {
+    return {
+      subscription_status: 'active',
+      trial_ends_at: null,
+      plan_ends_at: new Date(nowMs + 90 * dayMs).toISOString(),
+      plan_name: '3 Months Plan (90 Days)',
+    };
+  }
+  if (actionType === 'activate_180d') {
+    return {
+      subscription_status: 'active',
+      trial_ends_at: null,
+      plan_ends_at: new Date(nowMs + 180 * dayMs).toISOString(),
+      plan_name: '6 Months Plan (180 Days)',
+    };
+  }
+  if (actionType === 'activate_365d') {
+    return {
+      subscription_status: 'active',
+      trial_ends_at: null,
+      plan_ends_at: new Date(nowMs + 365 * dayMs).toISOString(),
+      plan_name: '1 Year Plan (365 Days)',
+    };
+  }
+  if (actionType === 'pause') {
+    return {
+      subscription_status: 'paused',
+      trial_ends_at: existing?.trial_ends_at ?? null,
+      plan_ends_at: existing?.plan_ends_at ?? null,
+      plan_name:
+        existing?.plan_name && existing.plan_name !== 'Paused'
+          ? existing.plan_name
+          : 'Paused',
+    };
+  }
+
+  // actionType === 'resume'
+  if (existing?.plan_ends_at) {
+    return {
+      subscription_status: 'active',
+      trial_ends_at: existing.trial_ends_at ?? null,
+      plan_ends_at: existing.plan_ends_at,
+      plan_name:
+        existing.plan_name && existing.plan_name !== 'Paused'
+          ? existing.plan_name
+          : '1 Month Plan (30 Days)',
+    };
+  }
+  if (existing?.trial_ends_at) {
+    return {
+      subscription_status: 'trial',
+      trial_ends_at: existing.trial_ends_at,
+      plan_ends_at: null,
+      plan_name:
+        existing.plan_name && existing.plan_name !== 'Paused'
+          ? existing.plan_name
+          : '15-Day Free Trial',
+    };
+  }
+
+  return {
+    subscription_status: 'trial',
+    trial_ends_at: new Date(nowMs + 15 * dayMs).toISOString(),
+    plan_ends_at: null,
+    plan_name: '15-Day Free Trial (Resumed)',
+  };
+}
+
 export async function dbUpdateShowroomSubscription(
   showroomId: string,
   updates: {

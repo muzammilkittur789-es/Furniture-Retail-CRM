@@ -1632,6 +1632,61 @@ async function main() {
     });
   });
 
+  await runAsyncTest('Super Admin Pause preserves plan expiry and Resume restores active/trial workspace cleanly', async () => {
+    const db = await import('../lib/store/db');
+    const created = await db.dbCreateTrialShowroom({
+      name: 'Pause Resume Check Showroom',
+      slug: `pause-resume-${Date.now().toString(36)}`,
+      owner_name: 'Feroz Owner',
+      phone: '9876501234',
+      owner_pin: '4545',
+      trial_days: 15,
+    });
+    assert.strictEqual(created.success, true);
+    const srId = created.showroom!.id;
+
+    // 1. Activate 3M Paid Plan
+    const paidUpdate = db.resolveShowroomPlanUpdate('activate_90d', created.showroom);
+    const paidRes = await db.dbUpdateShowroomSubscription(srId, paidUpdate);
+    assert.strictEqual(paidRes.showroom!.subscription_status, 'active');
+    assert.strictEqual(paidRes.showroom!.plan_name, '3 Months Plan (90 Days)');
+    assert.ok(paidRes.showroom!.plan_ends_at);
+    const savedEnd = paidRes.showroom!.plan_ends_at;
+
+    // 2. Pause preserves plan_ends_at and plan_name while locking access
+    const pauseUpdate = db.resolveShowroomPlanUpdate('pause', paidRes.showroom);
+    const pauseRes = await db.dbUpdateShowroomSubscription(srId, pauseUpdate);
+    assert.strictEqual(pauseRes.showroom!.subscription_status, 'paused');
+    assert.strictEqual(pauseRes.showroom!.plan_ends_at, savedEnd);
+    assert.strictEqual(pauseRes.showroom!.plan_name, '3 Months Plan (90 Days)');
+    assert.strictEqual(db.evaluateShowroomAccess(pauseRes.showroom!).isAllowed, false);
+
+    // 3. Resume restores exact previous paid plan & remaining days
+    const resumeUpdate = db.resolveShowroomPlanUpdate('resume', pauseRes.showroom);
+    const resumeRes = await db.dbUpdateShowroomSubscription(srId, resumeUpdate);
+    assert.strictEqual(resumeRes.showroom!.subscription_status, 'active');
+    assert.strictEqual(resumeRes.showroom!.plan_ends_at, savedEnd);
+    assert.strictEqual(resumeRes.showroom!.plan_name, '3 Months Plan (90 Days)');
+    assert.strictEqual(db.evaluateShowroomAccess(resumeRes.showroom!).isAllowed, true);
+
+    // 4. Legacy paused showroom (null dates) safely resumes with bounded 15d trial instead of unlimited
+    const legacyPaused = await db.dbUpdateShowroomSubscription(srId, {
+      subscription_status: 'paused',
+      trial_ends_at: null,
+      plan_ends_at: null,
+      plan_name: 'Paused',
+    });
+    const legacyResume = await db.dbUpdateShowroomSubscription(
+      srId,
+      db.resolveShowroomPlanUpdate('resume', legacyPaused.showroom)
+    );
+    assert.strictEqual(legacyResume.showroom!.subscription_status, 'trial');
+    assert.ok(legacyResume.showroom!.trial_ends_at);
+    assert.strictEqual(db.evaluateShowroomAccess(legacyResume.showroom!).isAllowed, true);
+
+    await db.dbDeleteShowroomWorkspace(srId);
+  });
+
   console.log('\n===============================================================');
   console.log(`🎉 ALL ${passedTests} OF ${totalTests} COMPREHENSIVE TESTS PASSED WITH 100% SUCCESS!`);
   console.log('===============================================================\n');

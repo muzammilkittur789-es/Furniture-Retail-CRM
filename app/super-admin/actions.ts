@@ -10,6 +10,8 @@ import {
   dbUpdateShowroomSlug,
   dbDeleteShowroomWorkspace,
   dbTestSupabaseHealth,
+  resolveShowroomPlanUpdate,
+  type PlanActionType,
 } from '@/lib/store/db';
 import {
   checkRateLimit,
@@ -119,15 +121,7 @@ export async function fetchSuperAdminOverviewAction(): Promise<{
   return { showrooms, health };
 }
 
-export type PlanActionType =
-  | 'trial_7d'
-  | 'trial_15d'
-  | 'activate_30d'
-  | 'activate_90d'
-  | 'activate_180d'
-  | 'activate_365d'
-  | 'extend_trial_15d'
-  | 'pause';
+export type { PlanActionType };
 
 export async function createTrialShowroomAction(input: {
   name: string;
@@ -136,7 +130,7 @@ export async function createTrialShowroomAction(input: {
   phone: string;
   ownerPin: string;
   trialDays: number;
-  planType?: Exclude<PlanActionType, 'pause' | 'extend_trial_15d'>;
+  planType?: Exclude<PlanActionType, 'pause' | 'resume' | 'extend_trial_15d'>;
   address?: string;
   encryptedVaultKey?: string | null;
   vaultSalt?: string | null;
@@ -214,48 +208,14 @@ export async function updateShowroomStatusAction(
   ) {
     return { success: false, error: 'Primary showcase workspace cannot be paused.' };
   }
-  const now = Date.now();
-  const dayMs = 24 * 60 * 60 * 1000;
-  let status: SubscriptionStatus = 'active';
-  let trialEndsAt: string | null = null;
-  let planEndsAt: string | null = null;
-  let planName = '1 Month Plan (30 Days)';
-
-  if (actionType === 'trial_7d') {
-    status = 'trial';
-    trialEndsAt = new Date(now + 7 * dayMs).toISOString();
-    planName = '7-Day Free Trial';
-  } else if (actionType === 'trial_15d' || actionType === 'extend_trial_15d') {
-    status = 'trial';
-    trialEndsAt = new Date(now + 15 * dayMs).toISOString();
-    planName = '15-Day Free Trial';
-  } else if (actionType === 'activate_30d') {
-    status = 'active';
-    planEndsAt = new Date(now + 30 * dayMs).toISOString();
-    planName = '1 Month Plan (30 Days)';
-  } else if (actionType === 'activate_90d') {
-    status = 'active';
-    planEndsAt = new Date(now + 90 * dayMs).toISOString();
-    planName = '3 Months Plan (90 Days)';
-  } else if (actionType === 'activate_180d') {
-    status = 'active';
-    planEndsAt = new Date(now + 180 * dayMs).toISOString();
-    planName = '6 Months Plan (180 Days)';
-  } else if (actionType === 'activate_365d') {
-    status = 'active';
-    planEndsAt = new Date(now + 365 * dayMs).toISOString();
-    planName = '1 Year Plan (365 Days)';
-  } else if (actionType === 'pause') {
-    status = 'paused';
-    planName = 'Paused';
+  const needsExisting = actionType === 'pause' || actionType === 'resume';
+  const existing = needsExisting ? await dbGetShowroomById(showroomId) : null;
+  if (actionType === 'resume' && !existing) {
+    return { success: false, error: 'Showroom not found.' };
   }
 
-  const res = await dbUpdateShowroomSubscription(showroomId, {
-    subscription_status: status,
-    trial_ends_at: trialEndsAt,
-    plan_ends_at: planEndsAt,
-    plan_name: planName,
-  });
+  const updates = resolveShowroomPlanUpdate(actionType, existing);
+  const res = await dbUpdateShowroomSubscription(showroomId, updates);
 
   if (res.success) {
     safeRevalidate('/super-admin');

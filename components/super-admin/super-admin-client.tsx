@@ -23,6 +23,7 @@ import {
   ExternalLink,
   Clock,
   PauseCircle,
+  PlayCircle,
   Sparkles,
   Lock,
   RefreshCw,
@@ -42,6 +43,83 @@ interface SuperAdminClientProps {
   initialUnlocked?: boolean;
   gateKey?: string;
 }
+
+const PLAN_ACTION_META: Record<
+  PlanActionType,
+  {
+    title: string;
+    badge: string;
+    description: string;
+    confirmLabel: string;
+    tone: 'amber' | 'emerald' | 'slate' | 'rose';
+  }
+> = {
+  trial_7d: {
+    title: 'Activate 7-Day Free Trial',
+    badge: '7d Trial',
+    description: 'Sets this showroom to Trial access for 7 days starting today.',
+    confirmLabel: 'Activate 7d Trial',
+    tone: 'amber',
+  },
+  trial_15d: {
+    title: 'Activate 15-Day Free Trial',
+    badge: '15d Trial',
+    description: 'Sets this showroom to Trial access for 15 days starting today.',
+    confirmLabel: 'Activate 15d Trial',
+    tone: 'amber',
+  },
+  extend_trial_15d: {
+    title: 'Extend 15-Day Free Trial',
+    badge: '15d Trial',
+    description: 'Extends Trial access for 15 days starting today.',
+    confirmLabel: 'Extend 15d Trial',
+    tone: 'amber',
+  },
+  activate_30d: {
+    title: 'Activate 1 Month Plan (30 Days)',
+    badge: '1M (30d)',
+    description: 'Activates full Paid Plan access for 30 days starting today.',
+    confirmLabel: 'Activate 1M Plan',
+    tone: 'emerald',
+  },
+  activate_90d: {
+    title: 'Activate 3 Months Plan (90 Days)',
+    badge: '3M (90d)',
+    description: 'Activates full Paid Plan access for 90 days starting today.',
+    confirmLabel: 'Activate 3M Plan',
+    tone: 'emerald',
+  },
+  activate_180d: {
+    title: 'Activate 6 Months Plan (180 Days)',
+    badge: '6M (180d)',
+    description: 'Activates full Paid Plan access for 180 days starting today.',
+    confirmLabel: 'Activate 6M Plan',
+    tone: 'emerald',
+  },
+  activate_365d: {
+    title: 'Activate 1 Year Plan (365 Days)',
+    badge: '1Y (365d)',
+    description: 'Activates full Paid Plan access for 365 days starting today.',
+    confirmLabel: 'Activate 1Y Plan',
+    tone: 'slate',
+  },
+  pause: {
+    title: 'Pause Showroom Access',
+    badge: 'Pause',
+    description:
+      'Immediately locks the Sales Floor and Admin Dashboard for this showroom while preserving their saved plan dates. You can Resume anytime.',
+    confirmLabel: 'Yes, Pause Showroom',
+    tone: 'rose',
+  },
+  resume: {
+    title: 'Resume Showroom Access',
+    badge: 'Resume',
+    description:
+      'Unlocks this showroom immediately and restores its saved subscription plan (or grants a 15-day trial if no prior date was stored).',
+    confirmLabel: 'Yes, Resume Showroom',
+    tone: 'emerald',
+  },
+};
 
 export function SuperAdminClient({
   initialShowrooms,
@@ -64,8 +142,12 @@ export function SuperAdminClient({
   const [phone, setPhone] = useState('');
   const [ownerPin, setOwnerPin] = useState('1234');
   const [selectedPlan, setSelectedPlan] = useState<
-    Exclude<PlanActionType, 'pause' | 'extend_trial_15d'>
+    Exclude<PlanActionType, 'pause' | 'resume' | 'extend_trial_15d'>
   >('trial_15d');
+  const [confirmPlanChange, setConfirmPlanChange] = useState<{
+    showroom: ShowroomConfig;
+    action: PlanActionType;
+  } | null>(null);
   const [seedCatalog, setSeedCatalog] = useState(true);
   const [formMsg, setFormMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -147,7 +229,10 @@ export function SuperAdminClient({
       return;
     }
 
-    const planDaysMap: Record<Exclude<PlanActionType, 'pause' | 'extend_trial_15d'>, number> = {
+    const planDaysMap: Record<
+      Exclude<PlanActionType, 'pause' | 'resume' | 'extend_trial_15d'>,
+      number
+    > = {
       trial_7d: 7,
       trial_15d: 15,
       activate_30d: 30,
@@ -291,17 +376,23 @@ export function SuperAdminClient({
     };
   }, [showrooms, searchQuery, statusFilter, sortByExpiry]);
 
-  const handleStatusChange = (showroomId: string, action: PlanActionType) => {
+  const executeStatusChange = (showroomId: string, action: PlanActionType) => {
     startTransition(async () => {
       const res = await updateShowroomStatusAction(showroomId, action);
       if (res.success && res.showroom) {
         setShowrooms((prev) =>
           prev.map((s) => (s.id === showroomId ? res.showroom! : s))
         );
+        setConfirmPlanChange(null);
       } else {
+        setConfirmPlanChange(null);
         alert(res.error || 'Failed to update status.');
       }
     });
+  };
+
+  const handleStatusChange = (showroom: ShowroomConfig, action: PlanActionType) => {
+    setConfirmPlanChange({ showroom, action });
   };
 
   const handleCopyLink = (srSlug: string, id: string) => {
@@ -536,7 +627,7 @@ export function SuperAdminClient({
                 value={selectedPlan}
                 onChange={(e) =>
                   setSelectedPlan(
-                    e.target.value as Exclude<PlanActionType, 'pause' | 'extend_trial_15d'>
+                    e.target.value as Exclude<PlanActionType, 'pause' | 'resume' | 'extend_trial_15d'>
                   )
                 }
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-indigo-600"
@@ -817,7 +908,7 @@ export function SuperAdminClient({
                       <button
                         type="button"
                         disabled={isPending}
-                        onClick={() => handleStatusChange(sr.id, 'trial_7d')}
+                        onClick={() => handleStatusChange(sr, 'trial_7d')}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition cursor-pointer disabled:opacity-50"
                       >
                         <span>7d Trial</span>
@@ -826,7 +917,7 @@ export function SuperAdminClient({
                       <button
                         type="button"
                         disabled={isPending}
-                        onClick={() => handleStatusChange(sr.id, 'trial_15d')}
+                        onClick={() => handleStatusChange(sr, 'trial_15d')}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-100/80 hover:bg-amber-200 text-amber-950 border border-amber-200 text-xs font-bold transition cursor-pointer disabled:opacity-50"
                       >
                         <span>15d Trial</span>
@@ -835,7 +926,7 @@ export function SuperAdminClient({
                       <button
                         type="button"
                         disabled={isPending}
-                        onClick={() => handleStatusChange(sr.id, 'activate_30d')}
+                        onClick={() => handleStatusChange(sr, 'activate_30d')}
                         className="inline-flex items-center px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
                       >
                         1M (30d)
@@ -844,7 +935,7 @@ export function SuperAdminClient({
                       <button
                         type="button"
                         disabled={isPending}
-                        onClick={() => handleStatusChange(sr.id, 'activate_90d')}
+                        onClick={() => handleStatusChange(sr, 'activate_90d')}
                         className="inline-flex items-center px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
                       >
                         3M (90d)
@@ -853,7 +944,7 @@ export function SuperAdminClient({
                       <button
                         type="button"
                         disabled={isPending}
-                        onClick={() => handleStatusChange(sr.id, 'activate_180d')}
+                        onClick={() => handleStatusChange(sr, 'activate_180d')}
                         className="inline-flex items-center px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
                       >
                         6M (180d)
@@ -862,7 +953,7 @@ export function SuperAdminClient({
                       <button
                         type="button"
                         disabled={isPending}
-                        onClick={() => handleStatusChange(sr.id, 'activate_365d')}
+                        onClick={() => handleStatusChange(sr, 'activate_365d')}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
                       >
                         <ShieldCheck className="w-3 h-3" />
@@ -871,15 +962,27 @@ export function SuperAdminClient({
                     </div>
 
                     {sr.id !== 'alishan-showroom-001' && sr.slug !== 'alishan' && (
-                      <button
-                        type="button"
-                        disabled={isPending}
-                        onClick={() => handleStatusChange(sr.id, 'pause')}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition cursor-pointer disabled:opacity-50 ml-auto"
-                      >
-                        <PauseCircle className="w-3.5 h-3.5" />
-                        <span>Pause</span>
-                      </button>
+                      isPaused ? (
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => handleStatusChange(sr, 'resume')}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-500 text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50 ml-auto"
+                        >
+                          <PlayCircle className="w-3.5 h-3.5" />
+                          <span>Resume</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => handleStatusChange(sr, 'pause')}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition cursor-pointer disabled:opacity-50 ml-auto"
+                        >
+                          <PauseCircle className="w-3.5 h-3.5" />
+                          <span>Pause</span>
+                        </button>
+                      )
                     )}
                   </div>
                 </div>
@@ -888,6 +991,96 @@ export function SuperAdminClient({
           </div>
         </div>
       </div>
+
+      {/* Subscription / Pause / Resume Confirmation Modal */}
+      {confirmPlanChange && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !isPending && setConfirmPlanChange(null)}
+        >
+          <div
+            className="max-w-md w-full bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {(() => {
+              const meta = PLAN_ACTION_META[confirmPlanChange.action];
+              const sr = confirmPlanChange.showroom;
+              const confirmBtnStyles =
+                meta.tone === 'rose'
+                  ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                  : meta.tone === 'amber'
+                  ? 'bg-amber-500 hover:bg-amber-600 text-slate-950'
+                  : meta.tone === 'slate'
+                  ? 'bg-slate-900 hover:bg-slate-800 text-white'
+                  : 'bg-emerald-600 hover:bg-emerald-700 text-white';
+
+              return (
+                <>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        Confirm Action
+                      </span>
+                      <h3 className="font-display font-extrabold text-lg text-slate-900">
+                        {meta.title}
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => setConfirmPlanChange(null)}
+                      className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer disabled:opacity-50"
+                      aria-label="Cancel confirmation"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500">Showroom</span>
+                      <span className="font-bold text-slate-900">{sr.name}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500">Workspace</span>
+                      <code className="text-[11px] font-mono text-indigo-700">/s/{sr.slug}</code>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500">Current Plan</span>
+                      <span className="font-semibold text-slate-700">
+                        {sr.subscription_status === 'paused' ? 'Paused' : sr.plan_name}
+                      </span>
+                    </div>
+                  </div>
+
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    {meta.description}
+                  </p>
+
+                  <div className="flex items-center justify-end gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => setConfirmPlanChange(null)}
+                      className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => executeStatusChange(sr.id, confirmPlanChange.action)}
+                      className={`px-4 py-2.5 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50 ${confirmBtnStyles}`}
+                    >
+                      {isPending ? 'Updating...' : meta.confirmLabel}
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
