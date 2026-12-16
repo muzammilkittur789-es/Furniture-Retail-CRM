@@ -44,9 +44,10 @@ import {
   assertServerAdminSession,
 } from '@/lib/security/session';
 
-function safeRevalidatePath(path: string) {
+function safeRevalidatePath(path: string, type?: 'page' | 'layout') {
   try {
-    revalidatePath(path);
+    if (type) revalidatePath(path, type);
+    else revalidatePath(path);
   } catch {
     // Gracefully bypass if called outside active Next.js HTTP request cycle (e.g. in test runner)
   }
@@ -718,6 +719,7 @@ export async function updateShowroomBrandingAction(input: {
       return { success: false, error: res.error || 'Failed to save showroom branding.' };
     }
 
+    safeRevalidatePath('/admin', 'layout');
     safeRevalidatePath('/admin');
     safeRevalidatePath('/admin/branding');
     safeRevalidatePath('/sales');

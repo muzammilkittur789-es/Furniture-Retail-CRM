@@ -338,7 +338,7 @@ export function ImageCropModal({
     const sw = Math.max(8, Math.min(srcCanvas.width - sx, Math.round(crop.w * srcCanvas.width)));
     const sh = Math.max(8, Math.min(srcCanvas.height - sy, Math.round(crop.h * srcCanvas.height)));
 
-    const maxOut = mode === 'logo' ? 512 : 680;
+    const maxOut = mode === 'logo' ? 420 : 620;
     const scale = Math.min(1, maxOut / Math.max(sw, sh));
     const outW = Math.max(16, Math.round(sw * scale));
     const outH = Math.max(16, Math.round(sh * scale));
@@ -356,7 +356,21 @@ export function ImageCropModal({
       applyPaperCleanup(ctx, outW, outH);
     }
 
-    onApply(exportCanvas.toDataURL('image/png'));
+    // Check if image actually has transparent pixels; if opaque, export compact JPEG (~30KB vs 900KB PNG)
+    const pixels = ctx.getImageData(0, 0, outW, outH).data;
+    let hasTransparency = false;
+    for (let i = 3; i < pixels.length; i += 4) {
+      if (pixels[i] < 250) {
+        hasTransparency = true;
+        break;
+      }
+    }
+
+    const dataUrl = hasTransparency
+      ? exportCanvas.toDataURL('image/png')
+      : exportCanvas.toDataURL('image/jpeg', 0.92);
+
+    onApply(dataUrl);
   };
 
   return (
@@ -443,7 +457,7 @@ export function ImageCropModal({
 
           {/* Crop Stage */}
           <div
-            className="w-full min-h-[220px] rounded-2xl border border-slate-200 flex items-center justify-center p-3 overflow-hidden"
+            className="w-full min-h-[220px] rounded-2xl border border-slate-200 flex items-center justify-center p-4 overflow-hidden"
             style={{
               backgroundImage:
                 'linear-gradient(45deg, #f1f5f9 25%, transparent 25%), linear-gradient(-45deg, #f1f5f9 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #f1f5f9 75%), linear-gradient(-45deg, transparent 75%, #f1f5f9 75%)',
@@ -467,17 +481,55 @@ export function ImageCropModal({
                 onPointerMove={onDragMove}
                 onPointerUp={endDrag}
                 onPointerCancel={endDrag}
-                className="relative inline-block overflow-hidden rounded-lg select-none touch-none"
+                className="relative inline-block select-none touch-none"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={workImage.src}
                   alt="Crop source"
                   draggable={false}
-                  className="block max-h-[280px] sm:max-h-[330px] max-w-full w-auto h-auto select-none pointer-events-none"
+                  className="block max-h-[270px] sm:max-h-[320px] max-w-full w-auto h-auto rounded-lg select-none pointer-events-none"
                 />
 
-                {/* Draggable Crop Box with Dimmed Surround Mask */}
+                {/* 4 Clean Dim Mask Panels (allows corner handles at 0%/100% without clipping) */}
+                <div
+                  style={{
+                    left: 0,
+                    top: 0,
+                    right: 0,
+                    height: `${crop.y * 100}%`,
+                  }}
+                  className="pointer-events-none absolute bg-slate-950/55"
+                />
+                <div
+                  style={{
+                    left: 0,
+                    bottom: 0,
+                    right: 0,
+                    height: `${Math.max(0, 1 - crop.y - crop.h) * 100}%`,
+                  }}
+                  className="pointer-events-none absolute bg-slate-950/55"
+                />
+                <div
+                  style={{
+                    left: 0,
+                    top: `${crop.y * 100}%`,
+                    width: `${crop.x * 100}%`,
+                    height: `${crop.h * 100}%`,
+                  }}
+                  className="pointer-events-none absolute bg-slate-950/55"
+                />
+                <div
+                  style={{
+                    right: 0,
+                    top: `${crop.y * 100}%`,
+                    width: `${Math.max(0, 1 - crop.x - crop.w) * 100}%`,
+                    height: `${crop.h * 100}%`,
+                  }}
+                  className="pointer-events-none absolute bg-slate-950/55"
+                />
+
+                {/* Draggable Crop Box */}
                 <div
                   onPointerDown={(e) => beginDrag(e, 'move')}
                   style={{
@@ -485,7 +537,6 @@ export function ImageCropModal({
                     top: `${crop.y * 100}%`,
                     width: `${crop.w * 100}%`,
                     height: `${crop.h * 100}%`,
-                    boxShadow: '0 0 0 9999px rgba(15, 23, 42, 0.55)',
                   }}
                   className="absolute border-2 border-white cursor-move touch-none"
                 >

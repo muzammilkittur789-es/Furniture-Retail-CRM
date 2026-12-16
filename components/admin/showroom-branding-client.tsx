@@ -198,28 +198,36 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
   ) => {
     setFeedback(null);
     startTransition(async () => {
-      const res = await updateShowroomBrandingAction({
-        logoUrl: nextLogoUrl,
-        signatureUrl: nextSignatureUrl,
-        signatoryName,
-        signatoryTitle,
-      });
+      try {
+        const res = await updateShowroomBrandingAction({
+          logoUrl: nextLogoUrl,
+          signatureUrl: nextSignatureUrl,
+          signatoryName,
+          signatoryTitle,
+        });
 
-      if (res.success) {
-        if (res.showroom?.logo_url !== undefined) setLogoUrl(res.showroom.logo_url);
-        if (res.showroom?.signature_url !== undefined) setSignatureUrl(res.showroom.signature_url);
-        setDrawnConfirmed(true);
+        if (res.success) {
+          if (res.showroom?.logo_url !== undefined) setLogoUrl(res.showroom.logo_url);
+          if (res.showroom?.signature_url !== undefined) setSignatureUrl(res.showroom.signature_url);
+          setDrawnConfirmed(true);
+          setPendingDrawnConfirm(null);
+          setFeedback({
+            type: 'ok',
+            text:
+              customOkMessage ||
+              'Showroom Logo & Quote Signature saved! All future quote PDFs and customer quote links now use this branding.',
+          });
+          router.refresh();
+        } else {
+          setPendingDrawnConfirm(null);
+          setFeedback({ type: 'err', text: res.error || 'Could not save branding settings.' });
+        }
+      } catch (err: any) {
         setPendingDrawnConfirm(null);
         setFeedback({
-          type: 'ok',
-          text:
-            customOkMessage ||
-            'Showroom Logo & Quote Signature saved! All future quote PDFs and customer quote links now use this branding.',
+          type: 'err',
+          text: err?.message || 'Upload failed or timed out. Please try cropping again.',
         });
-        router.refresh();
-      } else {
-        setPendingDrawnConfirm(null);
-        setFeedback({ type: 'err', text: res.error || 'Could not save branding settings.' });
       }
     });
   };
@@ -341,8 +349,9 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
                 {logoUrl && (
                   <button
                     type="button"
+                    disabled={isPending}
                     onClick={() => setCropSession({ mode: 'logo', src: logoUrl })}
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer focus:outline-none"
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 disabled:opacity-50 text-slate-700 border border-slate-200 text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer focus:outline-none"
                   >
                     <Crop className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                     <span>Crop Logo</span>
