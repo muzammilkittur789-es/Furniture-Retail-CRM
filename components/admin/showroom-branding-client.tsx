@@ -191,11 +191,15 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
     e.target.value = '';
   };
 
-  const commitBrandingSave = (nextSignatureUrl: string | null) => {
+  const commitBrandingSave = (
+    nextSignatureUrl: string | null,
+    nextLogoUrl: string | null = logoUrl,
+    customOkMessage?: string
+  ) => {
     setFeedback(null);
     startTransition(async () => {
       const res = await updateShowroomBrandingAction({
-        logoUrl,
+        logoUrl: nextLogoUrl,
         signatureUrl: nextSignatureUrl,
         signatoryName,
         signatoryTitle,
@@ -208,7 +212,9 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
         setPendingDrawnConfirm(null);
         setFeedback({
           type: 'ok',
-          text: 'Showroom Logo & Quote Signature saved! All future quote PDFs and customer quote links now use this branding.',
+          text:
+            customOkMessage ||
+            'Showroom Logo & Quote Signature saved! All future quote PDFs and customer quote links now use this branding.',
         });
         router.refresh();
       } else {
@@ -326,7 +332,7 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
                   <span>{logoUrl ? 'Change Logo' : 'Upload Logo'}</span>
                   <input
                     type="file"
-                    accept="image/png,image/jpeg,image/webp"
+                    accept="image/*"
                     onChange={handleLogoFileChange}
                     className="hidden"
                   />
@@ -480,7 +486,7 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
                   <span>{signatureUrl ? 'Change Image' : 'Upload Signature'}</span>
                   <input
                     type="file"
-                    accept="image/png,image/jpeg,image/webp"
+                    accept="image/*"
                     onChange={handleSignatureFileChange}
                     className="hidden"
                   />
@@ -728,15 +734,26 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
           mode={cropSession.mode}
           onCancel={() => setCropSession(null)}
           onApply={(croppedPng) => {
-            if (cropSession.mode === 'logo') {
+            const currentMode = cropSession.mode;
+            setCropSession(null);
+            if (currentMode === 'logo') {
               setLogoUrl(croppedPng);
+              commitBrandingSave(
+                signatureUrl,
+                croppedPng,
+                'Showroom Logo cropped and saved! All future quote PDFs and headers now use the updated logo.'
+              );
             } else {
               setSignatureUrl(croppedPng);
               hasDrawnInkRef.current = false;
               setHasDrawnInk(false);
-              setDrawnConfirmed(false);
+              setDrawnConfirmed(true);
+              commitBrandingSave(
+                croppedPng,
+                logoUrl,
+                'Authorized Signature cropped and saved! All future quote PDFs and links now use this signature.'
+              );
             }
-            setCropSession(null);
           }}
         />
       )}
