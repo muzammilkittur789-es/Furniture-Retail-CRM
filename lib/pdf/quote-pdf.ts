@@ -994,7 +994,7 @@ export async function generateQuotePdfBytes(data: QuotePdfPayload): Promise<Uint
   if (savings > 0) {
     const discLabel =
       data.discountType === 'percentage' && data.discountValue > 0
-        ? `Showroom Privilege (${data.discountValue}%)`
+        ? `Showroom Discount (${data.discountValue}%)`
         : 'Showroom Discount';
     page.drawText(fitTextToWidth(fontBold, discLabel, 8.5, 130), {
       x: finLeftX,

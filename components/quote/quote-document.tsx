@@ -67,7 +67,10 @@ export function QuoteDocument({ quote, showroom }: QuoteDocumentProps) {
 
   const discountSavings = Math.max(0, quote.subtotal - quote.final_price);
 
-  const discountLabel = 'Discount';
+  const discountLabel =
+    quote.discount_type === 'percentage' && Number(quote.discount_value) > 0
+      ? `Showroom Discount (${quote.discount_value}%)`
+      : 'Showroom Discount';
 
   const shortRef = quote.id.split('-')[0].toUpperCase();
 
