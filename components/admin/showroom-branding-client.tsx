@@ -16,6 +16,7 @@ import {
   Image as ImageIcon,
   Crop,
   FileCheck2,
+  X,
 } from 'lucide-react';
 import { ImageCropModal } from '@/components/admin/image-crop-modal';
 
@@ -30,6 +31,47 @@ async function readFileAsDataUrl(file: File): Promise<string> {
     reader.onload = () => resolve(String(reader.result));
     reader.readAsDataURL(file);
   });
+}
+
+function exportTrimmedSignatureFromCanvas(source: HTMLCanvasElement): string {
+  const ctx = source.getContext('2d');
+  if (!ctx) return source.toDataURL('image/png');
+  const { width, height } = source;
+  const imgData = ctx.getImageData(0, 0, width, height).data;
+
+  let minX = width;
+  let minY = height;
+  let maxX = -1;
+  let maxY = -1;
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (imgData[(y * width + x) * 4 + 3] > 8) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
+  if (maxX < minX || maxY < minY) {
+    return source.toDataURL('image/png');
+  }
+
+  const pad = 16;
+  const sx = Math.max(0, minX - pad);
+  const sy = Math.max(0, minY - pad);
+  const sw = Math.min(width - sx, maxX - minX + 1 + pad * 2);
+  const sh = Math.min(height - sy, maxY - minY + 1 + pad * 2);
+
+  const trimmed = document.createElement('canvas');
+  trimmed.width = Math.max(120, sw);
+  trimmed.height = Math.max(48, sh);
+  const tCtx = trimmed.getContext('2d');
+  if (!tCtx) return source.toDataURL('image/png');
+  tCtx.drawImage(source, sx, sy, sw, sh, (trimmed.width - sw) / 2, (trimmed.height - sh) / 2, sw, sh);
+  return trimmed.toDataURL('image/png');
 }
 
 export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps) {
@@ -47,6 +89,8 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
 
   const [sigMode, setSigMode] = useState<'draw' | 'upload'>('draw');
   const [hasDrawnInk, setHasDrawnInk] = useState(false);
+  const [drawnConfirmed, setDrawnConfirmed] = useState(false);
+  const [pendingDrawnConfirm, setPendingDrawnConfirm] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [cropSession, setCropSession] = useState<{
     mode: 'logo' | 'signature';
@@ -55,6 +99,7 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawingRef = useRef(false);
+  const hasDrawnInkRef = useRef(false);
 
   const getCanvasPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -91,7 +136,9 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
     const pt = getCanvasPoint(e);
     ctx.lineTo(pt.x, pt.y);
     ctx.stroke();
+    hasDrawnInkRef.current = true;
     setHasDrawnInk(true);
+    setDrawnConfirmed(false);
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -100,8 +147,8 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
     try {
       canvasRef.current?.releasePointerCapture(e.pointerId);
     } catch {}
-    if (canvasRef.current && hasDrawnInk) {
-      setSignatureUrl(canvasRef.current.toDataURL('image/png'));
+    if (canvasRef.current && hasDrawnInkRef.current) {
+      setSignatureUrl(exportTrimmedSignatureFromCanvas(canvasRef.current));
     }
   };
 
@@ -111,7 +158,10 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
     if (canvas && ctx) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
+    hasDrawnInkRef.current = false;
     setHasDrawnInk(false);
+    setDrawnConfirmed(false);
+    setPendingDrawnConfirm(null);
     setSignatureUrl(null);
   };
 
@@ -141,17 +191,12 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
     e.target.value = '';
   };
 
-  const handleSaveBranding = () => {
+  const commitBrandingSave = (nextSignatureUrl: string | null) => {
     setFeedback(null);
-    const activeDrawnSig =
-      sigMode === 'draw' && hasDrawnInk && canvasRef.current
-        ? canvasRef.current.toDataURL('image/png')
-        : signatureUrl;
-
     startTransition(async () => {
       const res = await updateShowroomBrandingAction({
         logoUrl,
-        signatureUrl: activeDrawnSig,
+        signatureUrl: nextSignatureUrl,
         signatoryName,
         signatoryTitle,
       });
@@ -159,15 +204,34 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
       if (res.success) {
         if (res.showroom?.logo_url !== undefined) setLogoUrl(res.showroom.logo_url);
         if (res.showroom?.signature_url !== undefined) setSignatureUrl(res.showroom.signature_url);
+        setDrawnConfirmed(true);
+        setPendingDrawnConfirm(null);
         setFeedback({
           type: 'ok',
           text: 'Showroom Logo & Quote Signature saved! All future quote PDFs and customer quote links now use this branding.',
         });
         router.refresh();
       } else {
+        setPendingDrawnConfirm(null);
         setFeedback({ type: 'err', text: res.error || 'Could not save branding settings.' });
       }
     });
+  };
+
+  const handleOpenDrawnConfirmation = () => {
+    if (!canvasRef.current || !hasDrawnInk) return;
+    const trimmed = exportTrimmedSignatureFromCanvas(canvasRef.current);
+    setSignatureUrl(trimmed);
+    setPendingDrawnConfirm(trimmed);
+  };
+
+  const handleSaveBranding = () => {
+    setFeedback(null);
+    if (sigMode === 'draw' && hasDrawnInk && !drawnConfirmed && canvasRef.current) {
+      handleOpenDrawnConfirmation();
+      return;
+    }
+    commitBrandingSave(signatureUrl);
   };
 
   return (
@@ -349,15 +413,39 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
                   </div>
                 )}
               </div>
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={handleClearCanvas}
-                  className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
-                >
-                  <Eraser className="w-3.5 h-3.5" />
-                  <span>Clear Pad</span>
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {drawnConfirmed ? (
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Drawn Signature Uploaded</span>
+                  </span>
+                ) : (
+                  <span className="text-[11px] text-slate-400">
+                    {hasDrawnInk ? 'Ready — confirm before uploading' : 'Draw cleanly in the box above'}
+                  </span>
+                )}
+
+                <div className="flex items-center gap-2 ml-auto">
+                  <button
+                    type="button"
+                    onClick={handleClearCanvas}
+                    disabled={isPending}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                  >
+                    <Eraser className="w-3.5 h-3.5" />
+                    <span>Clear Pad</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleOpenDrawnConfirmation}
+                    disabled={!hasDrawnInk || isPending}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-45 text-white text-xs font-bold transition shadow-2xs cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Confirm &amp; Upload Signature</span>
+                  </button>
+                </div>
               </div>
             </div>
           ) : (
@@ -542,6 +630,84 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
         </div>
       </div>
 
+      {/* Drawn Signature Confirmation Modal */}
+      {pendingDrawnConfirm && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !isPending && setPendingDrawnConfirm(null)}
+        >
+          <div
+            className="max-w-md w-full bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                  Confirm Signature Upload
+                </span>
+                <h3 className="font-display font-extrabold text-lg text-slate-900">
+                  Upload Drawn Signature?
+                </h3>
+                <p className="text-xs text-slate-500">
+                  This signature will be uploaded and displayed on all official quote PDFs and customer links.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => setPendingDrawnConfirm(null)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer disabled:opacity-50"
+                aria-label="Cancel signature upload"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col items-end text-right space-y-1.5">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                For {showroom.name}
+              </p>
+              <div className="w-full h-20 rounded-xl bg-white border border-slate-200 p-2 flex items-center justify-center overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={pendingDrawnConfirm}
+                  alt="Drawn signature preview"
+                  className="max-h-full max-w-full object-contain"
+                />
+              </div>
+              <div className="pt-1">
+                {signatoryName && (
+                  <p className="text-xs font-bold text-slate-900">{signatoryName}</p>
+                )}
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  {signatoryTitle || 'Authorized Signatory'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => setPendingDrawnConfirm(null)}
+                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+              >
+                Keep Drawing
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => commitBrandingSave(pendingDrawnConfirm)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>{isPending ? 'Uploading...' : 'Confirm & Upload'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Interactive Crop & Signature Clean Modal */}
       {cropSession && (
         <ImageCropModal
@@ -553,7 +719,9 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
               setLogoUrl(croppedPng);
             } else {
               setSignatureUrl(croppedPng);
+              hasDrawnInkRef.current = false;
               setHasDrawnInk(false);
+              setDrawnConfirmed(false);
             }
             setCropSession(null);
           }}

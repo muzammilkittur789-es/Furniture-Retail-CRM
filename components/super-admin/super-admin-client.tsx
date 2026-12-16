@@ -24,6 +24,7 @@ import {
   Clock,
   PauseCircle,
   PlayCircle,
+  MessageCircle,
   Sparkles,
   Lock,
   RefreshCw,
@@ -120,6 +121,34 @@ const PLAN_ACTION_META: Record<
     tone: 'emerald',
   },
 };
+
+function buildRenewalWhatsappUrl(
+  sr: ShowroomConfig,
+  daysLeft: number | null,
+  isExpired: boolean,
+  expiryDateFormatted: string | null
+): string | null {
+  const digits = (sr.whatsapp_number || sr.phone || '').replace(/\D/g, '').slice(-10);
+  if (digits.length !== 10) return null;
+
+  const planLabel =
+    sr.plan_name ||
+    (sr.subscription_status === 'trial' ? 'Free Trial' : 'Furniture OS Subscription');
+
+  const timingText = isExpired || daysLeft === 0
+    ? `has expired${expiryDateFormatted ? ` (${expiryDateFormatted})` : ''}`
+    : daysLeft === 1
+    ? `expires in less than 24 hours${expiryDateFormatted ? ` (${expiryDateFormatted})` : ''}`
+    : `is expiring in ${daysLeft} days${expiryDateFormatted ? ` (${expiryDateFormatted})` : ''}`;
+
+  const msg =
+    `Hello ${sr.owner_name || 'Showroom Owner'},\n\n` +
+    `Friendly reminder from *Furniture OS*: your *${planLabel}* for *${sr.name}* ${timingText}.\n\n` +
+    `Please renew your plan at your earliest convenience so your Sales Floor, Quotations, and Admin Dashboard continue running smoothly without interruption.\n\n` +
+    `Reply here if you'd like to activate 1M / 3M / 6M / 1Y renewal right away!`;
+
+  return `https://wa.me/91${digits}?text=${encodeURIComponent(msg)}`;
+}
 
 export function SuperAdminClient({
   initialShowrooms,
@@ -871,6 +900,35 @@ export function SuperAdminClient({
                           <span>Open</span>
                           <ExternalLink className="w-3.5 h-3.5" />
                         </a>
+
+                        {!isPaused &&
+                          daysLeft !== null &&
+                          daysLeft <= 3 &&
+                          (() => {
+                            const renewalUrl = buildRenewalWhatsappUrl(
+                              sr,
+                              daysLeft,
+                              isExpired,
+                              expiryDateFormatted
+                            );
+                            if (!renewalUrl) return null;
+                            return (
+                              <a
+                                href={renewalUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition shadow-2xs ${
+                                  isExpired || daysLeft <= 1
+                                    ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                                    : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                }`}
+                                title={`Send WhatsApp renewal reminder to +91 ${sr.whatsapp_number || sr.phone}`}
+                              >
+                                <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                                <span>WhatsApp Reminder</span>
+                              </a>
+                            );
+                          })()}
 
                         <button
                           type="button"
