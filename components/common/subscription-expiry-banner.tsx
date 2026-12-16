@@ -1,6 +1,6 @@
 import React from 'react';
 import { ShowroomConfig } from '@/lib/types/database';
-import { AlertTriangle, MessageSquare } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, Clock } from 'lucide-react';
 
 interface SubscriptionExpiryBannerProps {
   showroom?: ShowroomConfig;
@@ -18,13 +18,13 @@ export function SubscriptionExpiryBanner({
   }
 
   const isTrial = showroom.subscription_status === 'trial';
-  const planLabel = isTrial ? 'free trial' : 'subscription plan';
+  const labelPrefix = isTrial ? 'Trial' : 'Plan';
+  const isUrgent = daysRemaining === 1;
   const endDateIso = isTrial ? showroom.trial_ends_at : showroom.plan_ends_at;
   const endDateStr = endDateIso
     ? new Date(endDateIso).toLocaleDateString('en-IN', {
         day: 'numeric',
         month: 'short',
-        year: 'numeric',
       })
     : '';
 
@@ -33,31 +33,38 @@ export function SubscriptionExpiryBanner({
     .slice(-10);
 
   const renewMsg = encodeURIComponent(
-    `Hello! My ShowroomOS ${planLabel} for "${showroom.name}" (/s/${showroom.slug}) expires in ${daysRemaining} day${daysRemaining === 1 ? '' : 's'}. I want to renew now.`
+    `Hello! My Furniture OS ${labelPrefix.toLowerCase()} for "${showroom.name}" (/s/${showroom.slug}) expires in ${daysRemaining} day${daysRemaining === 1 ? '' : 's'}. I would like to renew now.`
   );
 
-  const dayText =
-    daysRemaining === 1
-      ? 'expires in less than 24 hours'
-      : `expires in ${daysRemaining} days`;
+  const headline = isUrgent
+    ? `${labelPrefix} expires in <24h`
+    : `${labelPrefix} ends in ${daysRemaining} days`;
 
   return (
     <div
-      className={`w-full rounded-2xl border ${
-        daysRemaining === 1
-          ? 'bg-rose-50 border-rose-300 text-rose-950'
-          : 'bg-amber-50 border-amber-300 text-amber-950'
-      } ${compact ? 'px-3.5 py-2.5' : 'px-4 py-3 sm:px-5 sm:py-3.5'} flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-xs`}
+      className={`w-full rounded-xl border ${
+        isUrgent
+          ? 'bg-rose-50/90 border-rose-200 text-rose-950'
+          : 'bg-amber-50/90 border-amber-200 text-amber-950'
+      } ${compact ? 'px-3 py-2' : 'px-3.5 py-2.5 sm:px-4'} flex items-center justify-between gap-3 shadow-2xs`}
     >
-      <div className="flex items-start sm:items-center gap-2.5 min-w-0">
-        <AlertTriangle
-          className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 mt-0.5 sm:mt-0 ${
-            daysRemaining === 1 ? 'text-rose-600' : 'text-amber-600'
+      <div className="flex items-center gap-2.5 min-w-0">
+        <span
+          className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
+            isUrgent ? 'bg-rose-100 text-rose-600' : 'bg-amber-100 text-amber-700'
           }`}
-        />
-        <p className="text-xs sm:text-sm font-semibold leading-snug">
-          Your {planLabel} for <strong>{showroom.name}</strong> {dayText}
-          {endDateStr ? ` (${endDateStr})` : ''}. Renew now to avoid workspace lock.
+        >
+          {isUrgent ? (
+            <AlertTriangle className="w-3.5 h-3.5" />
+          ) : (
+            <Clock className="w-3.5 h-3.5" />
+          )}
+        </span>
+        <p className="text-xs font-semibold truncate">
+          <span>{headline}</span>
+          {endDateStr && (
+            <span className="opacity-65 font-medium ml-1.5">• {endDateStr}</span>
+          )}
         </p>
       </div>
 
@@ -65,14 +72,14 @@ export function SubscriptionExpiryBanner({
         href={`https://wa.me/91${supportPhone}?text=${renewMsg}`}
         target="_blank"
         rel="noopener noreferrer"
-        className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold shrink-0 transition shadow-2xs ${
-          daysRemaining === 1
+        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 transition shadow-2xs ${
+          isUrgent
             ? 'bg-rose-600 hover:bg-rose-700 text-white'
-            : 'bg-amber-600 hover:bg-amber-700 text-white'
+            : 'bg-slate-900 hover:bg-slate-800 text-white'
         }`}
       >
-        <MessageSquare className="w-3.5 h-3.5" />
-        <span>Renew Now</span>
+        <span>Renew</span>
+        <ArrowUpRight className="w-3.5 h-3.5 opacity-80" />
       </a>
     </div>
   );
