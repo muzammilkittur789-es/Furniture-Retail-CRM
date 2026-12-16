@@ -1,6 +1,5 @@
 import React from 'react';
 import { ShowroomConfig } from '@/lib/types/database';
-import { AlertCircle, CheckCircle2, Clock } from 'lucide-react';
 
 export type PlanBadgeTone = 'green' | 'yellow' | 'red';
 
@@ -47,9 +46,9 @@ export function PlanStatusBadge({
 
   const toneStyles: Record<'light' | 'dark', Record<PlanBadgeTone, string>> = {
     light: {
-      green: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-      yellow: 'bg-amber-50 text-amber-900 border-amber-300',
-      red: 'bg-rose-50 text-rose-800 border-rose-300',
+      green: 'bg-emerald-50/90 text-emerald-800 border-emerald-200/90',
+      yellow: 'bg-amber-50/95 text-amber-900 border-amber-300',
+      red: 'bg-rose-50/95 text-rose-800 border-rose-300',
     },
     dark: {
       green: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
@@ -64,19 +63,15 @@ export function PlanStatusBadge({
     red: 'bg-rose-500 animate-pulse',
   };
 
-  const Icon =
-    tone === 'red' ? AlertCircle : tone === 'yellow' ? Clock : CheckCircle2;
-
   return (
     <div
-      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-[11px] font-bold shadow-2xs ${toneStyles[variant][tone]} ${className}`}
+      className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl border text-xs font-semibold shadow-2xs ${toneStyles[variant][tone]} ${className}`}
       title={`${planName} — ${daysText}`}
     >
       <span className={`w-2 h-2 rounded-full shrink-0 ${dotStyles[tone]}`} />
-      <Icon className="w-3.5 h-3.5 shrink-0 opacity-90" />
-      <span className="truncate max-w-[170px] sm:max-w-none">{planName}</span>
-      <span className="opacity-45">•</span>
-      <span className="whitespace-nowrap font-extrabold">{daysText}</span>
+      <span className="truncate max-w-[180px] sm:max-w-none">{planName}</span>
+      <span className="opacity-35">|</span>
+      <span className="whitespace-nowrap font-bold tabular-nums">{daysText}</span>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { PendingQuotesTable, PendingQuoteRow } from './pending-quotes-table';
 import { ExportReportModal } from './export-report-modal';
 import type { StaffMember, QuoteStatus, DiscountType, ShowroomConfig } from '@/lib/types/database';
 import { LiveClock } from '@/components/common/live-clock';
+import { PlanStatusBadge } from './plan-status-badge';
 import {
   IndianRupee,
   Users,
@@ -53,6 +54,7 @@ interface AdminDashboardClientProps {
   staffList?: StaffMember[];
   showroom?: ShowroomConfig;
   ownerName?: string;
+  daysRemaining?: number;
 }
 
 export function AdminDashboardClient({
@@ -60,6 +62,7 @@ export function AdminDashboardClient({
   staffList = [],
   showroom,
   ownerName,
+  daysRemaining,
 }: AdminDashboardClientProps) {
   const showroomName = showroom?.name || 'Alishan Furnitures';
   const [timeFilter, setTimeFilter] = useState<TimeFilter>('today');
@@ -222,6 +225,15 @@ export function AdminDashboardClient({
             </button>
             <LiveClock variant="button" showSeconds={false} className="self-start sm:self-auto" />
           </div>
+          {showroom && (
+            <div className="self-start sm:self-end">
+              <PlanStatusBadge
+                showroom={showroom}
+                daysRemaining={daysRemaining}
+                variant="light"
+              />
+            </div>
+          )}
           <div className="w-full sm:w-auto grid grid-cols-4 sm:flex items-center gap-1 bg-white p-1 rounded-2xl border border-slate-200/90 shadow-2xs max-w-full">
           {(['today', 'week', 'month', 'year'] as TimeFilter[]).map((tab) => {
             const isActive = timeFilter === tab;

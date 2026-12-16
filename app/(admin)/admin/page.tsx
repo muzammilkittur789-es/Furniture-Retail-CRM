@@ -29,6 +29,7 @@ export default async function AdminDashboardPage() {
         staffList={[]}
         showroom={showroom}
         ownerName={showroom.owner_name}
+        daysRemaining={access.daysRemaining}
       />
     );
   }
@@ -76,6 +77,7 @@ export default async function AdminDashboardPage() {
       staffList={sanitizedStaff}
       showroom={showroom}
       ownerName={adminSession.name}
+      daysRemaining={access.daysRemaining}
     />
   );
 }

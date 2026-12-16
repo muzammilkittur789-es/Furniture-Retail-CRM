@@ -259,13 +259,6 @@ export function AdminShell({
         <main className="flex-1 p-3.5 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {unlockedThisMount && adminSession ? (
             <div className="space-y-4 sm:space-y-6">
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <PlanStatusBadge
-                  showroom={showroom}
-                  daysRemaining={daysRemaining}
-                  variant="light"
-                />
-              </div>
               <SubscriptionExpiryBanner showroom={showroom} daysRemaining={daysRemaining} />
               {children}
             </div>
