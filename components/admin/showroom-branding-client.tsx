@@ -14,37 +14,20 @@ import {
   Eraser,
   Sparkles,
   Image as ImageIcon,
+  Crop,
+  FileCheck2,
 } from 'lucide-react';
+import { ImageCropModal } from '@/components/admin/image-crop-modal';
 
 interface ShowroomBrandingClientProps {
   showroom: ShowroomConfig;
 }
 
-async function compressImageToPngDataUrl(file: File, maxDimension: number): Promise<string> {
+async function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Could not read selected image file.'));
-    reader.onload = () => {
-      const img = new window.Image();
-      img.onerror = () => reject(new Error('Unsupported or corrupted image file.'));
-      img.onload = () => {
-        const scale = Math.min(1, maxDimension / Math.max(img.width || 1, img.height || 1));
-        const w = Math.max(1, Math.round(img.width * scale));
-        const h = Math.max(1, Math.round(img.height * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('Canvas rendering unavailable.'));
-          return;
-        }
-        ctx.clearRect(0, 0, w, h);
-        ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/png'));
-      };
-      img.src = String(reader.result);
-    };
+    reader.onload = () => resolve(String(reader.result));
     reader.readAsDataURL(file);
   });
 }
@@ -65,6 +48,10 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
   const [sigMode, setSigMode] = useState<'draw' | 'upload'>('draw');
   const [hasDrawnInk, setHasDrawnInk] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [cropSession, setCropSession] = useState<{
+    mode: 'logo' | 'signature';
+    src: string;
+  } | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawingRef = useRef(false);
@@ -133,10 +120,10 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
     if (!file) return;
     setFeedback(null);
     try {
-      const pngDataUrl = await compressImageToPngDataUrl(file, 360);
-      setLogoUrl(pngDataUrl);
+      const dataUrl = await readFileAsDataUrl(file);
+      setCropSession({ mode: 'logo', src: dataUrl });
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err?.message || 'Failed to process logo image.' });
+      setFeedback({ type: 'err', text: err?.message || 'Failed to read logo image.' });
     }
     e.target.value = '';
   };
@@ -146,10 +133,10 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
     if (!file) return;
     setFeedback(null);
     try {
-      const pngDataUrl = await compressImageToPngDataUrl(file, 440);
-      setSignatureUrl(pngDataUrl);
+      const dataUrl = await readFileAsDataUrl(file);
+      setCropSession({ mode: 'signature', src: dataUrl });
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err?.message || 'Failed to process signature image.' });
+      setFeedback({ type: 'err', text: err?.message || 'Failed to read signature image.' });
     }
     e.target.value = '';
   };
@@ -265,18 +252,31 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
             </div>
 
             <div className="space-y-2.5 text-center sm:text-left">
-              <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer">
-                <Upload className="w-4 h-4" />
-                <span>{logoUrl ? 'Change Logo Image' : 'Upload Logo (PNG / JPG)'}</span>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={handleLogoFileChange}
-                  className="hidden"
-                />
-              </label>
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer">
+                  <Upload className="w-4 h-4" />
+                  <span>{logoUrl ? 'Change Logo' : 'Upload Logo (PNG / JPG)'}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handleLogoFileChange}
+                    className="hidden"
+                  />
+                </label>
+
+                {logoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setCropSession({ mode: 'logo', src: logoUrl })}
+                    className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold transition cursor-pointer"
+                  >
+                    <Crop className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>Crop Logo</span>
+                  </button>
+                )}
+              </div>
               <p className="text-[11px] text-slate-500 leading-relaxed">
-                Square or horizontal logo works best. Automatically optimized for crisp A4 PDF printing.
+                Crop, zoom &amp; rotate your logo cleanly before saving for crisp A4 PDF quotes.
               </p>
             </div>
           </div>
@@ -361,19 +361,44 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
               </div>
             </div>
           ) : (
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-2.5">
-              <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer">
-                <Upload className="w-4 h-4" />
-                <span>Upload Signature / Stamp (PNG / JPG)</span>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={handleSignatureFileChange}
-                  className="hidden"
-                />
-              </label>
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-3">
+              {signatureUrl && (
+                <div className="mx-auto max-w-[260px] h-16 rounded-xl bg-white border border-slate-200 px-3 py-1.5 flex items-center justify-center overflow-hidden">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={signatureUrl}
+                    alt="Uploaded signature preview"
+                    className="max-h-full max-w-full object-contain"
+                  />
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer">
+                  <Upload className="w-4 h-4" />
+                  <span>{signatureUrl ? 'Upload New Signature' : 'Upload Signature (PNG / JPG)'}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handleSignatureFileChange}
+                    className="hidden"
+                  />
+                </label>
+
+                {signatureUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setCropSession({ mode: 'signature', src: signatureUrl })}
+                    className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold transition cursor-pointer"
+                  >
+                    <Crop className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>Crop &amp; Clean</span>
+                  </button>
+                )}
+              </div>
+
               <p className="text-[11px] text-slate-500">
-                Use a transparent PNG or clean white-background signature scan.
+                Includes interactive cropping &amp; automatic white-paper background removal for phone photos.
               </p>
             </div>
           )}
@@ -407,75 +432,133 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
         </div>
       </div>
 
-      {/* Live Quote Preview Strip */}
+      {/* Executive Live Quote Letterhead & Signature Preview */}
       <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-7 shadow-xs space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
             Live Quote Letterhead &amp; Signature Preview
           </span>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold">
+            <FileCheck2 className="w-3 h-3" />
+            <span>Matches A4 PDF &amp; Customer Link</span>
+          </span>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 p-5 sm:p-6 bg-slate-50/50 space-y-6">
-          {/* Header Preview */}
-          <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-200">
-            <div className="flex items-center gap-3">
-              {logoUrl ? (
-                <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 p-1 flex items-center justify-center overflow-hidden shrink-0">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={logoUrl} alt="Preview Logo" className="w-full h-full object-contain" />
+        {/* Miniature Executive Sheet */}
+        <div className="rounded-2xl border border-slate-200/90 bg-white shadow-sm overflow-hidden">
+          {/* Dual-Tone Top Brand Edge */}
+          <div className="h-1.5 w-full bg-gradient-to-r from-slate-900 via-indigo-600 to-violet-500" />
+
+          <div className="p-4 sm:p-6 space-y-5">
+            {/* Masthead */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 pb-4 border-b border-slate-100">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                {logoUrl ? (
+                  <div className="w-12 h-12 rounded-xl bg-white border border-slate-200 p-1 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={logoUrl} alt="Preview Logo" className="w-full h-full object-contain" />
+                  </div>
+                ) : (
+                  <span className="w-12 h-12 rounded-xl bg-indigo-600 text-white font-display font-bold text-base flex items-center justify-center shrink-0">
+                    {showroom.short_code}
+                  </span>
+                )}
+                <div className="min-w-0">
+                  <p className="font-display font-extrabold text-sm sm:text-base text-slate-900 uppercase tracking-tight leading-snug truncate">
+                    {showroom.name}
+                  </p>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 line-clamp-1">
+                    {showroom.tagline || 'Furniture Showroom'}
+                  </p>
+                  <p className="text-[10px] text-slate-400 mt-0.5 hidden sm:block">
+                    Official Showroom Estimate &amp; Specification Sheet
+                  </p>
                 </div>
-              ) : (
-                <span className="w-12 h-12 rounded-2xl bg-indigo-600 text-white font-display font-bold text-base flex items-center justify-center shrink-0">
-                  {showroom.short_code}
+              </div>
+
+              <div className="flex sm:flex-col items-center sm:items-end justify-between gap-1 shrink-0 bg-slate-50 sm:bg-transparent px-3 py-2 sm:p-0 rounded-xl border sm:border-0 border-slate-100">
+                <span className="inline-block px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
+                  Price Quotation
                 </span>
-              )}
-              <div>
-                <p className="font-display font-extrabold text-base text-slate-900 uppercase">
-                  {showroom.name}
-                </p>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">
-                  {showroom.tagline || 'Furniture Showroom'}
-                </p>
+                <div className="text-right">
+                  <p className="text-[11px] font-mono font-bold text-slate-800 whitespace-nowrap">
+                    Quote #8F4C29A1
+                  </p>
+                </div>
               </div>
             </div>
-            <span className="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold uppercase">
-              Price Quote
-            </span>
-          </div>
 
-          {/* Signature Footer Preview */}
-          <div className="flex items-end justify-between gap-4 pt-2">
-            <p className="text-[11px] text-slate-500 max-w-xs">
-              This quote is generated electronically with official showroom authorization.
-            </p>
-            <div className="text-right space-y-1 min-w-[160px]">
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                For {showroom.name}
-              </p>
-              <div className="h-12 flex items-center justify-end">
-                {signatureUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={signatureUrl}
-                    alt="Signature Preview"
-                    className="max-h-12 max-w-[150px] object-contain"
-                  />
-                ) : (
-                  <span className="text-[11px] italic text-slate-300">No signature uploaded yet</span>
-                )}
+            {/* Compact Sample Specification Strip */}
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 flex items-center justify-between gap-3 text-[11px]">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-2 h-2 rounded-full bg-indigo-600 shrink-0" />
+                <span className="font-semibold text-slate-700 truncate">
+                  Sample Itemized Furniture &amp; Showroom Discount Breakdown
+                </span>
               </div>
-              <div className="border-t border-slate-300 pt-1">
-                {signatoryName && (
-                  <p className="text-xs font-bold text-slate-900">{signatoryName}</p>
-                )}
-                <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
-                  {signatoryTitle || 'Authorized Signatory'}
+              <span className="font-display font-extrabold text-slate-900 shrink-0 tabular-nums">
+                ₹2,37,500
+              </span>
+            </div>
+
+            {/* Bottom Split: Terms Note (Left) + Authorized Signatory (Right) */}
+            <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+              <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 border-l-4 border-l-amber-500 text-left space-y-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-900 block">
+                  Estimate Validity
+                </span>
+                <p className="text-[11px] text-amber-800/90 leading-relaxed">
+                  Generated electronically with official showroom authorization. Prices valid for 7 days from issue date.
                 </p>
+              </div>
+
+              <div className="flex flex-col items-end text-right pt-1">
+                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                  For {showroom.name}
+                </p>
+                <div className="h-12 w-44 flex items-center justify-end mt-1 overflow-hidden">
+                  {signatureUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={signatureUrl}
+                      alt="Signature Preview"
+                      className="max-h-12 max-w-[165px] object-contain"
+                    />
+                  ) : (
+                    <span className="text-[11px] italic text-slate-300">No signature added yet</span>
+                  )}
+                </div>
+                <div className="w-48 border-t border-slate-300 pt-1.5 mt-1">
+                  {signatoryName && (
+                    <p className="text-xs font-bold text-slate-900">{signatoryName}</p>
+                  )}
+                  <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+                    {signatoryTitle || 'Authorized Signatory'}
+                  </p>
+                </div>
               </div>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Interactive Crop & Signature Clean Modal */}
+      {cropSession && (
+        <ImageCropModal
+          imageSrc={cropSession.src}
+          mode={cropSession.mode}
+          onCancel={() => setCropSession(null)}
+          onApply={(croppedPng) => {
+            if (cropSession.mode === 'logo') {
+              setLogoUrl(croppedPng);
+            } else {
+              setSignatureUrl(croppedPng);
+              setHasDrawnInk(false);
+            }
+            setCropSession(null);
+          }}
+        />
+      )}
     </div>
   );
 }
