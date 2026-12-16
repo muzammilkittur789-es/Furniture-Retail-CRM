@@ -1687,6 +1687,16 @@ async function main() {
     await db.dbDeleteShowroomWorkspace(srId);
   });
 
+  await runAsyncTest('Admin Dashboard Plan Badge displays green (>3d/unlimited), yellow (2-3d), and red (1d)', async () => {
+    const { getPlanBadgeTone } = await import('../components/admin/plan-status-badge');
+    assert.strictEqual(getPlanBadgeTone(undefined), 'green');
+    assert.strictEqual(getPlanBadgeTone(15), 'green');
+    assert.strictEqual(getPlanBadgeTone(4), 'green');
+    assert.strictEqual(getPlanBadgeTone(3), 'yellow');
+    assert.strictEqual(getPlanBadgeTone(2), 'yellow');
+    assert.strictEqual(getPlanBadgeTone(1), 'red');
+  });
+
   console.log('\n===============================================================');
   console.log(`🎉 ALL ${passedTests} OF ${totalTests} COMPREHENSIVE TESTS PASSED WITH 100% SUCCESS!`);
   console.log('===============================================================\n');
