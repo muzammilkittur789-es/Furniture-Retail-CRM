@@ -8,6 +8,7 @@ import { AdminPinModal } from './admin-pin-modal';
 import { PlanStatusBadge } from './plan-status-badge';
 import { LiveClock } from '@/components/common/live-clock';
 import { SubscriptionExpiryBanner } from '@/components/common/subscription-expiry-banner';
+import { WorkspaceCookieSync } from '@/components/common/workspace-cookie-sync';
 import { logoutAdminAction } from '@/app/(admin)/admin/actions';
 import {
   LayoutDashboard,
@@ -94,6 +95,7 @@ export function AdminShell({
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row text-slate-900 font-sans">
+      {showroom?.slug && <WorkspaceCookieSync slug={showroom.slug} />}
       {/* 1. Admin PIN Gate */}
       <AdminPinModal isOpen={isLocked} onSuccess={handleAdminSuccess} />
 

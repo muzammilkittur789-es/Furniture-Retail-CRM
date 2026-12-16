@@ -1562,6 +1562,7 @@ async function main() {
 
   await runAsyncTest('Rotating existing showroom slug keeps all data intact and blocks old plain URL', async () => {
     const db = await import('../lib/store/db');
+    const twilio = await import('../lib/whatsapp/twilio');
     const created = await db.dbCreateTrialShowroom({
       name: 'Legacy Plains Showroom',
       slug: 'legacy-plains',
@@ -1581,6 +1582,20 @@ async function main() {
     assert.strictEqual(await db.dbFindShowroomByExactSlug('legacy-plains'), null);
     assert.ok(await db.dbFindShowroomByExactSlug('legacy-plains-9x4k2m'));
     assert.strictEqual((await db.dbGetAllProducts(srId)).length, 4);
+
+    // Verify DB lookup by ID and 10 PM nightly report immediately use the new rotated URL
+    const freshById = await db.dbGetShowroomById(srId);
+    assert.strictEqual(freshById.slug, 'legacy-plains-9x4k2m');
+    const nightlyReport = await twilio.compileDaily10pmClosingReport(freshById);
+    assert.ok(
+      nightlyReport.message.includes('/s/legacy-plains-9x4k2m'),
+      '10 PM WhatsApp report must reference the new rotated slug'
+    );
+    assert.ok(
+      !nightlyReport.message.includes('/s/legacy-plains\n') &&
+        !nightlyReport.message.endsWith('/s/legacy-plains'),
+      '10 PM WhatsApp report must not contain the retired slug'
+    );
 
     await db.dbDeleteShowroomWorkspace(srId);
   });

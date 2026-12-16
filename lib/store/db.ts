@@ -14,6 +14,7 @@ import {
 import * as localStore from '@/lib/store/showroom-store';
 import { hashPin, isHashedPin, verifyPinAgainstStored } from '@/lib/security/pin';
 import { encryptShowroomPii, decryptShowroomPii } from '@/lib/security/server-vault';
+import { getActiveSessionShowroomId } from '@/lib/security/session';
 
 export const SHOWROOM_COOKIE_NAME = 'showroom_workspace_slug';
 export const DEFAULT_SHOWROOM_SLUG = 'alishan';
@@ -194,15 +195,22 @@ export async function uploadBrandingAssetIfNeeded(
 
 export async function dbGetShowroomBySlug(slug?: string): Promise<ShowroomConfig> {
   const targetSlug = await getActiveShowroomSlug(slug);
-  const localMatch =
-    localStore
-      .getAllShowroomsFromStore()
-      .find((s) => s.slug.toLowerCase() === targetSlug) ||
-    localStore.getShowroomByIdFromStore(DEFAULT_SHOWROOM_ID) ||
-    localStore.getShowroomBySlugFromStore(DEFAULT_SHOWROOM_SLUG)!;
+  const exactLocal = localStore
+    .getAllShowroomsFromStore()
+    .find((s) => s.slug.toLowerCase() === targetSlug);
 
   if (!isSupabaseConfigured()) {
-    return localMatch;
+    if (exactLocal) return exactLocal;
+    if (!slug) {
+      const sessionShowroomId = await getActiveSessionShowroomId();
+      if (sessionShowroomId) {
+        return dbGetShowroomById(sessionShowroomId);
+      }
+    }
+    return (
+      localStore.getShowroomByIdFromStore(DEFAULT_SHOWROOM_ID) ||
+      localStore.getShowroomBySlugFromStore(DEFAULT_SHOWROOM_SLUG)!
+    );
   }
 
   try {
@@ -217,6 +225,14 @@ export async function dbGetShowroomBySlug(slug?: string): Promise<ShowroomConfig
       return data as ShowroomConfig;
     }
 
+    // If URL slug rotated while an owner/salesperson still holds an active signed session, keep their showroom synced
+    if (!slug) {
+      const sessionShowroomId = await getActiveSessionShowroomId();
+      if (sessionShowroomId) {
+        return dbGetShowroomById(sessionShowroomId);
+      }
+    }
+
     // Fallback to flagship workspace row by immutable ID if requested slug wasn't found
     const { data: fallbackRow } = await supabase
       .from('showrooms')
@@ -228,7 +244,11 @@ export async function dbGetShowroomBySlug(slug?: string): Promise<ShowroomConfig
     console.warn('Supabase dbGetShowroomBySlug fallback:', err);
   }
 
-  return localMatch;
+  return (
+    exactLocal ||
+    localStore.getShowroomByIdFromStore(DEFAULT_SHOWROOM_ID) ||
+    localStore.getShowroomBySlugFromStore(DEFAULT_SHOWROOM_SLUG)!
+  );
 }
 
 /**

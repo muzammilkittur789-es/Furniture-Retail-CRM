@@ -11,6 +11,7 @@ import {
   dbDeleteShowroomWorkspace,
   dbTestSupabaseHealth,
   resolveShowroomPlanUpdate,
+  SHOWROOM_COOKIE_NAME,
   type PlanActionType,
 } from '@/lib/store/db';
 import {
@@ -272,8 +273,37 @@ export async function regenerateShowroomSlugAction(
   const nextSlug = `${strippedBase || 'showroom'}-${suffix}`;
 
   const res = await dbUpdateShowroomSlug(showroomId, nextSlug);
-  if (res.success) {
-    safeRevalidate('/super-admin');
+  if (res.success && res.showroom) {
+    // Update caller workspace cookie if it pointed to the old slug
+    try {
+      const { cookies } = require('next/headers');
+      const cookieStore = await cookies();
+      if (cookieStore.get(SHOWROOM_COOKIE_NAME)?.value === target.slug) {
+        cookieStore.set(SHOWROOM_COOKIE_NAME, res.showroom.slug, {
+          path: '/',
+          maxAge: 60 * 60 * 24 * 365,
+          sameSite: 'lax',
+        });
+      }
+    } catch {}
+
+    // Revalidate every route referencing the showroom URL across portals
+    const pathsToRefresh = [
+      '/super-admin',
+      `/s/${target.slug}`,
+      `/s/${res.showroom.slug}`,
+      '/',
+      '/sales',
+      '/admin',
+      '/admin/products',
+      '/admin/staff',
+      '/admin/branding',
+      '/admin/analytics',
+    ];
+    pathsToRefresh.forEach((p) => safeRevalidate(p));
+    try {
+      revalidatePath('/quote/[id]', 'page');
+    } catch {}
   }
   return res;
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useTransition, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { ShowroomConfig } from '@/lib/types/database';
 import {
   verifySuperAdminPinAction,
@@ -176,6 +177,7 @@ export function SuperAdminClient({
   initialUnlocked = false,
   gateKey = '',
 }: SuperAdminClientProps) {
+  const router = useRouter();
   const [unlocked, setUnlocked] = useState(initialUnlocked);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
@@ -201,6 +203,7 @@ export function SuperAdminClient({
     showroom: ShowroomConfig;
     action: PlanActionType;
   } | null>(null);
+  const [confirmRotateShowroom, setConfirmRotateShowroom] = useState<ShowroomConfig | null>(null);
   const [seedCatalog, setSeedCatalog] = useState(true);
   const [formMsg, setFormMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -356,22 +359,25 @@ export function SuperAdminClient({
   };
 
   const handleRotateSlug = (sr: ShowroomConfig) => {
-    if (
-      typeof window !== 'undefined' &&
-      !window.confirm(
-        `Generate a new secret link for "${sr.name}"?\n\nOld /s/${sr.slug} bookmarks will stop working, while all furniture stock, staff PINs, and quotes stay 100% preserved.`
-      )
-    ) {
-      return;
-    }
+    setConfirmRotateShowroom(sr);
+  };
 
+  const executeRotateSlug = (sr: ShowroomConfig) => {
     startTransition(async () => {
       const res = await regenerateShowroomSlugAction(sr.id);
       if (res.success && res.showroom) {
+        const updated = res.showroom;
         setShowrooms((prev) =>
-          prev.map((item) => (item.id === sr.id ? res.showroom! : item))
+          prev.map((item) => (item.id === sr.id ? updated : item))
         );
+        setCopiedId((curr) => (curr === sr.id ? null : curr));
+        setConfirmRotateShowroom(null);
+        showCloudNotice(
+          `URL rotated for "${updated.name}" → /s/${updated.slug} (updated across links, sessions & 10 PM reports)`
+        );
+        router.refresh();
       } else {
+        setConfirmRotateShowroom(null);
         alert(res.error || 'Could not generate new secret link.');
       }
     });
@@ -1322,6 +1328,76 @@ export function SuperAdminClient({
                 </>
               );
             })()}
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Rotate URL Modal */}
+      {confirmRotateShowroom && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !isPending && setConfirmRotateShowroom(null)}
+        >
+          <div
+            className="max-w-md w-full bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                  Rotate Secret URL
+                </span>
+                <h3 className="font-display font-extrabold text-lg text-slate-900">
+                  Generate New Link for {confirmRotateShowroom.name}?
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => setConfirmRotateShowroom(null)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer disabled:opacity-50"
+                aria-label="Cancel rotate"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500">Current Link (will stop working)</span>
+                <code className="text-[11px] font-mono text-rose-700 bg-rose-50 px-2 py-0.5 rounded">
+                  /s/{confirmRotateShowroom.slug}
+                </code>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500">Catalog, Staff, Quotes &amp; Reports</span>
+                <span className="font-bold text-emerald-700">100% Preserved &amp; Auto-Updated</span>
+              </div>
+            </div>
+
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              The old URL will immediately return 404 for security. Super Admin quick links, active showroom sessions, renewal reminders, and nightly 10 PM reports will automatically switch to the new URL.
+            </p>
+
+            <div className="flex items-center justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => setConfirmRotateShowroom(null)}
+                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => executeRotateSlug(confirmRotateShowroom)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isPending ? 'animate-spin' : ''}`} />
+                <span>{isPending ? 'Rotating...' : 'Rotate Secret Link'}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -17,6 +17,7 @@ import {
 } from '@/app/(sales)/sales/actions';
 import { formatINR, isLeadActiveForMorningShift } from '@/lib/utils';
 import { SubscriptionExpiryBanner } from '@/components/common/subscription-expiry-banner';
+import { WorkspaceCookieSync } from '@/components/common/workspace-cookie-sync';
 import { Lock, ShoppingBag, ChevronUp, Armchair, PhoneCall, Plus, Camera, X, ArrowLeft, Check } from 'lucide-react';
 
 interface SalesFloorClientProps {
@@ -297,6 +298,7 @@ export function SalesFloorClient({
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans pb-24 lg:pb-12 text-slate-900">
+      {showroom?.slug && <WorkspaceCookieSync slug={showroom.slug} />}
       {/* 1. Terminal PIN Pad Modal */}
       <PinPadModal
         isOpen={isLocked}

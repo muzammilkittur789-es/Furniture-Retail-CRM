@@ -188,6 +188,25 @@ export async function getServerSalesSession(expectedShowroomId?: string): Promis
   return { id: parsed.id, name: parsed.name, role: parsed.role };
 }
 
+/**
+ * Extracts showroomId from any active verified Admin or Sales session cookie.
+ * Used when a showroom URL slug has rotated so authenticated tabs stay locked to their showroom.
+ */
+export async function getActiveSessionShowroomId(): Promise<string | null> {
+  const { cookieStore, outsideHttpContext } = await getRequestCookieStore();
+  if (outsideHttpContext || !cookieStore) return null;
+
+  const adminRaw = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
+  const parsedAdmin = verifyToken<SignedAdminPayload>(adminRaw);
+  if (parsedAdmin?.showroomId) return parsedAdmin.showroomId;
+
+  const salesRaw = cookieStore.get(SALES_SESSION_COOKIE)?.value;
+  const parsedSales = verifyToken<SignedSalesPayload>(salesRaw);
+  if (parsedSales?.showroomId) return parsedSales.showroomId;
+
+  return null;
+}
+
 export async function getServerOwnerHandoffSession(
   expectedShowroomId?: string
 ): Promise<StaffSession | null> {
