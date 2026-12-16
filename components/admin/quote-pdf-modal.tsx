@@ -286,12 +286,12 @@ export function QuotePdfModal({ quote, showroom, onClose }: QuotePdfModalProps) 
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       {showroom?.logo_url ? (
-                        <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 p-0.5 flex items-center justify-center overflow-hidden shadow-xs shrink-0">
+                        <div className="w-9 h-9 rounded-xl border border-slate-200/90 flex items-center justify-center overflow-hidden shadow-xs shrink-0">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={showroom.logo_url}
                             alt={`${showroomName} logo`}
-                            className="w-full h-full object-contain"
+                            className="w-full h-full object-cover"
                           />
                         </div>
                       ) : (

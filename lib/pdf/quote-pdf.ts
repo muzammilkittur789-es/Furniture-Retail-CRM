@@ -349,23 +349,22 @@ export async function generateQuotePdfBytes(data: QuotePdfPayload): Promise<Uint
 
   const logoBoxBottomY = currentY - logoSize + 10;
   if (embeddedLogo) {
-    const scale = Math.min((logoSize - 6) / embeddedLogo.width, (logoSize - 6) / embeddedLogo.height);
+    const scale = Math.min(logoSize / embeddedLogo.width, logoSize / embeddedLogo.height);
     const drawW = embeddedLogo.width * scale;
     const drawH = embeddedLogo.height * scale;
-    page.drawRectangle({
-      x: margin,
-      y: logoBoxBottomY,
-      width: logoSize,
-      height: logoSize,
-      color: colorWhite,
-      borderColor: colorDivider,
-      borderWidth: 0.9,
-    });
     page.drawImage(embeddedLogo, {
       x: margin + (logoSize - drawW) / 2,
       y: logoBoxBottomY + (logoSize - drawH) / 2,
       width: drawW,
       height: drawH,
+    });
+    page.drawRectangle({
+      x: margin,
+      y: logoBoxBottomY,
+      width: logoSize,
+      height: logoSize,
+      borderColor: colorDivider,
+      borderWidth: 0.75,
     });
   } else {
     page.drawRectangle({

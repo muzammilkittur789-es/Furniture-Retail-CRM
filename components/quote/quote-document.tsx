@@ -121,12 +121,12 @@ export function QuoteDocument({ quote, showroom }: QuoteDocumentProps) {
       <header className="p-5 sm:p-8 md:p-12 border-b border-slate-100 flex items-center justify-between gap-3 sm:gap-6">
         <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
           {showroom?.logo_url ? (
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white border border-slate-200 p-1 flex items-center justify-center overflow-hidden shadow-xs shrink-0">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl border border-slate-200/90 flex items-center justify-center overflow-hidden shadow-xs shrink-0">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={showroom.logo_url}
                 alt={`${showroomName} logo`}
-                className="w-full h-full object-contain"
+                className="w-full h-full object-cover"
               />
             </div>
           ) : (

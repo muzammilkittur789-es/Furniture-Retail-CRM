@@ -314,12 +314,12 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-5 p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80">
-            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs p-2">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border border-slate-200 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
               {logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={logoUrl} alt={`${showroom.name} logo`} className="w-full h-full object-contain" />
+                <img src={logoUrl} alt={`${showroom.name} logo`} className="w-full h-full object-cover" />
               ) : (
-                <div className="w-full h-full rounded-xl bg-indigo-600 text-white font-display font-bold text-2xl flex items-center justify-center">
+                <div className="w-full h-full bg-indigo-600 text-white font-display font-bold text-2xl flex items-center justify-center">
                   {showroom.short_code}
                 </div>
               )}
@@ -561,9 +561,9 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 pb-4 border-b border-slate-100">
               <div className="flex items-center gap-3 min-w-0 flex-1">
                 {logoUrl ? (
-                  <div className="w-12 h-12 rounded-xl bg-white border border-slate-200 p-1 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
+                  <div className="w-12 h-12 rounded-xl border border-slate-200/90 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={logoUrl} alt="Preview Logo" className="w-full h-full object-contain" />
+                    <img src={logoUrl} alt="Preview Logo" className="w-full h-full object-cover" />
                   </div>
                 ) : (
                   <span className="w-12 h-12 rounded-xl bg-indigo-600 text-white font-display font-bold text-base flex items-center justify-center shrink-0">

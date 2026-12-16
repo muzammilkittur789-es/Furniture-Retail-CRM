@@ -102,9 +102,9 @@ export function AdminShell({
       <div className="md:hidden bg-slate-900 text-white border-b border-slate-800 px-4 py-3 flex items-center justify-between sticky top-0 z-40">
         <div className="flex items-center gap-2.5">
           {showroom?.logo_url ? (
-            <div className="w-8 h-8 rounded-xl bg-white p-0.5 flex items-center justify-center overflow-hidden shadow-xs shrink-0">
+            <div className="w-8 h-8 rounded-xl flex items-center justify-center overflow-hidden shadow-xs shrink-0 ring-1 ring-white/15">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={showroom.logo_url} alt={showroomName} className="w-full h-full object-contain" />
+              <img src={showroom.logo_url} alt={showroomName} className="w-full h-full object-cover" />
             </div>
           ) : (
             <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white flex items-center justify-center font-display text-xs font-bold shadow-xs">
@@ -149,9 +149,9 @@ export function AdminShell({
           <div className="flex items-center justify-between pb-5 border-b border-slate-800">
             <div className="flex items-center gap-3.5 min-w-0">
               {showroom?.logo_url ? (
-                <div className="w-10 h-10 rounded-2xl bg-white p-1 flex items-center justify-center overflow-hidden shadow-md shrink-0">
+                <div className="w-10 h-10 rounded-2xl flex items-center justify-center overflow-hidden shadow-md shrink-0 ring-1 ring-white/15">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={showroom.logo_url} alt={showroomName} className="w-full h-full object-contain" />
+                  <img src={showroom.logo_url} alt={showroomName} className="w-full h-full object-cover" />
                 </div>
               ) : (
                 <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white flex items-center justify-center font-display text-base font-bold shadow-md shadow-indigo-600/30 shrink-0">

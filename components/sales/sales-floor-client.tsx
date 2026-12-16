@@ -315,9 +315,9 @@ export function SalesFloorClient({
           {/* Brand Logo & Showroom Title (Guaranteed un-truncated on all screen widths) */}
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             {showroom?.logo_url ? (
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-white border border-slate-200 p-1 flex items-center justify-center overflow-hidden shadow-xs shrink-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl border border-slate-200/90 flex items-center justify-center overflow-hidden shadow-xs shrink-0">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={showroom.logo_url} alt={showroomName} className="w-full h-full object-contain" />
+                <img src={showroom.logo_url} alt={showroomName} className="w-full h-full object-cover" />
               </div>
             ) : (
               <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-800 text-white flex items-center justify-center font-display font-bold text-sm sm:text-base shadow-md shadow-indigo-600/20 border border-indigo-400/30 shrink-0">
