@@ -464,6 +464,7 @@ export type PlanActionType =
   | 'activate_90d'
   | 'activate_180d'
   | 'activate_365d'
+  | 'custom'
   | 'extend_trial_15d'
   | 'pause'
   | 'resume';
@@ -475,7 +476,8 @@ export type PlanActionType =
 export function resolveShowroomPlanUpdate(
   actionType: PlanActionType,
   existing?: ShowroomConfig | null,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  customOptions?: { days: number; isTrial?: boolean }
 ): {
   subscription_status: SubscriptionStatus;
   trial_ends_at: string | null;
@@ -530,6 +532,21 @@ export function resolveShowroomPlanUpdate(
       trial_ends_at: null,
       plan_ends_at: new Date(nowMs + 365 * dayMs).toISOString(),
       plan_name: '1 Year Plan (365 Days)',
+    };
+  }
+  if (actionType === 'custom') {
+    const rawDays = Number(customOptions?.days || 30);
+    const days = Math.max(1, Math.min(3650, Math.floor(Number.isFinite(rawDays) ? rawDays : 30)));
+    const isTrial = Boolean(customOptions?.isTrial);
+    const endIso = new Date(nowMs + days * dayMs).toISOString();
+    const dayWord = days === 1 ? 'Day' : 'Days';
+    return {
+      subscription_status: isTrial ? 'trial' : 'active',
+      trial_ends_at: isTrial ? endIso : null,
+      plan_ends_at: isTrial ? null : endIso,
+      plan_name: isTrial
+        ? `Custom Trial (${days} ${dayWord})`
+        : `Custom Plan (${days} ${dayWord})`,
     };
   }
   if (actionType === 'pause') {

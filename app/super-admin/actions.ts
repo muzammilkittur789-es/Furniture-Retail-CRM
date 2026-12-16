@@ -131,6 +131,7 @@ export async function createTrialShowroomAction(input: {
   ownerPin: string;
   trialDays: number;
   planType?: Exclude<PlanActionType, 'pause' | 'resume' | 'extend_trial_15d'>;
+  customIsTrial?: boolean;
   address?: string;
   encryptedVaultKey?: string | null;
   vaultSalt?: string | null;
@@ -169,6 +170,17 @@ export async function createTrialShowroomAction(input: {
     status = 'active';
     durationDays = 365;
     planName = '1 Year Plan (365 Days)';
+  } else if (input.planType === 'custom') {
+    const rawDays = Number(input.trialDays);
+    if (!Number.isFinite(rawDays) || rawDays < 1 || rawDays > 3650) {
+      return { success: false, error: 'Custom plan days must be between 1 and 3650.' };
+    }
+    durationDays = Math.floor(rawDays);
+    status = input.customIsTrial ? 'trial' : 'active';
+    const dayWord = durationDays === 1 ? 'Day' : 'Days';
+    planName = input.customIsTrial
+      ? `Custom Trial (${durationDays} ${dayWord})`
+      : `Custom Plan (${durationDays} ${dayWord})`;
   }
 
   const res = await dbCreateTrialShowroom({
@@ -195,11 +207,19 @@ export async function createTrialShowroomAction(input: {
 
 export async function updateShowroomStatusAction(
   showroomId: string,
-  actionType: PlanActionType
+  actionType: PlanActionType,
+  customOptions?: { days: number; isTrial?: boolean }
 ): Promise<{ success: boolean; showroom?: ShowroomConfig; error?: string }> {
   const auth = await assertServerSuperAdminSession();
   if (!auth.ok) {
     return { success: false, error: auth.error };
+  }
+
+  if (actionType === 'custom') {
+    const rawDays = Number(customOptions?.days);
+    if (!Number.isFinite(rawDays) || rawDays < 1 || rawDays > 3650) {
+      return { success: false, error: 'Custom plan days must be between 1 and 3650.' };
+    }
   }
 
   if (
@@ -214,7 +234,7 @@ export async function updateShowroomStatusAction(
     return { success: false, error: 'Showroom not found.' };
   }
 
-  const updates = resolveShowroomPlanUpdate(actionType, existing);
+  const updates = resolveShowroomPlanUpdate(actionType, existing, Date.now(), customOptions);
   const res = await dbUpdateShowroomSubscription(showroomId, updates);
 
   if (res.success) {

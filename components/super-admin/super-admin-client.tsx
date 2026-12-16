@@ -104,6 +104,13 @@ const PLAN_ACTION_META: Record<
     confirmLabel: 'Activate 1Y Plan',
     tone: 'slate',
   },
+  custom: {
+    title: 'Activate Custom Duration Plan',
+    badge: 'Custom',
+    description: 'Enter any custom number of days (1–3650) starting today.',
+    confirmLabel: 'Activate Custom Plan',
+    tone: 'indigo' as any,
+  },
   pause: {
     title: 'Pause Showroom Access',
     badge: 'Pause',
@@ -122,12 +129,13 @@ const PLAN_ACTION_META: Record<
   },
 };
 
-function buildRenewalWhatsappUrl(
+function buildClientWhatsappUrl(
   sr: ShowroomConfig,
   daysLeft: number | null,
   isExpired: boolean,
+  isPaused: boolean,
   expiryDateFormatted: string | null
-): string | null {
+): { url: string; isUrgent: boolean } | null {
   const digits = (sr.whatsapp_number || sr.phone || '').replace(/\D/g, '').slice(-10);
   if (digits.length !== 10) return null;
 
@@ -135,19 +143,31 @@ function buildRenewalWhatsappUrl(
     sr.plan_name ||
     (sr.subscription_status === 'trial' ? 'Free Trial' : 'Furniture OS Subscription');
 
-  const timingText = isExpired || daysLeft === 0
-    ? `has expired${expiryDateFormatted ? ` (${expiryDateFormatted})` : ''}`
-    : daysLeft === 1
-    ? `expires in less than 24 hours${expiryDateFormatted ? ` (${expiryDateFormatted})` : ''}`
-    : `is expiring in ${daysLeft} days${expiryDateFormatted ? ` (${expiryDateFormatted})` : ''}`;
+  const isUrgent = !isPaused && daysLeft !== null && daysLeft <= 3;
+
+  if (isUrgent) {
+    const timingText =
+      isExpired || daysLeft === 0
+        ? `has expired${expiryDateFormatted ? ` (${expiryDateFormatted})` : ''}`
+        : daysLeft === 1
+        ? `expires in less than 24 hours${expiryDateFormatted ? ` (${expiryDateFormatted})` : ''}`
+        : `is expiring in ${daysLeft} days${expiryDateFormatted ? ` (${expiryDateFormatted})` : ''}`;
+
+    const msg =
+      `Hello ${sr.owner_name || 'Showroom Owner'},\n\n` +
+      `Friendly reminder from *Furniture OS*: your *${planLabel}* for *${sr.name}* ${timingText}.\n\n` +
+      `Please renew your plan at your earliest convenience so your Sales Floor, Quotations, and Admin Dashboard continue running smoothly without interruption.\n\n` +
+      `Reply here if you'd like to activate 1M / 3M / 6M / 1Y or custom-day renewal right away!`;
+
+    return { url: `https://wa.me/91${digits}?text=${encodeURIComponent(msg)}`, isUrgent: true };
+  }
 
   const msg =
     `Hello ${sr.owner_name || 'Showroom Owner'},\n\n` +
-    `Friendly reminder from *Furniture OS*: your *${planLabel}* for *${sr.name}* ${timingText}.\n\n` +
-    `Please renew your plan at your earliest convenience so your Sales Floor, Quotations, and Admin Dashboard continue running smoothly without interruption.\n\n` +
-    `Reply here if you'd like to activate 1M / 3M / 6M / 1Y renewal right away!`;
+    `Checking in from *Furniture OS* regarding *${sr.name}* (${isPaused ? 'Currently Paused' : planLabel}). ` +
+    `Let us know if you need any help with your showroom quotes, branding, or plan renewal!`;
 
-  return `https://wa.me/91${digits}?text=${encodeURIComponent(msg)}`;
+  return { url: `https://wa.me/91${digits}?text=${encodeURIComponent(msg)}`, isUrgent: false };
 }
 
 export function SuperAdminClient({
@@ -173,6 +193,10 @@ export function SuperAdminClient({
   const [selectedPlan, setSelectedPlan] = useState<
     Exclude<PlanActionType, 'pause' | 'resume' | 'extend_trial_15d'>
   >('trial_15d');
+  const [formCustomDays, setFormCustomDays] = useState<number>(45);
+  const [formCustomIsTrial, setFormCustomIsTrial] = useState<boolean>(false);
+  const [modalCustomDays, setModalCustomDays] = useState<number>(45);
+  const [modalCustomIsTrial, setModalCustomIsTrial] = useState<boolean>(false);
   const [confirmPlanChange, setConfirmPlanChange] = useState<{
     showroom: ShowroomConfig;
     action: PlanActionType;
@@ -259,7 +283,7 @@ export function SuperAdminClient({
     }
 
     const planDaysMap: Record<
-      Exclude<PlanActionType, 'pause' | 'resume' | 'extend_trial_15d'>,
+      Exclude<PlanActionType, 'pause' | 'resume' | 'extend_trial_15d' | 'custom'>,
       number
     > = {
       trial_7d: 7,
@@ -270,6 +294,11 @@ export function SuperAdminClient({
       activate_365d: 365,
     };
 
+    const resolvedDays =
+      selectedPlan === 'custom'
+        ? Math.max(1, Math.min(3650, Math.floor(Number(formCustomDays) || 30)))
+        : planDaysMap[selectedPlan];
+
     startTransition(async () => {
       const res = await createTrialShowroomAction({
         name,
@@ -277,8 +306,9 @@ export function SuperAdminClient({
         ownerName,
         phone,
         ownerPin,
-        trialDays: planDaysMap[selectedPlan],
+        trialDays: resolvedDays,
         planType: selectedPlan,
+        customIsTrial: selectedPlan === 'custom' ? formCustomIsTrial : undefined,
         seedStarterCatalog: seedCatalog,
       });
 
@@ -405,9 +435,13 @@ export function SuperAdminClient({
     };
   }, [showrooms, searchQuery, statusFilter, sortByExpiry]);
 
-  const executeStatusChange = (showroomId: string, action: PlanActionType) => {
+  const executeStatusChange = (
+    showroomId: string,
+    action: PlanActionType,
+    customOpts?: { days: number; isTrial?: boolean }
+  ) => {
     startTransition(async () => {
-      const res = await updateShowroomStatusAction(showroomId, action);
+      const res = await updateShowroomStatusAction(showroomId, action, customOpts);
       if (res.success && res.showroom) {
         setShowrooms((prev) =>
           prev.map((s) => (s.id === showroomId ? res.showroom! : s))
@@ -421,6 +455,10 @@ export function SuperAdminClient({
   };
 
   const handleStatusChange = (showroom: ShowroomConfig, action: PlanActionType) => {
+    if (action === 'custom') {
+      setModalCustomDays(45);
+      setModalCustomIsTrial(false);
+    }
     setConfirmPlanChange({ showroom, action });
   };
 
@@ -667,9 +705,58 @@ export function SuperAdminClient({
                 <option value="activate_90d">3 Months (90 Days)</option>
                 <option value="activate_180d">6 Months (180 Days)</option>
                 <option value="activate_365d">1 Year (365 Days)</option>
+                <option value="custom">Custom Days Plan</option>
               </select>
             </div>
           </div>
+
+          {selectedPlan === 'custom' && (
+            <div className="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200 grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+              <div>
+                <label className="text-[11px] font-bold text-indigo-900 block mb-1">
+                  Custom Duration (Days) *
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={3650}
+                  value={formCustomDays}
+                  onChange={(e) => setFormCustomDays(Math.max(1, Math.min(3650, Number(e.target.value) || 1)))}
+                  placeholder="e.g. 45"
+                  className="w-full px-3.5 py-2 rounded-xl border border-indigo-200 bg-white text-sm font-mono font-bold text-slate-900 focus:outline-none focus:border-indigo-600"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-indigo-900 block mb-1">
+                  Plan Type
+                </label>
+                <div className="grid grid-cols-2 gap-1.5 bg-white p-1 rounded-xl border border-indigo-200">
+                  <button
+                    type="button"
+                    onClick={() => setFormCustomIsTrial(false)}
+                    className={`py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      !formCustomIsTrial
+                        ? 'bg-emerald-600 text-white shadow-2xs'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    Paid Plan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFormCustomIsTrial(true)}
+                    className={`py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      formCustomIsTrial
+                        ? 'bg-amber-500 text-slate-950 shadow-2xs'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    Trial Plan
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
@@ -689,7 +776,9 @@ export function SuperAdminClient({
             >
               <Plus className="w-4 h-4" />
               <span>
-                {selectedPlan.startsWith('trial') ? 'Create Trial Showroom' : 'Launch Paid Showroom'}
+                {selectedPlan.startsWith('trial') || (selectedPlan === 'custom' && formCustomIsTrial)
+                  ? 'Create Trial Showroom'
+                  : 'Launch Paid Showroom'}
               </span>
             </button>
           </div>
@@ -901,34 +990,38 @@ export function SuperAdminClient({
                           <ExternalLink className="w-3.5 h-3.5" />
                         </a>
 
-                        {!isPaused &&
-                          daysLeft !== null &&
-                          daysLeft <= 3 &&
-                          (() => {
-                            const renewalUrl = buildRenewalWhatsappUrl(
-                              sr,
-                              daysLeft,
-                              isExpired,
-                              expiryDateFormatted
-                            );
-                            if (!renewalUrl) return null;
-                            return (
-                              <a
-                                href={renewalUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition shadow-2xs ${
-                                  isExpired || daysLeft <= 1
+                        {(() => {
+                          const waInfo = buildClientWhatsappUrl(
+                            sr,
+                            daysLeft,
+                            isExpired,
+                            isPaused,
+                            expiryDateFormatted
+                          );
+                          if (!waInfo) return null;
+                          return (
+                            <a
+                              href={waInfo.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition shadow-2xs ${
+                                waInfo.isUrgent
+                                  ? isExpired || (daysLeft !== null && daysLeft <= 1)
                                     ? 'bg-rose-600 hover:bg-rose-700 text-white'
                                     : 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                                }`}
-                                title={`Send WhatsApp renewal reminder to +91 ${sr.whatsapp_number || sr.phone}`}
-                              >
-                                <MessageCircle className="w-3.5 h-3.5 shrink-0" />
-                                <span>WhatsApp Reminder</span>
-                              </a>
-                            );
-                          })()}
+                                  : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200'
+                              }`}
+                              title={
+                                waInfo.isUrgent
+                                  ? `Send urgent WhatsApp renewal reminder to +91 ${sr.whatsapp_number || sr.phone}`
+                                  : `Message showroom owner on WhatsApp (+91 ${sr.whatsapp_number || sr.phone})`
+                              }
+                            >
+                              <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                              <span>{waInfo.isUrgent ? 'WhatsApp Reminder' : 'WhatsApp'}</span>
+                            </a>
+                          );
+                        })()}
 
                         <button
                           type="button"
@@ -1017,6 +1110,16 @@ export function SuperAdminClient({
                         <ShieldCheck className="w-3 h-3" />
                         <span>1Y (365d)</span>
                       </button>
+
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => handleStatusChange(sr, 'custom')}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                      >
+                        <Clock className="w-3 h-3" />
+                        <span>Custom Days</span>
+                      </button>
                     </div>
 
                     {sr.id !== 'alishan-showroom-001' && sr.slug !== 'alishan' && (
@@ -1063,6 +1166,18 @@ export function SuperAdminClient({
             {(() => {
               const meta = PLAN_ACTION_META[confirmPlanChange.action];
               const sr = confirmPlanChange.showroom;
+              const isCustomAction = confirmPlanChange.action === 'custom';
+              const safeCustomDays = Math.max(
+                1,
+                Math.min(3650, Math.floor(Number(modalCustomDays) || 1))
+              );
+              const previewEndDate = isCustomAction
+                ? new Date(Date.now() + safeCustomDays * 24 * 60 * 60 * 1000).toLocaleDateString(
+                    'en-IN',
+                    { day: 'numeric', month: 'short', year: 'numeric' }
+                  )
+                : '';
+
               const confirmBtnStyles =
                 meta.tone === 'rose'
                   ? 'bg-rose-600 hover:bg-rose-700 text-white'
@@ -1070,6 +1185,8 @@ export function SuperAdminClient({
                   ? 'bg-amber-500 hover:bg-amber-600 text-slate-950'
                   : meta.tone === 'slate'
                   ? 'bg-slate-900 hover:bg-slate-800 text-white'
+                  : (meta.tone as string) === 'indigo'
+                  ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
                   : 'bg-emerald-600 hover:bg-emerald-700 text-white';
 
               return (
@@ -1111,9 +1228,66 @@ export function SuperAdminClient({
                     </div>
                   </div>
 
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                    {meta.description}
-                  </p>
+                  {isCustomAction ? (
+                    <div className="space-y-3 p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200">
+                      <div>
+                        <label className="text-[11px] font-bold text-indigo-900 block mb-1">
+                          Number of Days (1 – 3650)
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={3650}
+                          value={modalCustomDays}
+                          onChange={(e) =>
+                            setModalCustomDays(
+                              Math.max(1, Math.min(3650, Number(e.target.value) || 1))
+                            )
+                          }
+                          className="w-full px-3.5 py-2 rounded-xl border border-indigo-200 bg-white text-sm font-mono font-bold text-slate-900 focus:outline-none focus:border-indigo-600"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] font-bold text-indigo-900 block mb-1">
+                          Plan Classification
+                        </label>
+                        <div className="grid grid-cols-2 gap-1.5 bg-white p-1 rounded-xl border border-indigo-200">
+                          <button
+                            type="button"
+                            onClick={() => setModalCustomIsTrial(false)}
+                            className={`py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                              !modalCustomIsTrial
+                                ? 'bg-emerald-600 text-white shadow-2xs'
+                                : 'text-slate-600 hover:bg-slate-100'
+                            }`}
+                          >
+                            Paid Plan
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setModalCustomIsTrial(true)}
+                            className={`py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                              modalCustomIsTrial
+                                ? 'bg-amber-500 text-slate-950 shadow-2xs'
+                                : 'text-slate-600 hover:bg-slate-100'
+                            }`}
+                          >
+                            Trial Plan
+                          </button>
+                        </div>
+                      </div>
+
+                      <p className="text-[11px] font-semibold text-indigo-800">
+                        Grants <strong>{safeCustomDays}</strong>{' '}
+                        {safeCustomDays === 1 ? 'day' : 'days'} (Ends {previewEndDate}).
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                      {meta.description}
+                    </p>
+                  )}
 
                   <div className="flex items-center justify-end gap-2.5 pt-1">
                     <button
@@ -1127,10 +1301,22 @@ export function SuperAdminClient({
                     <button
                       type="button"
                       disabled={isPending}
-                      onClick={() => executeStatusChange(sr.id, confirmPlanChange.action)}
+                      onClick={() =>
+                        executeStatusChange(
+                          sr.id,
+                          confirmPlanChange.action,
+                          isCustomAction
+                            ? { days: safeCustomDays, isTrial: modalCustomIsTrial }
+                            : undefined
+                        )
+                      }
                       className={`px-4 py-2.5 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50 ${confirmBtnStyles}`}
                     >
-                      {isPending ? 'Updating...' : meta.confirmLabel}
+                      {isPending
+                        ? 'Updating...'
+                        : isCustomAction
+                        ? `Activate ${safeCustomDays}d Plan`
+                        : meta.confirmLabel}
                     </button>
                   </div>
                 </>

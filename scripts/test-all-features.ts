@@ -1697,6 +1697,39 @@ async function main() {
     assert.strictEqual(getPlanBadgeTone(1), 'red');
   });
 
+  await runAsyncTest('Custom Subscription Plan calculates custom days (paid & trial) and clamps out-of-range inputs', async () => {
+    const db = await import('../lib/store/db');
+    const fixedNow = Date.UTC(2026, 11, 1, 0, 0, 0);
+
+    const paid45 = db.resolveShowroomPlanUpdate('custom', null, fixedNow, {
+      days: 45,
+      isTrial: false,
+    });
+    assert.strictEqual(paid45.subscription_status, 'active');
+    assert.strictEqual(paid45.plan_name, 'Custom Plan (45 Days)');
+    assert.strictEqual(paid45.trial_ends_at, null);
+    assert.strictEqual(
+      paid45.plan_ends_at,
+      new Date(fixedNow + 45 * 24 * 60 * 60 * 1000).toISOString()
+    );
+
+    const trial10 = db.resolveShowroomPlanUpdate('custom', null, fixedNow, {
+      days: 10,
+      isTrial: true,
+    });
+    assert.strictEqual(trial10.subscription_status, 'trial');
+    assert.strictEqual(trial10.plan_name, 'Custom Trial (10 Days)');
+    assert.strictEqual(trial10.plan_ends_at, null);
+    assert.ok(trial10.trial_ends_at);
+
+    // Clamping bounds check
+    const clampedMax = db.resolveShowroomPlanUpdate('custom', null, fixedNow, {
+      days: 99999,
+      isTrial: false,
+    });
+    assert.strictEqual(clampedMax.plan_name, 'Custom Plan (3650 Days)');
+  });
+
   console.log('\n===============================================================');
   console.log(`🎉 ALL ${passedTests} OF ${totalTests} COMPREHENSIVE TESTS PASSED WITH 100% SUCCESS!`);
   console.log('===============================================================\n');
