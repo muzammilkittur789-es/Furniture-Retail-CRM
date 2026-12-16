@@ -281,30 +281,34 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Card 1: Showroom Logo */}
         <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
                 <ImageIcon className="w-5 h-5" />
               </div>
-              <div>
-                <h2 className="font-display font-bold text-base text-slate-900">Showroom Logo</h2>
-                <p className="text-xs text-slate-500">Shown on PDF quotes, customer links &amp; headers</p>
+              <div className="min-w-0">
+                <h2 className="font-display font-bold text-sm sm:text-base text-slate-900 leading-snug">
+                  Showroom Logo
+                </h2>
+                <p className="text-[11px] sm:text-xs text-slate-500">
+                  Shown on PDF quotes, customer links &amp; headers
+                </p>
               </div>
             </div>
             {logoUrl && (
               <button
                 type="button"
                 onClick={() => setLogoUrl(null)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 text-[11px] font-semibold whitespace-nowrap shrink-0 transition cursor-pointer focus:outline-none"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-3.5 h-3.5 shrink-0" />
                 <span>Remove</span>
               </button>
             )}
           </div>
 
-          <div className="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
-            <div className="w-24 h-24 rounded-2xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden shrink-0 shadow-xs p-2">
+          <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-5 p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs p-2">
               {logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={logoUrl} alt={`${showroom.name} logo`} className="w-full h-full object-contain" />
@@ -315,11 +319,11 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
               )}
             </div>
 
-            <div className="space-y-2.5 text-center sm:text-left">
+            <div className="space-y-2.5 text-center sm:text-left min-w-0">
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer">
-                  <Upload className="w-4 h-4" />
-                  <span>{logoUrl ? 'Change Logo' : 'Upload Logo (PNG / JPG)'}</span>
+                <label className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap shrink-0 shadow-2xs transition cursor-pointer">
+                  <Upload className="w-3.5 h-3.5 shrink-0" />
+                  <span>{logoUrl ? 'Change Logo' : 'Upload Logo'}</span>
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
@@ -332,15 +336,15 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
                   <button
                     type="button"
                     onClick={() => setCropSession({ mode: 'logo', src: logoUrl })}
-                    className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold transition cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer focus:outline-none"
                   >
-                    <Crop className="w-3.5 h-3.5 text-indigo-600" />
+                    <Crop className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                     <span>Crop Logo</span>
                   </button>
                 )}
               </div>
               <p className="text-[11px] text-slate-500 leading-relaxed">
-                Crop, zoom &amp; rotate your logo cleanly before saving for crisp A4 PDF quotes.
+                Crop, zoom &amp; rotate cleanly before saving for crisp A4 PDF quotes.
               </p>
             </div>
           </div>
@@ -348,56 +352,62 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
 
         {/* Card 2: Authorized Signature */}
         <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
                 <Stamp className="w-5 h-5" />
               </div>
-              <div>
-                <h2 className="font-display font-bold text-base text-slate-900">
+              <div className="min-w-0">
+                <h2 className="font-display font-bold text-sm sm:text-base text-slate-900 leading-snug">
                   Authorized Quote Signature
                 </h2>
-                <p className="text-xs text-slate-500">Appears cleanly at the bottom of official quotes</p>
+                <p className="text-[11px] sm:text-xs text-slate-500">
+                  Appears cleanly at the bottom of official quotes
+                </p>
               </div>
             </div>
             {signatureUrl && (
               <button
                 type="button"
                 onClick={handleClearCanvas}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 text-[11px] font-semibold whitespace-nowrap shrink-0 transition cursor-pointer focus:outline-none"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-3.5 h-3.5 shrink-0" />
                 <span>Remove</span>
               </button>
             )}
           </div>
 
-          <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
+          <div className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-100/90 p-1 border border-slate-200/60">
             <button
               type="button"
               onClick={() => setSigMode('draw')}
-              className={`flex-1 py-2 rounded-lg flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                sigMode === 'draw' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+              className={`px-2.5 py-2 rounded-xl flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
+                sigMode === 'draw'
+                  ? 'bg-white text-slate-900 shadow-xs border border-slate-200/70'
+                  : 'text-slate-500 hover:text-slate-800 border border-transparent'
               }`}
             >
-              <PenTool className="w-3.5 h-3.5" />
+              <PenTool className="w-3.5 h-3.5 shrink-0" />
               <span>Draw Signature</span>
             </button>
             <button
               type="button"
               onClick={() => setSigMode('upload')}
-              className={`flex-1 py-2 rounded-lg flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                sigMode === 'upload' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+              className={`px-2.5 py-2 rounded-xl flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
+                sigMode === 'upload'
+                  ? 'bg-white text-slate-900 shadow-xs border border-slate-200/70'
+                  : 'text-slate-500 hover:text-slate-800 border border-transparent'
               }`}
             >
-              <Upload className="w-3.5 h-3.5" />
-              <span>Upload Signature Image</span>
+              <Upload className="w-3.5 h-3.5 shrink-0" />
+              <span>Upload Image</span>
             </button>
           </div>
 
           {sigMode === 'draw' ? (
-            <div className="space-y-2">
-              <div className="relative rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 overflow-hidden">
+            <div className="space-y-2.5">
+              <div className="relative rounded-2xl border border-slate-200 bg-slate-50/40 shadow-inner overflow-hidden">
                 <canvas
                   ref={canvasRef}
                   width={520}
@@ -407,51 +417,54 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
                   onPointerUp={handlePointerUp}
                   className="w-full h-36 touch-none cursor-crosshair block"
                 />
+                {/* Subtle Signature Baseline Guide */}
+                <div className="pointer-events-none absolute inset-x-6 bottom-6 border-b border-dashed border-slate-200/90" />
                 {!hasDrawnInk && (
                   <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-slate-400 font-medium">
                     Sign here with finger or mouse
                   </div>
                 )}
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-0.5">
                 {drawnConfirmed ? (
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg self-start sm:self-auto">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                     <span>Drawn Signature Uploaded</span>
                   </span>
                 ) : (
-                  <span className="text-[11px] text-slate-400">
-                    {hasDrawnInk ? 'Ready — confirm before uploading' : 'Draw cleanly in the box above'}
+                  <span className="text-[11px] text-slate-500">
+                    {hasDrawnInk ? 'Ready — confirm before uploading' : 'Draw cleanly above the line'}
                   </span>
                 )}
 
-                <div className="flex items-center gap-2 ml-auto">
+                <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={handleClearCanvas}
                     disabled={isPending}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold whitespace-nowrap transition cursor-pointer disabled:opacity-50 focus:outline-none"
                   >
-                    <Eraser className="w-3.5 h-3.5" />
-                    <span>Clear Pad</span>
+                    <Eraser className="w-3.5 h-3.5 shrink-0 text-slate-500" />
+                    <span>Clear</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={handleOpenDrawnConfirmation}
                     disabled={!hasDrawnInk || isPending}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-45 text-white text-xs font-bold transition shadow-2xs cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-45 text-white text-xs font-semibold whitespace-nowrap transition shadow-xs cursor-pointer focus:outline-none"
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Confirm &amp; Upload Signature</span>
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Confirm Signature</span>
                   </button>
                 </div>
               </div>
             </div>
           ) : (
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-3">
+            <div className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 text-center space-y-3">
               {signatureUrl && (
-                <div className="mx-auto max-w-[260px] h-16 rounded-xl bg-white border border-slate-200 px-3 py-1.5 flex items-center justify-center overflow-hidden">
+                <div className="mx-auto max-w-[260px] h-16 rounded-xl bg-white border border-slate-200 px-3 py-1.5 flex items-center justify-center overflow-hidden shadow-2xs">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={signatureUrl}
@@ -462,9 +475,9 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
               )}
 
               <div className="flex flex-wrap items-center justify-center gap-2">
-                <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer">
-                  <Upload className="w-4 h-4" />
-                  <span>{signatureUrl ? 'Upload New Signature' : 'Upload Signature (PNG / JPG)'}</span>
+                <label className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap transition shadow-2xs cursor-pointer">
+                  <Upload className="w-3.5 h-3.5 shrink-0" />
+                  <span>{signatureUrl ? 'Change Image' : 'Upload Signature'}</span>
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
@@ -477,16 +490,16 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
                   <button
                     type="button"
                     onClick={() => setCropSession({ mode: 'signature', src: signatureUrl })}
-                    className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold transition cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold whitespace-nowrap transition cursor-pointer focus:outline-none"
                   >
-                    <Crop className="w-3.5 h-3.5 text-indigo-600" />
+                    <Crop className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                     <span>Crop &amp; Clean</span>
                   </button>
                 )}
               </div>
 
               <p className="text-[11px] text-slate-500">
-                Includes interactive cropping &amp; automatic white-paper background removal for phone photos.
+                Includes cropping &amp; white-paper background removal for phone photos.
               </p>
             </div>
           )}
