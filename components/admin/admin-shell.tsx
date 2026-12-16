@@ -7,7 +7,6 @@ import { StaffSession, ShowroomConfig } from '@/lib/types/database';
 import { AdminPinModal } from './admin-pin-modal';
 import { PlanStatusBadge } from './plan-status-badge';
 import { LiveClock } from '@/components/common/live-clock';
-import { SubscriptionExpiryBanner } from '@/components/common/subscription-expiry-banner';
 import { WorkspaceCookieSync } from '@/components/common/workspace-cookie-sync';
 import { logoutAdminAction } from '@/app/(admin)/admin/actions';
 import {
@@ -261,7 +260,6 @@ export function AdminShell({
         <main className="flex-1 p-3.5 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {unlockedThisMount && adminSession ? (
             <div className="space-y-4 sm:space-y-6">
-              <SubscriptionExpiryBanner showroom={showroom} daysRemaining={daysRemaining} />
               {children}
             </div>
           ) : null}

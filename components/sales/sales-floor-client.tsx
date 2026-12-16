@@ -16,7 +16,6 @@ import {
   logoutSalesAction,
 } from '@/app/(sales)/sales/actions';
 import { formatINR, isLeadActiveForMorningShift } from '@/lib/utils';
-import { SubscriptionExpiryBanner } from '@/components/common/subscription-expiry-banner';
 import { WorkspaceCookieSync } from '@/components/common/workspace-cookie-sync';
 import { Lock, ShoppingBag, ChevronUp, Armchair, PhoneCall, Plus, Camera, X, ArrowLeft, Check } from 'lucide-react';
 
@@ -442,15 +441,6 @@ export function SalesFloorClient({
 
       {/* 3. Main Floor Layout */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-7">
-        {unlockedThisMount && activeStaff && (
-          <div className="mb-4">
-            <SubscriptionExpiryBanner
-              showroom={showroom}
-              daysRemaining={daysRemaining}
-              compact
-            />
-          </div>
-        )}
         {/* Module Switcher: Catalog vs Follow-Ups */}
         <div className="flex items-center gap-1.5 sm:gap-2 mb-6 p-1.5 rounded-2xl bg-slate-200/80 w-full sm:w-fit overflow-x-auto">
           <button
