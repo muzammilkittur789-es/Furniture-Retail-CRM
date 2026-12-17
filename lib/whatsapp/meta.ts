@@ -12,7 +12,7 @@ import { formatINR } from '@/lib/utils';
 import { isZkEncrypted } from '@/lib/security/zk-crypto';
 import { DAY_MS, IST_OFFSET_MS, getIstDayIndex } from '@/lib/subscription/dates';
 
-export interface TwilioSendResult {
+export interface WhatsAppSendResult {
   success: boolean;
   sid?: string;
   error?: string;
@@ -21,49 +21,35 @@ export interface TwilioSendResult {
 }
 
 /**
- * Formats a phone number into Twilio WhatsApp E.164 format (e.g. whatsapp:+917676482481)
+ * Formats an Indian mobile number into clean international E.164 digits for Meta Cloud API (e.g. 917676482481).
  */
-export function formatTwilioWhatsAppNumber(phone: string): string {
+export function formatMetaWhatsAppNumber(phone: string): string {
   const digits = phone.replace(/\D/g, '');
   if (digits.startsWith('91') && digits.length === 12) {
-    return `whatsapp:+${digits}`;
+    return digits;
   }
   if (digits.length === 10) {
-    return `whatsapp:+91${digits}`;
+    return `91${digits}`;
   }
-  return `whatsapp:+${digits}`;
-}
-
-export function getActiveWhatsAppProvider(): 'twilio' | 'meta' {
-  const explicit = (process.env.WHATSAPP_PROVIDER || '').trim().toLowerCase();
-  if (explicit === 'meta') return 'meta';
-  if (explicit === 'twilio') return 'twilio';
-
-  const hasMeta = Boolean(
-    process.env.META_WHATSAPP_TOKEN?.trim() && process.env.META_PHONE_NUMBER_ID?.trim()
-  );
-  const hasTwilio = Boolean(
-    process.env.TWILIO_ACCOUNT_SID?.trim() && process.env.TWILIO_AUTH_TOKEN?.trim()
-  );
-  if (hasMeta && !hasTwilio) return 'meta';
-
-  return 'twilio';
+  return digits;
 }
 
 export function sanitizeMetaParam(val: string, maxLen: number = 1000): string {
-  return (val || '')
-    .replace(/\r/g, '')
-    .replace(/\n{2,}/g, ' | ')
-    .replace(/\n/g, ' • ')
-    .replace(/\t+/g, ' ')
-    .replace(/ {2,}/g, ' ')
-    .trim()
-    .slice(0, maxLen) || '-';
+  return (
+    (val || '')
+      .replace(/\r/g, '')
+      .replace(/\n{2,}/g, ' | ')
+      .replace(/\n/g, ' • ')
+      .replace(/\t+/g, ' ')
+      .replace(/ {2,}/g, ' ')
+      .trim()
+      .slice(0, maxLen) || '-'
+  );
 }
 
 /**
- * Meta WhatsApp Cloud API (Official Graph v21.0) sender for zero-markup scale.
- * Activate cleanly by setting WHATSAPP_PROVIDER=meta, META_WHATSAPP_TOKEN, and META_PHONE_NUMBER_ID.
+ * Meta WhatsApp Cloud API (Official Graph v21.0) sender.
+ * Configure via META_WHATSAPP_TOKEN, META_PHONE_NUMBER_ID, and optional template settings.
  */
 export async function sendMetaWhatsAppMessage({
   to,
@@ -73,19 +59,19 @@ export async function sendMetaWhatsAppMessage({
   to: string;
   message: string;
   templateParams?: string[];
-}): Promise<TwilioSendResult> {
+}): Promise<WhatsAppSendResult> {
   const token = process.env.META_WHATSAPP_TOKEN?.trim();
   const phoneNumberId = process.env.META_PHONE_NUMBER_ID?.trim();
-  const cleanRecipient = formatTwilioWhatsAppNumber(to).replace(/^whatsapp:\+?/, '');
+  const cleanRecipient = formatMetaWhatsAppNumber(to);
 
   if (!token || !phoneNumberId) {
     console.warn(
-      '⚠️ Meta WhatsApp Cloud API selected (WHATSAPP_PROVIDER=meta), but META_WHATSAPP_TOKEN / META_PHONE_NUMBER_ID missing. Simulating dispatch.'
+      '⚠️ Meta WhatsApp Cloud API credentials (META_WHATSAPP_TOKEN / META_PHONE_NUMBER_ID) missing. Simulating 10 PM dispatch.'
     );
     return {
       success: true,
       simulated: true,
-      dispatchedTo: `whatsapp:+${cleanRecipient}`,
+      dispatchedTo: `+${cleanRecipient}`,
       error: 'Meta WhatsApp credentials not configured in environment. Operating in simulation mode.',
     };
   }
@@ -109,9 +95,10 @@ export async function sendMetaWhatsAppMessage({
       const templateObj: Record<string, any> = {
         name: metaTemplateName,
         language: {
-          code: metaTemplateName === 'hello_world' && !process.env.META_WHATSAPP_TEMPLATE_LANG
-            ? 'en_US'
-            : metaTemplateLang,
+          code:
+            metaTemplateName === 'hello_world' && !process.env.META_WHATSAPP_TEMPLATE_LANG
+              ? 'en_US'
+              : metaTemplateLang,
         },
       };
 
@@ -188,114 +175,20 @@ export async function sendMetaWhatsAppMessage({
       return {
         success: false,
         error: (data?.error?.message || `Meta WhatsApp API error (${response.status})`) + hint,
-        dispatchedTo: `whatsapp:+${cleanRecipient}`,
+        dispatchedTo: `+${cleanRecipient}`,
       };
     }
 
     return {
       success: true,
       sid: data?.messages?.[0]?.id,
-      dispatchedTo: `whatsapp:+${cleanRecipient}`,
+      dispatchedTo: `+${cleanRecipient}`,
     };
   } catch (err: any) {
     return {
       success: false,
       error: err?.message || 'Network error connecting to Meta WhatsApp Cloud API',
-      dispatchedTo: `whatsapp:+${cleanRecipient}`,
-    };
-  }
-}
-
-/**
- * Sends a WhatsApp message using the active provider (Meta Cloud API when configured or WHATSAPP_PROVIDER=meta, otherwise Twilio).
- * Uses native fetch with zero external npm dependencies.
- */
-export async function sendTwilioWhatsAppMessage({
-  to,
-  message,
-  templateParams,
-}: {
-  to: string;
-  message: string;
-  templateParams?: string[];
-}): Promise<TwilioSendResult> {
-  if (getActiveWhatsAppProvider() === 'meta') {
-    return sendMetaWhatsAppMessage({ to, message, templateParams });
-  }
-
-  const accountSid = process.env.TWILIO_ACCOUNT_SID;
-  const authToken = process.env.TWILIO_AUTH_TOKEN;
-  // Default to official Twilio WhatsApp Sandbox number (+14155238886)
-  const fromNumber = process.env.TWILIO_WHATSAPP_FROM || 'whatsapp:+14155238886';
-
-  const recipient = formatTwilioWhatsAppNumber(to);
-
-  // If Twilio credentials are not yet configured in .env.local, simulate dispatch with full logging
-  if (!accountSid || !authToken) {
-    console.warn(
-      '⚠️ Twilio credentials (TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN) not detected in environment. Simulating 10 PM WhatsApp dispatch.'
-    );
-    return {
-      success: true,
-      simulated: true,
-      dispatchedTo: recipient,
-      error: 'Twilio credentials not configured in environment. Operating in demo/simulation mode.',
-    };
-  }
-
-  try {
-    const url = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`;
-    const authHeader = Buffer.from(`${accountSid}:${authToken}`).toString('base64');
-    const twilioTemplateSid = process.env.TWILIO_WHATSAPP_TEMPLATE_SID?.trim();
-
-    const params = new URLSearchParams();
-    params.append('From', fromNumber.startsWith('whatsapp:') ? fromNumber : `whatsapp:${fromNumber}`);
-    params.append('To', recipient);
-    if (twilioTemplateSid) {
-      params.append('ContentSid', twilioTemplateSid);
-      params.append(
-        'ContentVariables',
-        JSON.stringify({ '1': message.slice(0, 1020) })
-      );
-    } else {
-      params.append('Body', message);
-    }
-
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        Authorization: `Basic ${authHeader}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: params.toString(),
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      console.error('❌ Twilio WhatsApp API Error:', data);
-      const hint24h =
-        data?.code === 63016
-          ? ' (24h WhatsApp session expired — configure TWILIO_WHATSAPP_TEMPLATE_SID for automated nightly templates.)'
-          : '';
-      return {
-        success: false,
-        error: (data.message || `Twilio error code: ${data.code}`) + hint24h,
-        dispatchedTo: recipient,
-      };
-    }
-
-    return {
-      success: true,
-      sid: data.sid,
-      dispatchedTo: recipient,
-    };
-  } catch (err: any) {
-    console.error('❌ Exception during Twilio WhatsApp dispatch:', err);
-    return {
-      success: false,
-      error: err.message || 'Network error connecting to Twilio API',
-      dispatchedTo: recipient,
+      dispatchedTo: `+${cleanRecipient}`,
     };
   }
 }
@@ -534,13 +427,13 @@ ${adminUrl}`;
 }
 
 /**
- * Dispatches the 10:00 PM Daily Closing WhatsApp report to Showroom Owner(s)
+ * Dispatches the 10:00 PM Daily Closing WhatsApp report to Showroom Owner(s) via Meta WhatsApp Cloud API.
  */
 export async function dispatchDaily10pmWhatsAppReport(
   targetShowroom?: ShowroomConfig
 ): Promise<{
   success: boolean;
-  result: TwilioSendResult;
+  result: WhatsAppSendResult;
   message: string;
   dispatchedTo?: string;
   dispatchedCount?: number;
@@ -553,7 +446,7 @@ export async function dispatchDaily10pmWhatsAppReport(
       process.env.OWNER_WHATSAPP_NUMBER ||
       '7676482481';
 
-    const result = await sendTwilioWhatsAppMessage({
+    const result = await sendMetaWhatsAppMessage({
       to: ownerNumber,
       message,
       templateParams,
@@ -572,7 +465,7 @@ export async function dispatchDaily10pmWhatsAppReport(
   const activeShowrooms = allShowrooms.filter((s) => evaluateShowroomAccess(s).isAllowed);
   const queue = activeShowrooms.length > 0 ? activeShowrooms : [await dbGetShowroomBySlug()];
 
-  let primaryResult: TwilioSendResult = { success: true, simulated: true };
+  let primaryResult: WhatsAppSendResult = { success: true, simulated: true };
   let primaryMessage = '';
   let sentCount = 0;
 
@@ -584,7 +477,7 @@ export async function dispatchDaily10pmWhatsAppReport(
         const compiled = await compileDaily10pmClosingReport(sr);
         const ownerNumber =
           sr.whatsapp_number || sr.phone || process.env.OWNER_WHATSAPP_NUMBER || '7676482481';
-        const res = await sendTwilioWhatsAppMessage({
+        const res = await sendMetaWhatsAppMessage({
           to: ownerNumber,
           message: compiled.message,
           templateParams: compiled.templateParams,

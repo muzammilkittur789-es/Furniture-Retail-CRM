@@ -1294,23 +1294,22 @@ async function main() {
     assert.strictEqual(wrongRecovery, null);
   });
 
-  await runAsyncTest('WhatsApp Provider Switcher (Twilio <-> Meta) and E2EE 10 PM report masking', async () => {
+  await runAsyncTest('Meta WhatsApp Cloud API E2EE 10 PM report masking & number formatting', async () => {
     const zk = await import('../lib/security/zk-crypto');
-    const wa = await import('../lib/whatsapp/twilio');
+    const wa = await import('../lib/whatsapp/meta');
 
-    // Default provider is Twilio; switches cleanly to Meta via WHATSAPP_PROVIDER=meta
-    const prevProvider = process.env.WHATSAPP_PROVIDER;
-    delete process.env.WHATSAPP_PROVIDER;
-    assert.strictEqual(wa.getActiveWhatsAppProvider(), 'twilio');
+    assert.strictEqual(wa.formatMetaWhatsAppNumber('9820012345'), '919820012345');
+    assert.strictEqual(wa.formatMetaWhatsAppNumber('+91 98200 12345'), '919820012345');
 
-    process.env.WHATSAPP_PROVIDER = 'meta';
-    assert.strictEqual(wa.getActiveWhatsAppProvider(), 'meta');
-    const simMeta = await wa.sendTwilioWhatsAppMessage({ to: '9820012345', message: 'Test' });
+    const prevToken = process.env.META_WHATSAPP_TOKEN;
+    const prevPhoneId = process.env.META_PHONE_NUMBER_ID;
+    delete process.env.META_WHATSAPP_TOKEN;
+    delete process.env.META_PHONE_NUMBER_ID;
+    const simMeta = await wa.sendMetaWhatsAppMessage({ to: '9820012345', message: 'Test' });
     assert.strictEqual(simMeta.success, true);
     assert.strictEqual(simMeta.simulated, true);
-
-    if (prevProvider === undefined) delete process.env.WHATSAPP_PROVIDER;
-    else process.env.WHATSAPP_PROVIDER = prevProvider;
+    if (prevToken !== undefined) process.env.META_WHATSAPP_TOKEN = prevToken;
+    if (prevPhoneId !== undefined) process.env.META_PHONE_NUMBER_ID = prevPhoneId;
 
     // 10 PM closing report must mask zk1: encrypted customer PII instead of leaking ciphertext
     const key = zk.generateVaultKey();
@@ -1562,7 +1561,7 @@ async function main() {
 
   await runAsyncTest('Rotating existing showroom slug keeps all data intact and blocks old plain URL', async () => {
     const db = await import('../lib/store/db');
-    const twilio = await import('../lib/whatsapp/twilio');
+    const whatsappMeta = await import('../lib/whatsapp/meta');
     const created = await db.dbCreateTrialShowroom({
       name: 'Legacy Plains Showroom',
       slug: 'legacy-plains',
@@ -1586,7 +1585,7 @@ async function main() {
     // Verify DB lookup by ID and 10 PM nightly report immediately use the new rotated URL
     const freshById = await db.dbGetShowroomById(srId);
     assert.strictEqual(freshById.slug, 'legacy-plains-9x4k2m');
-    const nightlyReport = await twilio.compileDaily10pmClosingReport(freshById);
+    const nightlyReport = await whatsappMeta.compileDaily10pmClosingReport(freshById);
     assert.ok(
       nightlyReport.message.includes('/s/legacy-plains-9x4k2m'),
       '10 PM WhatsApp report must reference the new rotated slug'
@@ -1876,8 +1875,8 @@ async function main() {
     }
   });
 
-  await runAsyncTest('Direct Meta Cloud API: auto-detection, parameter sanitization, and 0/1/6 template payloads', async () => {
-    const wa = await import('../lib/whatsapp/twilio');
+  await runAsyncTest('Direct Meta Cloud API: parameter sanitization and 0/1/6 template payloads', async () => {
+    const wa = await import('../lib/whatsapp/meta');
 
     // 1. Meta strict parameter sanitizer removes newlines, tabs, and 2+ consecutive spaces
     const cleanParam = wa.sanitizeMetaParam('Hello\n\nWorld\t   Test     Spaces');
@@ -1890,24 +1889,18 @@ async function main() {
     const compiled = await wa.compileDaily10pmClosingReport();
     assert.strictEqual(compiled.templateParams.length, 6);
 
-    // 3. Auto-provider selection switches to Meta when Meta credentials exist without Twilio
     const prevEnv = {
-      WHATSAPP_PROVIDER: process.env.WHATSAPP_PROVIDER,
       META_WHATSAPP_TOKEN: process.env.META_WHATSAPP_TOKEN,
       META_PHONE_NUMBER_ID: process.env.META_PHONE_NUMBER_ID,
       META_WHATSAPP_TEMPLATE_NAME: process.env.META_WHATSAPP_TEMPLATE_NAME,
       META_WHATSAPP_TEMPLATE_PARAMS: process.env.META_WHATSAPP_TEMPLATE_PARAMS,
-      TWILIO_ACCOUNT_SID: process.env.TWILIO_ACCOUNT_SID,
     };
 
     const originalFetch = global.fetch;
     let capturedBody: any = null;
     try {
-      delete process.env.WHATSAPP_PROVIDER;
-      delete process.env.TWILIO_ACCOUNT_SID;
       process.env.META_WHATSAPP_TOKEN = 'test-meta-token';
       process.env.META_PHONE_NUMBER_ID = '1234567890';
-      assert.strictEqual(wa.getActiveWhatsAppProvider(), 'meta');
 
       (global as any).fetch = async (_url: string, init: any) => {
         capturedBody = JSON.parse(init.body);

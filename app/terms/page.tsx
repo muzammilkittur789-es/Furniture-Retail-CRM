@@ -85,7 +85,7 @@ export default function TermsOfServicePage() {
             strictly for sharing requested furniture estimates and sales follow-ups, in compliance with
             India&apos;s DPDP Act, 2023 and WhatsApp Business messaging policies (whether dispatched via
             client-side <code className="font-mono text-xs">wa.me</code> links or automated owner reports
-            through Twilio / Meta WhatsApp Cloud API).
+            through the Meta WhatsApp Cloud API).
           </p>
         </section>
 

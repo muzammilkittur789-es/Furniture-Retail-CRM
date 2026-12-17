@@ -662,7 +662,7 @@ export async function dispatchTest10pmReportAction(): Promise<{
   if (!ctx.ok) {
     return { success: false, result: { error: ctx.error }, message: ctx.error };
   }
-  const { dispatchDaily10pmWhatsAppReport } = await import('@/lib/whatsapp/twilio');
+  const { dispatchDaily10pmWhatsAppReport } = await import('@/lib/whatsapp/meta');
   return dispatchDaily10pmWhatsAppReport(ctx.showroom);
 }
 

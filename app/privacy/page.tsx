@@ -115,9 +115,8 @@ export default function PrivacyPolicyPage() {
           <p>
             To operate reliably across devices, ShowroomOS uses isolated cloud infrastructure providers
             (<strong>Vercel</strong> for encrypted server runtime and <strong>Supabase</strong> for
-            database storage) and WhatsApp dispatch providers (<strong>Twilio</strong> or{' '}
-            <strong>Meta WhatsApp Cloud API</strong>) strictly to transmit automated daily 10:00 PM
-            closing reports to subscribed showroom owners.
+            database storage) and the official <strong>Meta WhatsApp Cloud API</strong> strictly
+            to transmit automated daily 10:00 PM closing reports to subscribed showroom owners.
           </p>
         </section>
 
