@@ -1876,6 +1876,78 @@ async function main() {
     }
   });
 
+  await runAsyncTest('Direct Meta Cloud API: auto-detection, parameter sanitization, and 0/1/6 template payloads', async () => {
+    const wa = await import('../lib/whatsapp/twilio');
+
+    // 1. Meta strict parameter sanitizer removes newlines, tabs, and 2+ consecutive spaces
+    const cleanParam = wa.sanitizeMetaParam('Hello\n\nWorld\t   Test     Spaces');
+    assert.ok(!cleanParam.includes('\n'));
+    assert.ok(!cleanParam.includes('\t'));
+    assert.ok(!/ {2,}/.test(cleanParam));
+    assert.strictEqual(cleanParam, 'Hello | World Test Spaces');
+
+    // 2. Compiled closing report includes 6 structured templateParams
+    const compiled = await wa.compileDaily10pmClosingReport();
+    assert.strictEqual(compiled.templateParams.length, 6);
+
+    // 3. Auto-provider selection switches to Meta when Meta credentials exist without Twilio
+    const prevEnv = {
+      WHATSAPP_PROVIDER: process.env.WHATSAPP_PROVIDER,
+      META_WHATSAPP_TOKEN: process.env.META_WHATSAPP_TOKEN,
+      META_PHONE_NUMBER_ID: process.env.META_PHONE_NUMBER_ID,
+      META_WHATSAPP_TEMPLATE_NAME: process.env.META_WHATSAPP_TEMPLATE_NAME,
+      META_WHATSAPP_TEMPLATE_PARAMS: process.env.META_WHATSAPP_TEMPLATE_PARAMS,
+      TWILIO_ACCOUNT_SID: process.env.TWILIO_ACCOUNT_SID,
+    };
+
+    const originalFetch = global.fetch;
+    let capturedBody: any = null;
+    try {
+      delete process.env.WHATSAPP_PROVIDER;
+      delete process.env.TWILIO_ACCOUNT_SID;
+      process.env.META_WHATSAPP_TOKEN = 'test-meta-token';
+      process.env.META_PHONE_NUMBER_ID = '1234567890';
+      assert.strictEqual(wa.getActiveWhatsAppProvider(), 'meta');
+
+      (global as any).fetch = async (_url: string, init: any) => {
+        capturedBody = JSON.parse(init.body);
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ messages: [{ id: 'wamid.test123' }] }),
+        } as any;
+      };
+
+      // Test structured 6-parameter Utility template mode
+      process.env.META_WHATSAPP_TEMPLATE_NAME = 'daily_closing_report';
+      process.env.META_WHATSAPP_TEMPLATE_PARAMS = '6';
+      const sendRes = await wa.sendMetaWhatsAppMessage({
+        to: '9876543210',
+        message: compiled.message,
+        templateParams: compiled.templateParams,
+      });
+      assert.strictEqual(sendRes.success, true);
+      assert.strictEqual(sendRes.sid, 'wamid.test123');
+      assert.strictEqual(capturedBody?.type, 'template');
+      assert.strictEqual(capturedBody?.template?.name, 'daily_closing_report');
+      assert.strictEqual(capturedBody?.template?.components?.[0]?.parameters?.length, 6);
+
+      // Test hello_world (0 params)
+      process.env.META_WHATSAPP_TEMPLATE_NAME = 'hello_world';
+      delete process.env.META_WHATSAPP_TEMPLATE_PARAMS;
+      await wa.sendMetaWhatsAppMessage({ to: '9876543210', message: 'Hi' });
+      assert.strictEqual(capturedBody?.template?.name, 'hello_world');
+      assert.strictEqual(capturedBody?.template?.language?.code, 'en_US');
+      assert.strictEqual(capturedBody?.template?.components, undefined);
+    } finally {
+      global.fetch = originalFetch;
+      for (const [k, v] of Object.entries(prevEnv)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  });
+
   console.log('\n===============================================================');
   console.log(`🎉 ALL ${passedTests} OF ${totalTests} COMPREHENSIVE TESTS PASSED WITH 100% SUCCESS!`);
   console.log('===============================================================\n');

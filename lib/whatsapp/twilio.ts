@@ -35,9 +35,30 @@ export function formatTwilioWhatsAppNumber(phone: string): string {
 }
 
 export function getActiveWhatsAppProvider(): 'twilio' | 'meta' {
-  return (process.env.WHATSAPP_PROVIDER || 'twilio').trim().toLowerCase() === 'meta'
-    ? 'meta'
-    : 'twilio';
+  const explicit = (process.env.WHATSAPP_PROVIDER || '').trim().toLowerCase();
+  if (explicit === 'meta') return 'meta';
+  if (explicit === 'twilio') return 'twilio';
+
+  const hasMeta = Boolean(
+    process.env.META_WHATSAPP_TOKEN?.trim() && process.env.META_PHONE_NUMBER_ID?.trim()
+  );
+  const hasTwilio = Boolean(
+    process.env.TWILIO_ACCOUNT_SID?.trim() && process.env.TWILIO_AUTH_TOKEN?.trim()
+  );
+  if (hasMeta && !hasTwilio) return 'meta';
+
+  return 'twilio';
+}
+
+export function sanitizeMetaParam(val: string, maxLen: number = 1000): string {
+  return (val || '')
+    .replace(/\r/g, '')
+    .replace(/\n{2,}/g, ' | ')
+    .replace(/\n/g, ' • ')
+    .replace(/\t+/g, ' ')
+    .replace(/ {2,}/g, ' ')
+    .trim()
+    .slice(0, maxLen) || '-';
 }
 
 /**
@@ -47,12 +68,14 @@ export function getActiveWhatsAppProvider(): 'twilio' | 'meta' {
 export async function sendMetaWhatsAppMessage({
   to,
   message,
+  templateParams,
 }: {
   to: string;
   message: string;
+  templateParams?: string[];
 }): Promise<TwilioSendResult> {
-  const token = process.env.META_WHATSAPP_TOKEN;
-  const phoneNumberId = process.env.META_PHONE_NUMBER_ID;
+  const token = process.env.META_WHATSAPP_TOKEN?.trim();
+  const phoneNumberId = process.env.META_PHONE_NUMBER_ID?.trim();
   const cleanRecipient = formatTwilioWhatsAppNumber(to).replace(/^whatsapp:\+?/, '');
 
   if (!token || !phoneNumberId) {
@@ -71,50 +94,100 @@ export async function sendMetaWhatsAppMessage({
     const url = `https://graph.facebook.com/v21.0/${phoneNumberId}/messages`;
     const metaTemplateName = process.env.META_WHATSAPP_TEMPLATE_NAME?.trim();
     const metaTemplateLang = process.env.META_WHATSAPP_TEMPLATE_LANG?.trim() || 'en';
-    const compactTemplateBody = message.replace(/\n{2,}/g, ' | ').replace(/\n/g, ' • ').slice(0, 1000);
+    const rawParamCount = process.env.META_WHATSAPP_TEMPLATE_PARAMS?.trim();
+    const compactTemplateBody = sanitizeMetaParam(message, 1000);
 
-    const requestBody = metaTemplateName
-      ? {
-          messaging_product: 'whatsapp',
-          recipient_type: 'individual',
-          to: cleanRecipient,
-          type: 'template',
-          template: {
-            name: metaTemplateName,
-            language: { code: metaTemplateLang },
-            components: [
-              {
-                type: 'body',
-                parameters: [{ type: 'text', text: compactTemplateBody }],
-              },
-            ],
-          },
-        }
-      : {
-          messaging_product: 'whatsapp',
-          recipient_type: 'individual',
-          to: cleanRecipient,
-          type: 'text',
-          text: {
-            preview_url: false,
-            body: message,
-          },
-        };
+    let requestBody: Record<string, any>;
+    if (metaTemplateName) {
+      const paramCount =
+        rawParamCount !== undefined
+          ? parseInt(rawParamCount, 10)
+          : metaTemplateName === 'hello_world'
+          ? 0
+          : 1;
 
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(requestBody),
-    });
+      const templateObj: Record<string, any> = {
+        name: metaTemplateName,
+        language: {
+          code: metaTemplateName === 'hello_world' && !process.env.META_WHATSAPP_TEMPLATE_LANG
+            ? 'en_US'
+            : metaTemplateLang,
+        },
+      };
+
+      if (paramCount === 0) {
+        // Built-in hello_world or static templates take zero body parameters
+      } else if (paramCount >= 6 && templateParams && templateParams.length >= 6) {
+        templateObj.components = [
+          {
+            type: 'body',
+            parameters: templateParams.slice(0, 6).map((p) => ({
+              type: 'text',
+              text: sanitizeMetaParam(p, 200),
+            })),
+          },
+        ];
+      } else {
+        templateObj.components = [
+          {
+            type: 'body',
+            parameters: [{ type: 'text', text: compactTemplateBody }],
+          },
+        ];
+      }
+
+      requestBody = {
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: cleanRecipient,
+        type: 'template',
+        template: templateObj,
+      };
+    } else {
+      requestBody = {
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: cleanRecipient,
+        type: 'text',
+        text: {
+          preview_url: false,
+          body: message,
+        },
+      };
+    }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10_000);
+
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(requestBody),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeoutId);
+    }
 
     const data = await response.json();
     if (!response.ok) {
+      const code = data?.error?.code;
+      const hint =
+        code === 131047
+          ? ' (24h customer reply window closed — set META_WHATSAPP_TEMPLATE_NAME to an approved Utility template.)'
+          : code === 190
+          ? ' (Meta access token expired/invalid — generate a Permanent System User Token in Meta Business Settings.)'
+          : code === 132000
+          ? ' (Template parameter count mismatch — check META_WHATSAPP_TEMPLATE_PARAMS=0, 1, or 6.)'
+          : '';
       return {
         success: false,
-        error: data?.error?.message || `Meta WhatsApp API error (${response.status})`,
+        error: (data?.error?.message || `Meta WhatsApp API error (${response.status})`) + hint,
         dispatchedTo: `whatsapp:+${cleanRecipient}`,
       };
     }
@@ -134,18 +207,20 @@ export async function sendMetaWhatsAppMessage({
 }
 
 /**
- * Sends a WhatsApp message using the active provider (Twilio by default, or Meta Cloud API when WHATSAPP_PROVIDER=meta).
+ * Sends a WhatsApp message using the active provider (Meta Cloud API when configured or WHATSAPP_PROVIDER=meta, otherwise Twilio).
  * Uses native fetch with zero external npm dependencies.
  */
 export async function sendTwilioWhatsAppMessage({
   to,
   message,
+  templateParams,
 }: {
   to: string;
   message: string;
+  templateParams?: string[];
 }): Promise<TwilioSendResult> {
   if (getActiveWhatsAppProvider() === 'meta') {
-    return sendMetaWhatsAppMessage({ to, message });
+    return sendMetaWhatsAppMessage({ to, message, templateParams });
   }
 
   const accountSid = process.env.TWILIO_ACCOUNT_SID;
@@ -230,6 +305,7 @@ export async function sendTwilioWhatsAppMessage({
  */
 export async function compileDaily10pmClosingReport(showroomInput?: ShowroomConfig): Promise<{
   message: string;
+  templateParams: string[];
   showroom: ShowroomConfig;
   summary: {
     todayRevenue: number;
@@ -439,6 +515,14 @@ ${adminUrl}`;
 
   return {
     message,
+    templateParams: [
+      showroomTitle,
+      todayStr,
+      `${formatINR(todayRevenue)} (${closedQuotes.length} Deals, ${totalUnitsSold} Units)`,
+      formatINR(advanceCollected),
+      `${allPendingQuotes.length} Pending (${formatINR(totalPendingPipeline)})`,
+      adminUrl,
+    ],
     showroom,
     summary: {
       todayRevenue,
@@ -462,7 +546,7 @@ export async function dispatchDaily10pmWhatsAppReport(
   dispatchedCount?: number;
 }> {
   if (targetShowroom) {
-    const { message } = await compileDaily10pmClosingReport(targetShowroom);
+    const { message, templateParams } = await compileDaily10pmClosingReport(targetShowroom);
     const ownerNumber =
       targetShowroom.whatsapp_number ||
       targetShowroom.phone ||
@@ -472,6 +556,7 @@ export async function dispatchDaily10pmWhatsAppReport(
     const result = await sendTwilioWhatsAppMessage({
       to: ownerNumber,
       message,
+      templateParams,
     });
 
     return {
@@ -502,6 +587,7 @@ export async function dispatchDaily10pmWhatsAppReport(
         const res = await sendTwilioWhatsAppMessage({
           to: ownerNumber,
           message: compiled.message,
+          templateParams: compiled.templateParams,
         });
         return { res, compiled };
       })

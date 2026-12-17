@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { dispatchDaily10pmWhatsAppReport } from '@/lib/whatsapp/twilio';
+import { dispatchDaily10pmWhatsAppReport, getActiveWhatsAppProvider } from '@/lib/whatsapp/twilio';
 import { getServerAdminSession } from '@/lib/security/session';
 
 export const dynamic = 'force-dynamic';
@@ -28,19 +28,22 @@ export async function GET(request: Request) {
       timeZone: 'Asia/Kolkata',
     });
 
-    // Dispatch 10:00 PM Daily Closing Summary via Twilio WhatsApp API (multi-tenant Supabase-backed)
+    // Dispatch 10:00 PM Daily Closing Summary via Meta Cloud API / Twilio (multi-tenant Supabase-backed)
+    const provider = getActiveWhatsAppProvider();
     const dispatchResult = await dispatchDaily10pmWhatsAppReport();
 
     return NextResponse.json({
       success: dispatchResult.success,
+      provider,
       timestamp: '22:00:00 IST',
       date: todayStr,
       ownerPhone: dispatchResult.dispatchedTo || `+91 ${process.env.OWNER_WHATSAPP_NUMBER || '7676482481'}`,
+      whatsapp: dispatchResult.result,
       twilio: dispatchResult.result,
       dispatchedCount: dispatchResult.dispatchedCount ?? 1,
       reportMessage: dispatchResult.message,
       instructions:
-        'This automated cron compiles and sends the 10:00 PM showroom closing summary directly to the owner WhatsApp via Twilio.',
+        'This automated cron compiles and sends the 10:00 PM IST showroom closing summary via the configured WhatsApp provider (Meta Cloud API or Twilio).',
     });
   } catch (error: any) {
     console.error('Error generating 10pm report:', error);
