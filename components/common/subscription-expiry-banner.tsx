@@ -13,18 +13,19 @@ export function SubscriptionExpiryBanner({
   daysRemaining,
   compact = false,
 }: SubscriptionExpiryBannerProps) {
-  if (!showroom || daysRemaining === undefined || daysRemaining <= 0 || daysRemaining > 3) {
+  if (!showroom || daysRemaining === undefined || daysRemaining < 0 || daysRemaining > 3) {
     return null;
   }
 
   const isTrial = showroom.subscription_status === 'trial';
   const labelPrefix = isTrial ? 'Trial' : 'Plan';
-  const isUrgent = daysRemaining === 1;
+  const isUrgent = daysRemaining <= 1;
   const endDateIso = isTrial ? showroom.trial_ends_at : showroom.plan_ends_at;
   const endDateStr = endDateIso
     ? new Date(endDateIso).toLocaleDateString('en-IN', {
         day: 'numeric',
         month: 'short',
+        timeZone: 'Asia/Kolkata',
       })
     : '';
 
@@ -32,13 +33,21 @@ export function SubscriptionExpiryBanner({
     .replace(/\D/g, '')
     .slice(-10);
 
+  const timingText =
+    daysRemaining === 0
+      ? 'expires today'
+      : `expires in ${daysRemaining} day${daysRemaining === 1 ? '' : 's'}`;
+
   const renewMsg = encodeURIComponent(
-    `Hello! My Furniture OS ${labelPrefix.toLowerCase()} for "${showroom.name}" (/s/${showroom.slug}) expires in ${daysRemaining} day${daysRemaining === 1 ? '' : 's'}. I would like to renew now.`
+    `Hello! My Furniture OS ${labelPrefix.toLowerCase()} for "${showroom.name}" (/s/${showroom.slug}) ${timingText}. I would like to renew now.`
   );
 
-  const headline = isUrgent
-    ? `${labelPrefix} expires in <24h`
-    : `${labelPrefix} ends in ${daysRemaining} days`;
+  const headline =
+    daysRemaining === 0
+      ? `${labelPrefix} expires today`
+      : isUrgent
+      ? `${labelPrefix} ends in 1 day`
+      : `${labelPrefix} ends in ${daysRemaining} days`;
 
   return (
     <div

@@ -1745,6 +1745,56 @@ async function main() {
     assert.strictEqual(clampedMax.plan_name, 'Custom Plan (3650 Days)');
   });
 
+  await runAsyncTest('Subscription Countdown decrements cleanly by -1 day across IST midnight regardless of creation hour', async () => {
+    const db = await import('../lib/store/db');
+    const baseShowroom = store.getShowroomBySlugFromStore('alishan')!;
+
+    // Created 16 Dec 2026 17:46 IST (12:16 UTC) with 4-day custom plan -> ends 20 Dec 2026 17:46 IST
+    const createdAtMs = new Date('2026-12-16T17:46:00+05:30').getTime();
+    const planUpdate = db.resolveShowroomPlanUpdate('custom', null, createdAtMs, {
+      days: 4,
+      isTrial: false,
+    });
+    const showroomWithPlan = { ...baseShowroom, ...planUpdate };
+
+    // On 16 Dec evening: 4 days left
+    assert.strictEqual(
+      db.evaluateShowroomAccess(showroomWithPlan, new Date('2026-12-16T23:55:00+05:30').getTime()).daysRemaining,
+      4
+    );
+    // Right after midnight 17 Dec 00:05 IST -> decrements -1 to 3 days left immediately!
+    assert.strictEqual(
+      db.evaluateShowroomAccess(showroomWithPlan, new Date('2026-12-17T00:05:00+05:30').getTime()).daysRemaining,
+      3
+    );
+    // 18 Dec afternoon -> 2 days left
+    assert.strictEqual(
+      db.evaluateShowroomAccess(showroomWithPlan, new Date('2026-12-18T14:00:00+05:30').getTime()).daysRemaining,
+      2
+    );
+    // 19 Dec morning -> 1 day left
+    assert.strictEqual(
+      db.evaluateShowroomAccess(showroomWithPlan, new Date('2026-12-19T09:00:00+05:30').getTime()).daysRemaining,
+      1
+    );
+    // 20 Dec morning before 17:46 IST -> still allowed, 0 days left (Expires today)
+    const finalDay = db.evaluateShowroomAccess(
+      showroomWithPlan,
+      new Date('2026-12-20T10:00:00+05:30').getTime()
+    );
+    assert.strictEqual(finalDay.isAllowed, true);
+    assert.strictEqual(finalDay.daysRemaining, 0);
+    assert.strictEqual(finalDay.isExpiringSoon, true);
+
+    // 20 Dec after 17:46 IST -> expired & locked
+    const expired = db.evaluateShowroomAccess(
+      showroomWithPlan,
+      new Date('2026-12-20T17:47:00+05:30').getTime()
+    );
+    assert.strictEqual(expired.isAllowed, false);
+    assert.strictEqual(expired.reason, 'plan_expired');
+  });
+
   console.log('\n===============================================================');
   console.log(`🎉 ALL ${passedTests} OF ${totalTests} COMPREHENSIVE TESTS PASSED WITH 100% SUCCESS!`);
   console.log('===============================================================\n');

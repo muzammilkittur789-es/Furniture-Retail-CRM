@@ -1,6 +1,9 @@
-import React from 'react';
+'use client';
+
+import React, { useEffect, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { ShowroomConfig } from '@/lib/types/database';
+import { getShowroomDaysRemaining } from '@/lib/subscription/dates';
 
 export type PlanBadgeTone = 'green' | 'yellow' | 'red';
 
@@ -31,28 +34,59 @@ export function PlanStatusBadge({
   variant = 'light',
   className = '',
 }: PlanStatusBadgeProps) {
+  const [liveNowMs, setLiveNowMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    const syncNow = () => setLiveNowMs(Date.now());
+    syncNow();
+
+    const interval = setInterval(syncNow, 60_000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        syncNow();
+      }
+    };
+    window.addEventListener('focus', syncNow);
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', syncNow);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
   if (!showroom) return null;
 
-  const tone = getPlanBadgeTone(daysRemaining);
+  const effectiveDaysRemaining =
+    liveNowMs !== null ? getShowroomDaysRemaining(showroom, liveNowMs) : daysRemaining;
+
+  const tone = getPlanBadgeTone(effectiveDaysRemaining);
   const planName =
     showroom.plan_name?.trim() ||
     (showroom.subscription_status === 'trial' ? 'Free Trial' : 'Active Plan');
 
   const daysText =
-    daysRemaining === undefined
+    effectiveDaysRemaining === undefined
       ? 'Unlimited'
-      : daysRemaining === 1
+      : effectiveDaysRemaining <= 0
+      ? 'Expires today'
+      : effectiveDaysRemaining === 1
       ? '1 day left'
-      : `${daysRemaining} days left`;
+      : `${effectiveDaysRemaining} days left`;
 
-  const showRenewButton = daysRemaining !== undefined && daysRemaining <= 3;
+  const showRenewButton = effectiveDaysRemaining !== undefined && effectiveDaysRemaining <= 3;
 
   const supportPhone = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || '7676482481')
     .replace(/\D/g, '')
     .slice(-10);
   const isTrial = showroom.subscription_status === 'trial';
+  const renewTimingText =
+    effectiveDaysRemaining !== undefined && effectiveDaysRemaining <= 0
+      ? 'expires today'
+      : `expires in ${effectiveDaysRemaining} day${effectiveDaysRemaining === 1 ? '' : 's'}`;
   const renewMsg = encodeURIComponent(
-    `Hello! My Furniture OS ${isTrial ? 'trial' : 'subscription plan'} (${planName}) for "${showroom.name}" (/s/${showroom.slug}) expires in ${daysRemaining} day${daysRemaining === 1 ? '' : 's'}. I would like to renew now.`
+    `Hello! My Furniture OS ${isTrial ? 'trial' : 'subscription plan'} (${planName}) for "${showroom.name}" (/s/${showroom.slug}) ${renewTimingText}. I would like to renew now.`
   );
   const renewUrl = `https://wa.me/91${supportPhone}?text=${renewMsg}`;
 

@@ -34,6 +34,8 @@ export default async function SuperAdminPage({
     }
   }
 
+  const serverNowMs = Date.now();
+
   if (!isAuthenticated) {
     return (
       <SuperAdminClient
@@ -41,6 +43,7 @@ export default async function SuperAdminPage({
         initialHealth={{ envConfigured: false, tablesReady: false, showroomCount: 0 }}
         initialUnlocked={false}
         gateKey={key?.trim() || ''}
+        initialServerNowMs={serverNowMs}
       />
     );
   }
@@ -55,6 +58,7 @@ export default async function SuperAdminPage({
       initialShowrooms={showrooms}
       initialHealth={health}
       initialUnlocked={true}
+      initialServerNowMs={serverNowMs}
     />
   );
 }

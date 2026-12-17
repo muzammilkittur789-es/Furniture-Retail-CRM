@@ -15,6 +15,7 @@ import * as localStore from '@/lib/store/showroom-store';
 import { hashPin, isHashedPin, verifyPinAgainstStored } from '@/lib/security/pin';
 import { encryptShowroomPii, decryptShowroomPii } from '@/lib/security/server-vault';
 import { getActiveSessionShowroomId } from '@/lib/security/session';
+import { evaluateExpiryCountdown } from '@/lib/subscription/dates';
 
 export const SHOWROOM_COOKIE_NAME = 'showroom_workspace_slug';
 export const DEFAULT_SHOWROOM_SLUG = 'alishan';
@@ -52,43 +53,40 @@ export async function getActiveShowroomSlug(explicitSlug?: string): Promise<stri
 /**
  * Checks whether a showroom's trial or paid plan is currently active.
  */
-export function evaluateShowroomAccess(showroom: ShowroomConfig): ShowroomAccessCheck {
-  const now = Date.now();
-
+export function evaluateShowroomAccess(
+  showroom: ShowroomConfig,
+  nowMs: number = Date.now()
+): ShowroomAccessCheck {
   if (showroom.subscription_status === 'paused') {
     return { showroom, isAllowed: false, reason: 'paused', daysRemaining: 0 };
   }
 
   if (showroom.subscription_status === 'trial' && showroom.trial_ends_at) {
-    const end = new Date(showroom.trial_ends_at).getTime();
-    if (!Number.isNaN(end)) {
-      const diffMs = end - now;
-      if (diffMs <= 0) {
+    const countdown = evaluateExpiryCountdown(showroom.trial_ends_at, nowMs);
+    if (countdown.daysLeft !== null) {
+      if (countdown.isExpired) {
         return { showroom, isAllowed: false, reason: 'trial_expired', daysRemaining: 0 };
       }
-      const daysRemaining = Math.ceil(diffMs / (24 * 60 * 60 * 1000));
       return {
         showroom,
         isAllowed: true,
-        daysRemaining,
-        isExpiringSoon: daysRemaining <= 3,
+        daysRemaining: countdown.daysLeft,
+        isExpiringSoon: countdown.daysLeft <= 3,
       };
     }
   }
 
   if (showroom.subscription_status === 'active' && showroom.plan_ends_at) {
-    const end = new Date(showroom.plan_ends_at).getTime();
-    if (!Number.isNaN(end)) {
-      const diffMs = end - now;
-      if (diffMs <= 0) {
+    const countdown = evaluateExpiryCountdown(showroom.plan_ends_at, nowMs);
+    if (countdown.daysLeft !== null) {
+      if (countdown.isExpired) {
         return { showroom, isAllowed: false, reason: 'plan_expired', daysRemaining: 0 };
       }
-      const daysRemaining = Math.ceil(diffMs / (24 * 60 * 60 * 1000));
       return {
         showroom,
         isAllowed: true,
-        daysRemaining,
-        isExpiringSoon: daysRemaining <= 3,
+        daysRemaining: countdown.daysLeft,
+        isExpiringSoon: countdown.daysLeft <= 3,
       };
     }
   }

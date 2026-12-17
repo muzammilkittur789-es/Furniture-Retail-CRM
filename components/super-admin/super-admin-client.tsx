@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, useTransition, useMemo } from 'react';
+import React, { useEffect, useState, useTransition, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { ShowroomConfig } from '@/lib/types/database';
+import { evaluateExpiryCountdown } from '@/lib/subscription/dates';
 import {
   verifySuperAdminPinAction,
   logoutSuperAdminAction,
@@ -44,6 +45,7 @@ interface SuperAdminClientProps {
   };
   initialUnlocked?: boolean;
   gateKey?: string;
+  initialServerNowMs?: number;
 }
 
 const PLAN_ACTION_META: Record<
@@ -147,12 +149,13 @@ function buildClientWhatsappUrl(
   const isUrgent = !isPaused && daysLeft !== null && daysLeft <= 3;
 
   if (isUrgent) {
-    const timingText =
-      isExpired || daysLeft === 0
-        ? `has expired${expiryDateFormatted ? ` (${expiryDateFormatted})` : ''}`
-        : daysLeft === 1
-        ? `expires in less than 24 hours${expiryDateFormatted ? ` (${expiryDateFormatted})` : ''}`
-        : `is expiring in ${daysLeft} days${expiryDateFormatted ? ` (${expiryDateFormatted})` : ''}`;
+    const timingText = isExpired
+      ? `has expired${expiryDateFormatted ? ` (${expiryDateFormatted})` : ''}`
+      : daysLeft === 0
+      ? `expires today${expiryDateFormatted ? ` (${expiryDateFormatted})` : ''}`
+      : daysLeft === 1
+      ? `expires in 1 day${expiryDateFormatted ? ` (${expiryDateFormatted})` : ''}`
+      : `is expiring in ${daysLeft} days${expiryDateFormatted ? ` (${expiryDateFormatted})` : ''}`;
 
     const msg =
       `Hello ${sr.owner_name || 'Showroom Owner'},\n\n` +
@@ -176,6 +179,7 @@ export function SuperAdminClient({
   initialHealth,
   initialUnlocked = false,
   gateKey = '',
+  initialServerNowMs,
 }: SuperAdminClientProps) {
   const router = useRouter();
   const [unlocked, setUnlocked] = useState(initialUnlocked);
@@ -185,6 +189,30 @@ export function SuperAdminClient({
   const [showrooms, setShowrooms] = useState<ShowroomConfig[]>(initialShowrooms);
   const [health, setHealth] = useState(initialHealth);
   const [isPending, startTransition] = useTransition();
+  const [nowTick, setNowTick] = useState<number>(() => initialServerNowMs ?? 0);
+
+  useEffect(() => {
+    setShowrooms(initialShowrooms);
+  }, [initialShowrooms]);
+
+  useEffect(() => {
+    const syncNow = () => setNowTick(Date.now());
+    syncNow();
+
+    const interval = setInterval(syncNow, 60_000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        syncNow();
+      }
+    };
+    window.addEventListener('focus', syncNow);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', syncNow);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
 
   // New Trial Form State
   const [name, setName] = useState('');
@@ -388,19 +416,22 @@ export function SuperAdminClient({
     let trialCount = 0;
     let attentionCount = 0;
 
+    const referenceNow = nowTick || Date.now();
     const enriched = showrooms.map((sr) => {
       const isPaid = sr.subscription_status === 'active';
       const isPaused = sr.subscription_status === 'paused';
       const activeEndIso = isPaid ? sr.plan_ends_at : sr.trial_ends_at;
-      const msLeft = activeEndIso ? new Date(activeEndIso).getTime() - Date.now() : null;
-      const isExpired = msLeft !== null && msLeft <= 0;
-      const daysLeft = msLeft !== null ? Math.max(0, Math.ceil(msLeft / (24 * 60 * 60 * 1000))) : null;
+      const countdown = evaluateExpiryCountdown(activeEndIso, referenceNow);
+      const isExpired = countdown.isExpired;
+      const daysLeft = countdown.daysLeft;
+      const msLeft = countdown.msLeft;
       const isExpiringSoon = !isExpired && daysLeft !== null && daysLeft <= 3;
       const expiryDateFormatted = activeEndIso
         ? new Date(activeEndIso).toLocaleDateString('en-IN', {
             day: 'numeric',
             month: 'short',
             year: 'numeric',
+            timeZone: 'Asia/Kolkata',
           })
         : null;
 
@@ -439,7 +470,7 @@ export function SuperAdminClient({
       attentionCount,
       filtered,
     };
-  }, [showrooms, searchQuery, statusFilter, sortByExpiry]);
+  }, [showrooms, searchQuery, statusFilter, sortByExpiry, nowTick]);
 
   const executeStatusChange = (
     showroomId: string,
@@ -892,6 +923,8 @@ export function SuperAdminClient({
                 ? 'Lifetime Plan • Unlimited'
                 : isExpired
                 ? `0 days left — EXPIRED${expiryDateFormatted ? ` (${expiryDateFormatted})` : ''}`
+                : daysLeft === 0
+                ? `Expires today${expiryDateFormatted ? ` • Ends ${expiryDateFormatted}` : ''}`
                 : `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left${
                     expiryDateFormatted ? ` • Ends ${expiryDateFormatted}` : ''
                   }`;
