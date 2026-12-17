@@ -12,9 +12,9 @@ const outfit = Outfit({
 const APP_BASE_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://wisemantech.vercel.app';
 
 export const metadata: Metadata = {
-  title: 'Alishan Furnitures | Showroom Management Operating System',
+  title: 'Furniture OS | Showroom Management Operating System',
   description:
-    'Operating System for Alishan Furnitures Showroom: Luxury furniture catalog, instant WhatsApp quotations, 24-hour stock holds, and staff attribution.',
+    'Multi-tenant Operating System for Luxury Furniture Showrooms: digital catalog, instant WhatsApp quotations, A4 PDFs, and staff attribution.',
   metadataBase: new URL(APP_BASE_URL),
   robots: {
     index: true,
@@ -31,10 +31,10 @@ export const metadata: Metadata = {
     canonical: '/',
   },
   openGraph: {
-    title: 'Alishan Furnitures | Showroom Management Operating System',
-    description: 'Luxury furniture catalog and digital quotation system.',
+    title: 'Furniture OS | Showroom Management Operating System',
+    description: 'Luxury furniture showroom catalog and digital quotation system.',
     url: APP_BASE_URL,
-    siteName: 'Alishan Furnitures',
+    siteName: 'Furniture OS',
     locale: 'en_IN',
     type: 'website',
   },
@@ -53,7 +53,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'Alishan Furnitures',
+    title: 'Furniture OS',
   },
 };
 

@@ -1,6 +1,13 @@
 'use server';
 
-import { CreateQuotePayload, StaffSession, QuoteStatus, DiscountType } from '@/lib/types/database';
+import crypto from 'crypto';
+import {
+  CreateQuotePayload,
+  StaffSession,
+  QuoteStatus,
+  DiscountType,
+  ShowroomConfig,
+} from '@/lib/types/database';
 import { computeShowroomFinancials, extractValidIndianPhone } from '@/lib/utils';
 import { isZkEncrypted } from '@/lib/security/zk-crypto';
 import {
@@ -14,6 +21,7 @@ import {
   dbUpdateFollowUpStatus,
   dbDecrementProductStock,
   dbAddProduct,
+  evaluateShowroomAccess,
 } from '@/lib/store/db';
 import { revalidatePath } from 'next/cache';
 import {
@@ -36,6 +44,23 @@ function safeRevalidate(path: string) {
   }
 }
 
+function assertActiveShowroomAccess(
+  showroom: ShowroomConfig
+): { ok: true } | { ok: false; error: string } {
+  const access = evaluateShowroomAccess(showroom);
+  if (access.isAllowed) return { ok: true };
+  if (access.reason === 'paused') {
+    return {
+      ok: false,
+      error: 'Workspace is currently paused. Contact Furniture OS support to reactivate.',
+    };
+  }
+  return {
+    ok: false,
+    error: 'Showroom trial or subscription has expired. Please renew to continue.',
+  };
+}
+
 /**
  * Server Action: Instant Verify salesman 4-digit PIN with Brute-Force Rate Limiting.
  */
@@ -48,6 +73,10 @@ export async function verifyPin(
     }
 
     const showroom = await dbGetShowroomBySlug();
+    const accessCheck = assertActiveShowroomAccess(showroom);
+    if (!accessCheck.ok) {
+      return { success: false, error: accessCheck.error };
+    }
     const rateKey = await getScopedRateLimitKey('sales_terminal', showroom.id);
     const rateCheck = checkRateLimit(rateKey);
     if (!rateCheck.allowed) {
@@ -157,6 +186,10 @@ export async function createQuote(
       : 0;
 
     const showroom = await dbGetShowroomBySlug();
+    const accessCheck = assertActiveShowroomAccess(showroom);
+    if (!accessCheck.ok) {
+      return { success: false, error: accessCheck.error };
+    }
     const auth = await assertServerSalesOrAdminSession(showroom.id);
     if (!auth.ok) {
       return { success: false, error: auth.error };
@@ -183,7 +216,7 @@ export async function createQuote(
     const currentStaff = allStaff.find((s) => s.id === verifiedStaffId);
     const dynamicStaffName = currentStaff?.name || auth.session?.name || 'Sales Staff';
 
-    const quoteId = 'e0eebc99-9c0b-4ef8-bb6d-' + Date.now().toString().slice(-12);
+    const quoteId = crypto.randomUUID();
     const nowIso = new Date().toISOString();
 
     const mappedItems = items.map((it, idx) => {
@@ -275,6 +308,10 @@ export async function markFollowUpContactedAction(
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const showroom = await dbGetShowroomBySlug();
+    const accessCheck = assertActiveShowroomAccess(showroom);
+    if (!accessCheck.ok) {
+      return { success: false, error: accessCheck.error };
+    }
     const auth = await assertServerSalesOrAdminSession(showroom.id);
     if (!auth.ok) {
       return { success: false, error: auth.error };
@@ -284,6 +321,9 @@ export async function markFollowUpContactedAction(
     const target = leads.find((l) => l.id === leadId);
     if (!target) {
       return { success: false, error: 'Follow-up lead not found.' };
+    }
+    if (auth.session && auth.session.role !== 'admin' && target.assignedStaffId !== auth.session.id) {
+      return { success: false, error: 'Unauthorized: You can only update your own assigned leads.' };
     }
 
     const nextStatus = target.status === 'called_interested' ? 'pending' : 'called_interested';
@@ -311,9 +351,20 @@ export async function markQuoteSoldAction(
   try {
     if (!quoteId && !leadId) return { success: false, error: 'Quote or lead reference missing.' };
     const showroom = await dbGetShowroomBySlug();
+    const accessCheck = assertActiveShowroomAccess(showroom);
+    if (!accessCheck.ok) {
+      return { success: false, error: accessCheck.error };
+    }
     const auth = await assertServerSalesOrAdminSession(showroom.id);
     if (!auth.ok) {
       return { success: false, error: auth.error };
+    }
+    if (auth.session && auth.session.role !== 'admin') {
+      const leads = await dbGetAllFollowUps(showroom.id);
+      const target = leads.find((l) => (leadId && l.id === leadId) || (quoteId && l.quoteId === quoteId));
+      if (!target || target.assignedStaffId !== auth.session.id) {
+        return { success: false, error: 'Unauthorized: You can only close deals assigned to you.' };
+      }
     }
     const res = await dbUpdateQuoteAndFollowUpStatus(quoteId, 'closed', leadId, showroom.id);
     safeRevalidate('/sales');
@@ -346,9 +397,24 @@ export async function updateSalesQuoteStatusAction(
     }
 
     const showroom = await dbGetShowroomBySlug();
+    const accessCheck = assertActiveShowroomAccess(showroom);
+    if (!accessCheck.ok) {
+      return { success: false, status, error: accessCheck.error };
+    }
     const auth = await assertServerSalesOrAdminSession(showroom.id);
     if (!auth.ok) {
       return { success: false, status, error: auth.error };
+    }
+    if (auth.session && auth.session.role !== 'admin') {
+      const leads = await dbGetAllFollowUps(showroom.id);
+      const target = leads.find((l) => (leadId && l.id === leadId) || (quoteId && l.quoteId === quoteId));
+      if (!target || target.assignedStaffId !== auth.session.id) {
+        return {
+          success: false,
+          status,
+          error: 'Unauthorized: You can only update follow-up quotes assigned to you.',
+        };
+      }
     }
 
     const res = await dbUpdateQuoteAndFollowUpStatus(quoteId, status, leadId, showroom.id);
@@ -401,6 +467,10 @@ export async function addProductStockAction(productData: {
     }
 
     const showroom = await dbGetShowroomBySlug();
+    const accessCheck = assertActiveShowroomAccess(showroom);
+    if (!accessCheck.ok) {
+      return { success: false, error: accessCheck.error };
+    }
     const auth = await assertServerSalesOrAdminSession(showroom.id);
     if (!auth.ok) {
       return { success: false, error: auth.error };
@@ -461,6 +531,10 @@ export async function directMarkProductSoldAction(
 
     const cleanQty = Math.max(1, Math.min(50, Math.floor(quantityToDeduct) || 1));
     const showroom = await dbGetShowroomBySlug();
+    const accessCheck = assertActiveShowroomAccess(showroom);
+    if (!accessCheck.ok) {
+      return { success: false, error: accessCheck.error };
+    }
     const auth = await assertServerSalesOrAdminSession(showroom.id);
     if (!auth.ok) {
       return { success: false, error: auth.error };
@@ -481,9 +555,9 @@ export async function directMarkProductSoldAction(
       saleOptions?.advanceDeposit
     );
 
-    const walkInQuoteId = `walkin-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const activeStaffId = staffId || 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22';
-    const activeStaffName = staffName || 'Showroom Staff';
+    const walkInQuoteId = `walkin-${crypto.randomUUID()}`;
+    const activeStaffId = auth.session?.id || staffId || 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22';
+    const activeStaffName = auth.session?.name || staffName || 'Showroom Staff';
     const cleanCustomerName = customerName?.trim()
       ? isZkEncrypted(customerName)
         ? customerName.trim().slice(0, 1024)

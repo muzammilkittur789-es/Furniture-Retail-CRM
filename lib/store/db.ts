@@ -942,10 +942,14 @@ export async function dbVerifyPin(
       return { success: false, error: 'Incorrect PIN. Please check your credentials or ask the owner.' };
     }
   } catch (err) {
-    console.warn('Supabase dbVerifyPin fallback:', err);
+    console.error('Supabase dbVerifyPin error:', err);
+    return {
+      success: false,
+      error: 'Unable to reach showroom database right now. Please try again in a moment.',
+    };
   }
 
-  return localStore.verifyStaffPin(pin);
+  return { success: false, error: 'Failed to verify credentials.' };
 }
 
 export async function dbCreateStaff(
@@ -1416,8 +1420,8 @@ export async function dbDecrementProductStock(
       } as Product,
     };
   } catch (err) {
-    console.warn('Supabase dbDecrementProductStock fallback:', err);
-    return localRes;
+    console.error('Supabase dbDecrementProductStock error:', err);
+    return { success: false, remainingStock: 0, isSoldOut: false };
   }
 }
 

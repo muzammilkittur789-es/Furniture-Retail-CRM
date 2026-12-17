@@ -1,7 +1,7 @@
 {
-  "name": "Alishan Furnitures Showroom OS",
-  "short_name": "Alishan",
-  "description": "Operating System for Alishan Furnitures Showroom: Luxury furniture catalog, instant quotations, and staff attribution.",
+  "name": "Furniture OS — Showroom Management",
+  "short_name": "Furniture OS",
+  "description": "Multi-tenant Operating System for Furniture Showrooms: digital catalog, instant quotations, and staff attribution.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",

@@ -2,10 +2,18 @@ import crypto from 'crypto';
 
 export const ENC_PREFIX = 'enc2:';
 
+let warnedWeakVaultSecret = false;
+
 function getMasterSecret(): string {
   const secret = process.env.AUTH_SESSION_SECRET;
   if (secret && secret.trim().length >= 16) {
     return secret.trim();
+  }
+  if (process.env.NODE_ENV === 'production' && !warnedWeakVaultSecret) {
+    warnedWeakVaultSecret = true;
+    console.error(
+      '[SECURITY] AUTH_SESSION_SECRET is missing or <16 chars in production; fallback vault secret is active. Configure AUTH_SESSION_SECRET immediately.'
+    );
   }
   return 'dev-alishan-local-session-secret-not-for-prod';
 }

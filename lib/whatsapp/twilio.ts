@@ -10,6 +10,7 @@ import {
 import type { ShowroomConfig } from '@/lib/types/database';
 import { formatINR } from '@/lib/utils';
 import { isZkEncrypted } from '@/lib/security/zk-crypto';
+import { DAY_MS, IST_OFFSET_MS, getIstDayIndex } from '@/lib/subscription/dates';
 
 export interface TwilioSendResult {
   success: boolean;
@@ -68,22 +69,45 @@ export async function sendMetaWhatsAppMessage({
 
   try {
     const url = `https://graph.facebook.com/v21.0/${phoneNumberId}/messages`;
+    const metaTemplateName = process.env.META_WHATSAPP_TEMPLATE_NAME?.trim();
+    const metaTemplateLang = process.env.META_WHATSAPP_TEMPLATE_LANG?.trim() || 'en';
+    const compactTemplateBody = message.replace(/\n{2,}/g, ' | ').replace(/\n/g, ' • ').slice(0, 1000);
+
+    const requestBody = metaTemplateName
+      ? {
+          messaging_product: 'whatsapp',
+          recipient_type: 'individual',
+          to: cleanRecipient,
+          type: 'template',
+          template: {
+            name: metaTemplateName,
+            language: { code: metaTemplateLang },
+            components: [
+              {
+                type: 'body',
+                parameters: [{ type: 'text', text: compactTemplateBody }],
+              },
+            ],
+          },
+        }
+      : {
+          messaging_product: 'whatsapp',
+          recipient_type: 'individual',
+          to: cleanRecipient,
+          type: 'text',
+          text: {
+            preview_url: false,
+            body: message,
+          },
+        };
+
     const response = await fetch(url, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        messaging_product: 'whatsapp',
-        recipient_type: 'individual',
-        to: cleanRecipient,
-        type: 'text',
-        text: {
-          preview_url: false,
-          body: message,
-        },
-      }),
+      body: JSON.stringify(requestBody),
     });
 
     const data = await response.json();
@@ -147,11 +171,20 @@ export async function sendTwilioWhatsAppMessage({
   try {
     const url = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`;
     const authHeader = Buffer.from(`${accountSid}:${authToken}`).toString('base64');
+    const twilioTemplateSid = process.env.TWILIO_WHATSAPP_TEMPLATE_SID?.trim();
 
     const params = new URLSearchParams();
     params.append('From', fromNumber.startsWith('whatsapp:') ? fromNumber : `whatsapp:${fromNumber}`);
     params.append('To', recipient);
-    params.append('Body', message);
+    if (twilioTemplateSid) {
+      params.append('ContentSid', twilioTemplateSid);
+      params.append(
+        'ContentVariables',
+        JSON.stringify({ '1': message.slice(0, 1020) })
+      );
+    } else {
+      params.append('Body', message);
+    }
 
     const response = await fetch(url, {
       method: 'POST',
@@ -166,9 +199,13 @@ export async function sendTwilioWhatsAppMessage({
 
     if (!response.ok) {
       console.error('❌ Twilio WhatsApp API Error:', data);
+      const hint24h =
+        data?.code === 63016
+          ? ' (24h WhatsApp session expired — configure TWILIO_WHATSAPP_TEMPLATE_SID for automated nightly templates.)'
+          : '';
       return {
         success: false,
-        error: data.message || `Twilio error code: ${data.code}`,
+        error: (data.message || `Twilio error code: ${data.code}`) + hint24h,
         dispatchedTo: recipient,
       };
     }
@@ -202,9 +239,11 @@ export async function compileDaily10pmClosingReport(showroomInput?: ShowroomConf
   };
 }> {
   const showroom = showroomInput || (await dbGetShowroomBySlug());
-  const today = new Date();
-  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
-  const todayEnd = todayStart + 24 * 60 * 60 * 1000;
+  const nowMs = Date.now();
+  const today = new Date(nowMs);
+  // Anchor report window strictly to 12:00 AM -> 11:59:59 PM IST regardless of Vercel UTC server clock
+  const todayStart = getIstDayIndex(nowMs) * DAY_MS - IST_OFFSET_MS;
+  const todayEnd = todayStart + DAY_MS;
 
   const todayStr = today.toLocaleDateString('en-IN', {
     weekday: 'short',
@@ -452,22 +491,32 @@ export async function dispatchDaily10pmWhatsAppReport(
   let primaryMessage = '';
   let sentCount = 0;
 
-  for (let i = 0; i < queue.length; i++) {
-    const sr = queue[i];
-    const compiled = await compileDaily10pmClosingReport(sr);
-    const ownerNumber =
-      sr.whatsapp_number || sr.phone || process.env.OWNER_WHATSAPP_NUMBER || '7676482481';
+  const BATCH_SIZE = 5;
+  for (let i = 0; i < queue.length; i += BATCH_SIZE) {
+    const batch = queue.slice(i, i + BATCH_SIZE);
+    const batchResults = await Promise.allSettled(
+      batch.map(async (sr) => {
+        const compiled = await compileDaily10pmClosingReport(sr);
+        const ownerNumber =
+          sr.whatsapp_number || sr.phone || process.env.OWNER_WHATSAPP_NUMBER || '7676482481';
+        const res = await sendTwilioWhatsAppMessage({
+          to: ownerNumber,
+          message: compiled.message,
+        });
+        return { res, compiled };
+      })
+    );
 
-    const res = await sendTwilioWhatsAppMessage({
-      to: ownerNumber,
-      message: compiled.message,
+    batchResults.forEach((entry, idx) => {
+      if (entry.status === 'fulfilled') {
+        const { res, compiled } = entry.value;
+        if (res.success) sentCount++;
+        if (i === 0 && idx === 0) {
+          primaryResult = res;
+          primaryMessage = compiled.message;
+        }
+      }
     });
-
-    if (res.success) sentCount++;
-    if (i === 0) {
-      primaryResult = res;
-      primaryMessage = compiled.message;
-    }
   }
 
   return {

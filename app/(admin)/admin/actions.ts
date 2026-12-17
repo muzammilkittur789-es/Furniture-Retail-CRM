@@ -8,6 +8,7 @@ import {
   FollowUpLead,
   FollowUpStatus,
   StaffMember,
+  ShowroomConfig,
 } from '@/lib/types/database';
 import { revalidatePath } from 'next/cache';
 import {
@@ -31,6 +32,7 @@ import {
   dbUpdateFollowUpStatus,
   dbUpdateShowroomBranding,
   dbSaveShowroomEncryptedVaultKey,
+  evaluateShowroomAccess,
 } from '@/lib/store/db';
 import {
   checkRateLimit,
@@ -53,6 +55,28 @@ function safeRevalidatePath(path: string, type?: 'page' | 'layout') {
   }
 }
 
+async function requireActiveAdminContext(): Promise<
+  | { ok: true; showroom: ShowroomConfig; session: StaffSession | null }
+  | { ok: false; error: string }
+> {
+  const showroom = await dbGetShowroomBySlug();
+  const access = evaluateShowroomAccess(showroom);
+  if (!access.isAllowed) {
+    return {
+      ok: false,
+      error:
+        access.reason === 'paused'
+          ? 'Workspace is currently paused. Contact Furniture OS support to reactivate.'
+          : 'Showroom trial or subscription has expired. Please renew to continue.',
+    };
+  }
+  const auth = await assertServerAdminSession(showroom.id);
+  if (!auth.ok) {
+    return { ok: false, error: auth.error };
+  }
+  return { ok: true, showroom, session: auth.session };
+}
+
 export async function verifyAdminPin(
   pin: string
 ): Promise<{ success: boolean; staff?: StaffSession; error?: string }> {
@@ -62,6 +86,16 @@ export async function verifyAdminPin(
     }
 
     const showroom = await dbGetShowroomBySlug();
+    const access = evaluateShowroomAccess(showroom);
+    if (!access.isAllowed) {
+      return {
+        success: false,
+        error:
+          access.reason === 'paused'
+            ? 'Workspace is currently paused. Contact Furniture OS support to reactivate.'
+            : 'Showroom trial or subscription has expired. Please renew to continue.',
+      };
+    }
     const rateKey = await getScopedRateLimitKey('admin_terminal', showroom.id);
     const rateCheck = checkRateLimit(rateKey);
     if (!rateCheck.allowed) {
@@ -110,13 +144,12 @@ export async function deleteQuoteRecordAction(
       return { success: false, error: 'Missing quote identifier.' };
     }
 
-    const showroom = await dbGetShowroomBySlug();
-    const auth = await assertServerAdminSession(showroom.id);
-    if (!auth.ok) {
-      return { success: false, error: auth.error };
+    const ctx = await requireActiveAdminContext();
+    if (!ctx.ok) {
+      return { success: false, error: ctx.error };
     }
 
-    const res = await dbDeleteQuoteAndFollowUp(quoteId, showroom.id);
+    const res = await dbDeleteQuoteAndFollowUp(quoteId, ctx.showroom.id);
     if (!res.success) {
       return { success: false, error: res.error || 'Failed to erase customer record.' };
     }
@@ -139,13 +172,12 @@ export async function updateQuoteStatus(
       return { success: false, error: 'Missing quote identifier or status.' };
     }
 
-    const showroom = await dbGetShowroomBySlug();
-    const auth = await assertServerAdminSession(showroom.id);
-    if (!auth.ok) {
-      return { success: false, error: auth.error };
+    const ctx = await requireActiveAdminContext();
+    if (!ctx.ok) {
+      return { success: false, error: ctx.error };
     }
 
-    const res = await dbUpdateQuoteAndFollowUpStatus(quoteId, newStatus, undefined, showroom.id);
+    const res = await dbUpdateQuoteAndFollowUpStatus(quoteId, newStatus, undefined, ctx.showroom.id);
     if (!res.success) {
       return { success: false, error: res.error || 'Failed to update quote status.' };
     }
@@ -171,13 +203,12 @@ export async function toggleProductStockStatus(
       return { success: false, error: 'Missing product identifier.' };
     }
 
-    const showroom = await dbGetShowroomBySlug();
-    const auth = await assertServerAdminSession(showroom.id);
-    if (!auth.ok) {
-      return { success: false, error: auth.error };
+    const ctx = await requireActiveAdminContext();
+    if (!ctx.ok) {
+      return { success: false, error: ctx.error };
     }
 
-    const res = await dbToggleProductActive(productId, isActive, showroom.id);
+    const res = await dbToggleProductActive(productId, isActive, ctx.showroom.id);
     if (!res.success) {
       return { success: false, error: res.error || 'Failed to update product stock status.' };
     }
@@ -215,10 +246,9 @@ export async function addProductStockAction(productData: {
     const cleanPrice = Math.max(0, Number(productData.price) || 0);
     const cleanStock = Math.max(1, Math.min(999, parseInt(String(productData.stock_quantity || 1)) || 1));
 
-    const showroom = await dbGetShowroomBySlug();
-    const auth = await assertServerAdminSession(showroom.id);
-    if (!auth.ok) {
-      return { success: false, error: auth.error };
+    const ctx = await requireActiveAdminContext();
+    if (!ctx.ok) {
+      return { success: false, error: ctx.error };
     }
 
     const res = await dbAddProduct(
@@ -228,7 +258,7 @@ export async function addProductStockAction(productData: {
         price: cleanPrice,
         stock_quantity: cleanStock,
       },
-      showroom.id
+      ctx.showroom.id
     );
 
     if (!res.success) {
@@ -264,13 +294,12 @@ export async function updateProductStockAction(
       return { success: false, error: 'Missing product ID.' };
     }
 
-    const showroom = await dbGetShowroomBySlug();
-    const auth = await assertServerAdminSession(showroom.id);
-    if (!auth.ok) {
-      return { success: false, error: auth.error };
+    const ctx = await requireActiveAdminContext();
+    if (!ctx.ok) {
+      return { success: false, error: ctx.error };
     }
 
-    const res = await dbUpdateProduct(productId, productData, showroom.id);
+    const res = await dbUpdateProduct(productId, productData, ctx.showroom.id);
     if (!res.success) {
       return { success: false, error: res.error || 'Product not found in stock.' };
     }
@@ -293,13 +322,12 @@ export async function deleteProductStockAction(
       return { success: false, error: 'Missing product ID.' };
     }
 
-    const showroom = await dbGetShowroomBySlug();
-    const auth = await assertServerAdminSession(showroom.id);
-    if (!auth.ok) {
-      return { success: false, error: auth.error };
+    const ctx = await requireActiveAdminContext();
+    if (!ctx.ok) {
+      return { success: false, error: ctx.error };
     }
 
-    const res = await dbDeleteProduct(productId, showroom.id);
+    const res = await dbDeleteProduct(productId, ctx.showroom.id);
     if (!res.success) {
       return { success: false, error: res.error || 'Failed to delete product.' };
     }
@@ -324,13 +352,12 @@ export async function restockProductStockAction(
     }
 
     const cleanQty = Math.max(1, Math.min(500, Math.floor(quantityToAdd) || 1));
-    const showroom = await dbGetShowroomBySlug();
-    const auth = await assertServerAdminSession(showroom.id);
-    if (!auth.ok) {
-      return { success: false, error: auth.error };
+    const ctx = await requireActiveAdminContext();
+    if (!ctx.ok) {
+      return { success: false, error: ctx.error };
     }
 
-    const res = await dbRestockProduct(productId, cleanQty, showroom.id);
+    const res = await dbRestockProduct(productId, cleanQty, ctx.showroom.id);
 
     safeRevalidatePath('/admin/products');
     safeRevalidatePath('/sales');
@@ -353,12 +380,11 @@ export async function getStaffFollowUpsAction(staffId: string): Promise<{
   error?: string;
 }> {
   try {
-    const showroom = await dbGetShowroomBySlug();
-    const auth = await assertServerAdminSession(showroom.id);
-    if (!auth.ok) {
-      return { success: false, leads: [], error: auth.error };
+    const ctx = await requireActiveAdminContext();
+    if (!ctx.ok) {
+      return { success: false, leads: [], error: ctx.error };
     }
-    const all = await dbGetAllFollowUps(showroom.id);
+    const all = await dbGetAllFollowUps(ctx.showroom.id);
     const filtered = all.filter((f) => f.assignedStaffId === staffId);
     return { success: true, leads: filtered };
   } catch (err) {
@@ -373,12 +399,11 @@ export async function updateFollowUpStatusAction(
   notes?: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const showroom = await dbGetShowroomBySlug();
-    const auth = await assertServerAdminSession(showroom.id);
-    if (!auth.ok) {
-      return { success: false, error: auth.error };
+    const ctx = await requireActiveAdminContext();
+    if (!ctx.ok) {
+      return { success: false, error: ctx.error };
     }
-    const res = await dbUpdateFollowUpStatus(leadId, newStatus, notes, showroom.id);
+    const res = await dbUpdateFollowUpStatus(leadId, newStatus, notes, ctx.showroom.id);
     if (!res.success) {
       return { success: false, error: res.error || 'Follow-up lead not found.' };
     }
@@ -397,10 +422,9 @@ export async function assignFollowUpLeadAction(
   leadData: Partial<FollowUpLead>
 ): Promise<{ success: boolean; lead?: FollowUpLead; error?: string }> {
   try {
-    const showroom = await dbGetShowroomBySlug();
-    const auth = await assertServerAdminSession(showroom.id);
-    if (!auth.ok) {
-      return { success: false, error: auth.error };
+    const ctx = await requireActiveAdminContext();
+    if (!ctx.ok) {
+      return { success: false, error: ctx.error };
     }
 
     const res = await dbAssignQuoteToStaff(
@@ -413,7 +437,7 @@ export async function assignFollowUpLeadAction(
       leadData.customerName,
       leadData.orderNotes,
       leadData.advanceDeposit,
-      showroom.id
+      ctx.showroom.id
     );
     if (!res.success) {
       return { success: false, error: res.error || 'Failed to assign lead.' };
@@ -439,10 +463,9 @@ export async function assignQuoteToStaffAction(
   advanceDeposit?: number
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const showroom = await dbGetShowroomBySlug();
-    const auth = await assertServerAdminSession(showroom.id);
-    if (!auth.ok) {
-      return { success: false, error: auth.error };
+    const ctx = await requireActiveAdminContext();
+    if (!ctx.ok) {
+      return { success: false, error: ctx.error };
     }
     const res = await dbAssignQuoteToStaff(
       quoteId,
@@ -454,7 +477,7 @@ export async function assignQuoteToStaffAction(
       customerName,
       orderNotes,
       advanceDeposit,
-      showroom.id
+      ctx.showroom.id
     );
 
     if (!res.success) {
@@ -481,12 +504,11 @@ export async function getStaffListAction(): Promise<{
   error?: string;
 }> {
   try {
-    const showroom = await dbGetShowroomBySlug();
-    const auth = await assertServerAdminSession(showroom.id);
-    if (!auth.ok) {
-      return { success: false, staff: [], error: auth.error };
+    const ctx = await requireActiveAdminContext();
+    if (!ctx.ok) {
+      return { success: false, staff: [], error: ctx.error };
     }
-    const list = (await dbGetAllStaff(showroom.id)).map((s) => ({ ...s, pin: '••••' }));
+    const list = (await dbGetAllStaff(ctx.showroom.id)).map((s) => ({ ...s, pin: '••••' }));
     return { success: true, staff: list };
   } catch (err) {
     console.error('Error fetching staff list:', err);
@@ -509,12 +531,11 @@ export async function createStaffAction(
       return { success: false, error: 'PIN must be exactly 4 digits (e.g. 1111).' };
     }
 
-    const showroom = await dbGetShowroomBySlug();
-    const auth = await assertServerAdminSession(showroom.id);
-    if (!auth.ok) {
-      return { success: false, error: auth.error };
+    const ctx = await requireActiveAdminContext();
+    if (!ctx.ok) {
+      return { success: false, error: ctx.error };
     }
-    const res = await dbCreateStaff(name.trim().slice(0, 80), cleanPin, role, showroom.id);
+    const res = await dbCreateStaff(name.trim().slice(0, 80), cleanPin, role, ctx.showroom.id);
 
     if (!res.success) {
       return res;
@@ -540,12 +561,11 @@ export async function updateStaffPinAction(
       return { success: false, error: 'PIN must be exactly 4 digits.' };
     }
 
-    const showroom = await dbGetShowroomBySlug();
-    const auth = await assertServerAdminSession(showroom.id);
-    if (!auth.ok) {
-      return { success: false, error: auth.error };
+    const ctx = await requireActiveAdminContext();
+    if (!ctx.ok) {
+      return { success: false, error: ctx.error };
     }
-    const res = await dbUpdateStaffPin(id, cleanPin, showroom.id);
+    const res = await dbUpdateStaffPin(id, cleanPin, ctx.showroom.id);
 
     if (!res.success) {
       return res;
@@ -567,12 +587,11 @@ export async function updateStaffDetailsAction(
   pin: string
 ): Promise<{ success: boolean; staff?: StaffMember; error?: string }> {
   try {
-    const showroom = await dbGetShowroomBySlug();
-    const auth = await assertServerAdminSession(showroom.id);
-    if (!auth.ok) {
-      return { success: false, error: auth.error };
+    const ctx = await requireActiveAdminContext();
+    if (!ctx.ok) {
+      return { success: false, error: ctx.error };
     }
-    const res = await dbUpdateStaffMember(id, name, pin, showroom.id);
+    const res = await dbUpdateStaffMember(id, name, pin, ctx.showroom.id);
     if (!res.success) {
       return res;
     }
@@ -592,12 +611,11 @@ export async function toggleStaffStatusAction(
   isActive: boolean
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const showroom = await dbGetShowroomBySlug();
-    const auth = await assertServerAdminSession(showroom.id);
-    if (!auth.ok) {
-      return { success: false, error: auth.error };
+    const ctx = await requireActiveAdminContext();
+    if (!ctx.ok) {
+      return { success: false, error: ctx.error };
     }
-    const res = await dbToggleStaffStatus(id, isActive, showroom.id);
+    const res = await dbToggleStaffStatus(id, isActive, ctx.showroom.id);
     if (!res.success) {
       return res;
     }
@@ -616,12 +634,11 @@ export async function deleteStaffAction(
   id: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const showroom = await dbGetShowroomBySlug();
-    const auth = await assertServerAdminSession(showroom.id);
-    if (!auth.ok) {
-      return { success: false, error: auth.error };
+    const ctx = await requireActiveAdminContext();
+    if (!ctx.ok) {
+      return { success: false, error: ctx.error };
     }
-    const res = await dbDeleteStaff(id, showroom.id);
+    const res = await dbDeleteStaff(id, ctx.showroom.id);
     if (!res.success) {
       return res;
     }
@@ -641,13 +658,12 @@ export async function dispatchTest10pmReportAction(): Promise<{
   result: any;
   message: string;
 }> {
-  const showroom = await dbGetShowroomBySlug();
-  const auth = await assertServerAdminSession(showroom.id);
-  if (!auth.ok) {
-    return { success: false, result: { error: auth.error }, message: auth.error };
+  const ctx = await requireActiveAdminContext();
+  if (!ctx.ok) {
+    return { success: false, result: { error: ctx.error }, message: ctx.error };
   }
   const { dispatchDaily10pmWhatsAppReport } = await import('@/lib/whatsapp/twilio');
-  return dispatchDaily10pmWhatsAppReport(showroom);
+  return dispatchDaily10pmWhatsAppReport(ctx.showroom);
 }
 
 /**
@@ -670,14 +686,13 @@ export async function saveShowroomVaultKeyAction(
       return { success: false, error: 'Invalid wrapped vault key format.' };
     }
 
-    const showroom = await dbGetShowroomBySlug();
-    const auth = await assertServerAdminSession(showroom.id);
-    if (!auth.ok) {
-      return { success: false, error: auth.error };
+    const ctx = await requireActiveAdminContext();
+    if (!ctx.ok) {
+      return { success: false, error: ctx.error };
     }
 
     const res = await dbSaveShowroomEncryptedVaultKey(
-      showroom.id,
+      ctx.showroom.id,
       encryptedVaultKey,
       vaultSalt,
       onlyIfUnset
@@ -702,13 +717,12 @@ export async function updateShowroomBrandingAction(input: {
   signatoryTitle?: string | null;
 }): Promise<{ success: boolean; showroom?: any; error?: string }> {
   try {
-    const showroom = await dbGetShowroomBySlug();
-    const auth = await assertServerAdminSession(showroom.id);
-    if (!auth.ok) {
-      return { success: false, error: auth.error };
+    const ctx = await requireActiveAdminContext();
+    if (!ctx.ok) {
+      return { success: false, error: ctx.error };
     }
 
-    const res = await dbUpdateShowroomBranding(showroom.id, {
+    const res = await dbUpdateShowroomBranding(ctx.showroom.id, {
       logo_url: input.logoUrl,
       signature_url: input.signatureUrl,
       signatory_name: input.signatoryName?.slice(0, 80) ?? null,
@@ -723,7 +737,7 @@ export async function updateShowroomBrandingAction(input: {
     safeRevalidatePath('/admin');
     safeRevalidatePath('/admin/branding');
     safeRevalidatePath('/sales');
-    safeRevalidatePath(`/s/${showroom.slug}`);
+    safeRevalidatePath(`/s/${ctx.showroom.slug}`);
     safeRevalidatePath('/');
 
     return { success: true, showroom: res.showroom };

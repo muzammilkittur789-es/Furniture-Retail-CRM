@@ -1795,6 +1795,87 @@ async function main() {
     assert.strictEqual(expired.reason, 'plan_expired');
   });
 
+  await runAsyncTest('Launch Hardening: Paused/expired showroom blocks Server Actions and Quotes use cryptographic UUIDs', async () => {
+    const { isWalkInSaleRecord } = await import('../lib/utils');
+
+    // 1. Verify standard quote uses high-entropy random UUID (no static timestamp prefix)
+    const qRes = await salesActions.createQuote({
+      staffId: 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22',
+      customerName: 'Crypto UUID Client',
+      customerWhatsapp: '9876543219',
+      subtotal: 50000,
+      discountType: 'flat',
+      discountValue: 0,
+      finalPrice: 50000,
+      items: [
+        {
+          productId: 'd0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44',
+          name: 'Test Item',
+          priceAtTime: 50000,
+          quantity: 1,
+        },
+      ],
+    });
+    assert.strictEqual(qRes.success, true);
+    assert.match(
+      qRes.quoteId!,
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    );
+    assert.ok(!qRes.quoteId!.startsWith('e0eebc99-9c0b-4ef8-bb6d-'));
+
+    // 2. Verify walk-in quote retains walkin- detection with cryptographic UUID suffix
+    const walkProd = store.addNewProduct({
+      name: 'Launch Audit Ottoman',
+      price: 25000,
+      material: 'Linen',
+      dimensions: '60cm x 60cm',
+      stock_quantity: 2,
+    });
+    const wRes = await salesActions.directMarkProductSoldAction(
+      walkProd.id,
+      1,
+      'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22',
+      'Arjun Verma',
+      'Walk-In Security Audit',
+      '9876543218'
+    );
+    assert.strictEqual(wRes.success, true);
+    assert.ok(wRes.quoteId?.startsWith('walkin-'));
+    assert.strictEqual(isWalkInSaleRecord({ id: wRes.quoteId! }), true);
+
+    // 3. Verify pausing default showroom blocks both Sales and Admin write actions immediately
+    const alishan = store.getShowroomByIdFromStore('alishan-showroom-001')!;
+    store.updateShowroomInStore(alishan.id, { subscription_status: 'paused' });
+    try {
+      const blockedSalesPin = await salesActions.verifyPin('1111');
+      assert.strictEqual(blockedSalesPin.success, false);
+      assert.match(blockedSalesPin.error || '', /paused/i);
+
+      const blockedAdminPin = await adminActions.verifyAdminPin('1234');
+      assert.strictEqual(blockedAdminPin.success, false);
+      assert.match(blockedAdminPin.error || '', /paused/i);
+
+      const blockedQuote = await salesActions.createQuote({
+        staffId: 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22',
+        customerName: 'Blocked Client',
+        customerWhatsapp: '9876543217',
+        subtotal: 10000,
+        discountType: 'flat',
+        discountValue: 0,
+        finalPrice: 10000,
+        items: [{ productId: walkProd.id, name: walkProd.name, priceAtTime: 10000, quantity: 1 }],
+      });
+      assert.strictEqual(blockedQuote.success, false);
+      assert.match(blockedQuote.error || '', /paused/i);
+
+      const blockedAdminWrite = await adminActions.createStaffAction('Blocked Rep', '4321', 'sales');
+      assert.strictEqual(blockedAdminWrite.success, false);
+      assert.match(blockedAdminWrite.error || '', /paused/i);
+    } finally {
+      store.updateShowroomInStore(alishan.id, { subscription_status: 'active' });
+    }
+  });
+
   console.log('\n===============================================================');
   console.log(`🎉 ALL ${passedTests} OF ${totalTests} COMPREHENSIVE TESTS PASSED WITH 100% SUCCESS!`);
   console.log('===============================================================\n');

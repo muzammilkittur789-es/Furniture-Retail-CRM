@@ -38,13 +38,24 @@ interface SignedHandoffPayload {
   exp: number;
 }
 
+let warnedMissingSessionSecret = false;
+
 function getSessionSecret(): string {
-  return (
+  const configured = (
     process.env.AUTH_SESSION_SECRET ||
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.CRON_SECRET ||
-    `showroomos-local-${process.env.SUPER_ADMIN_PIN || '7860'}`
+    ''
   ).trim();
+  if (configured) return configured;
+
+  if (process.env.NODE_ENV === 'production' && !warnedMissingSessionSecret) {
+    warnedMissingSessionSecret = true;
+    console.error(
+      '[SECURITY] AUTH_SESSION_SECRET is missing in production. Set a 32+ char AUTH_SESSION_SECRET in Vercel Env Vars.'
+    );
+  }
+  return `showroomos-local-${process.env.SUPER_ADMIN_PIN || '7860'}`;
 }
 
 export function signPayload(payload: object): string {

@@ -25,6 +25,7 @@ export async function GET(request: Request) {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
+      timeZone: 'Asia/Kolkata',
     });
 
     // Dispatch 10:00 PM Daily Closing Summary via Twilio WhatsApp API (multi-tenant Supabase-backed)
