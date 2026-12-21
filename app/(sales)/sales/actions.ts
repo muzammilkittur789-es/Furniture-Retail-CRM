@@ -7,6 +7,7 @@ import {
   QuoteStatus,
   DiscountType,
   ShowroomConfig,
+  FollowUpLead,
 } from '@/lib/types/database';
 import { computeShowroomFinancials, extractValidIndianPhone } from '@/lib/utils';
 import { isZkEncrypted } from '@/lib/security/zk-crypto';
@@ -66,7 +67,7 @@ function assertActiveShowroomAccess(
  */
 export async function verifyPin(
   pin: string
-): Promise<{ success: boolean; staff?: StaffSession; error?: string }> {
+): Promise<{ success: boolean; staff?: StaffSession; followUps?: FollowUpLead[]; error?: string }> {
   try {
     if (!pin || pin.length !== 4 || !/^\d{4}$/.test(pin)) {
       return { success: false, error: 'PIN must be exactly 4 digits.' };
@@ -90,8 +91,11 @@ export async function verifyPin(
 
     if (res.success && res.staff) {
       resetRateLimit(rateKey);
-      await setSalesSessionCookie(res.staff, showroom.id);
-      return res;
+      const [, followUps] = await Promise.all([
+        setSalesSessionCookie(res.staff, showroom.id),
+        dbGetAllFollowUps(showroom.id),
+      ]);
+      return { ...res, followUps };
     }
 
     const failRecord = recordFailedAttempt(rateKey);

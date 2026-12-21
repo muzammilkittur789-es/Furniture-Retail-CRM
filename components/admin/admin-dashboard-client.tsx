@@ -462,7 +462,7 @@ export function AdminDashboardClient({
                       <div className="flex items-center gap-3 min-w-0">
                         {item.imageUrl ? (
                           <div className="relative w-14 h-14 rounded-xl bg-white overflow-hidden shrink-0 border border-slate-200">
-                            <Image src={item.imageUrl} alt={item.name} fill className="object-cover" />
+                            <Image src={item.imageUrl} alt={item.name} fill sizes="64px" className="object-cover" />
                           </div>
                         ) : (
                           <div className="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold shrink-0">

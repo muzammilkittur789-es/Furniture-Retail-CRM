@@ -89,6 +89,7 @@ export function ImageCropModal({
     height: number;
   } | null>(null);
   const workCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const workPreviewBlobUrlRef = useRef<string | null>(null);
   const rawImgRef = useRef<HTMLImageElement | null>(null);
   const lockedRatioRef = useRef<number | null>(null);
   const workImageRef = useRef<{ width: number; height: number } | null>(null);
@@ -103,7 +104,7 @@ export function ImageCropModal({
     startCrop: CropRect;
   } | null>(null);
 
-  // Render rawImg into rotated offscreen canvas & display data URL
+  // Render rawImg into rotated offscreen canvas & fast object-URL preview
   const rebuildRotatedWorkCanvas = (
     img: HTMLImageElement,
     deg: number,
@@ -114,7 +115,7 @@ export function ImageCropModal({
     const srcW = quarter ? img.height : img.width;
     const srcH = quarter ? img.width : img.height;
 
-    const maxSide = 1280;
+    const maxSide = 1024;
     const scale = Math.min(1, maxSide / Math.max(1, srcW, srcH));
     const w = Math.max(1, Math.round(srcW * scale));
     const h = Math.max(1, Math.round(srcH * scale));
@@ -135,12 +136,24 @@ export function ImageCropModal({
     lockedRatioRef.current = nextLockedRatio;
     workImageRef.current = { width: w, height: h };
     workCanvasRef.current = canvas;
-    setWorkImage({
-      src: canvas.toDataURL('image/png'),
-      width: w,
-      height: h,
-    });
     setCrop(buildCenteredAspectCrop(w, h, nextLockedRatio));
+
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return;
+        if (workPreviewBlobUrlRef.current) {
+          URL.revokeObjectURL(workPreviewBlobUrlRef.current);
+        }
+        const blobUrl = URL.createObjectURL(blob);
+        workPreviewBlobUrlRef.current = blobUrl;
+        setWorkImage({
+          src: blobUrl,
+          width: w,
+          height: h,
+        });
+      },
+      'image/png'
+    );
   };
 
   // Load source safely (bypass browser non-CORS cache via fresh fetch -> Blob for remote HTTPS URLs)
@@ -192,6 +205,10 @@ export function ImageCropModal({
       cancelled = true;
       if (createdBlobUrl) {
         URL.revokeObjectURL(createdBlobUrl);
+      }
+      if (workPreviewBlobUrlRef.current) {
+        URL.revokeObjectURL(workPreviewBlobUrlRef.current);
+        workPreviewBlobUrlRef.current = null;
       }
     };
   }, [imageSrc]);

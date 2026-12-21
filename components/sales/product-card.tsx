@@ -9,6 +9,7 @@ import { Check, Plus, Ruler, Sparkles, Lock, ShoppingBag } from 'lucide-react';
 interface ProductCardProps {
   product: Product;
   isSelected: boolean;
+  priority?: boolean;
   onToggle: (product: Product) => void;
   onDirectSold?: (product: Product) => void;
 }
@@ -40,7 +41,7 @@ function getCategoryBadge(name: string, material: string) {
   };
 }
 
-export function ProductCard({ product, isSelected, onToggle, onDirectSold }: ProductCardProps) {
+export function ProductCard({ product, isSelected, priority = false, onToggle, onDirectSold }: ProductCardProps) {
   const badge = getCategoryBadge(product.name, product.material);
   const isSold = product.is_active === false || (product.stock_quantity !== undefined && product.stock_quantity <= 0);
   const stockCount = product.stock_quantity !== undefined ? product.stock_quantity : 1;
@@ -64,11 +65,11 @@ export function ProductCard({ product, isSelected, onToggle, onDirectSold }: Pro
           src={product.image_url}
           alt={product.name}
           fill
-          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+          sizes="(max-width: 640px) 92vw, (max-width: 1280px) 46vw, 31vw"
           className={`object-cover transition-transform duration-700 ease-out ${
             isSold ? 'grayscale-[0.5] opacity-75' : 'group-hover:scale-105'
           }`}
-          priority={false}
+          priority={priority}
         />
 
         {/* Soft Vignette Gradient */}

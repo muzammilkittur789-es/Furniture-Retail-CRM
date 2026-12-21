@@ -52,14 +52,6 @@ export function ProductStockTable({ initialProducts, showroom }: ProductStockTab
   useEffect(() => {
     setProducts(initialProducts);
   }, [initialProducts]);
-
-  // Periodic background check to keep stock in sync across multiple devices
-  useEffect(() => {
-    const timer = setInterval(() => {
-      router.refresh();
-    }, 10000);
-    return () => clearInterval(timer);
-  }, [router]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -99,6 +91,21 @@ export function ProductStockTable({ initialProducts, showroom }: ProductStockTab
   const [cropTarget, setCropTarget] = useState<'new' | 'edit'>('new');
 
   const [isPending, startTransition] = useTransition();
+
+  // Low-frequency background check to sync stock across devices without stalling image loads/modals
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (
+        document.visibilityState === 'visible' &&
+        !isAddModalOpen &&
+        !editingProduct &&
+        !cropModalOpen
+      ) {
+        router.refresh();
+      }
+    }, 60000);
+    return () => clearInterval(timer);
+  }, [router, isAddModalOpen, editingProduct, cropModalOpen]);
 
   const handleCropComplete = (croppedDataUrl: string) => {
     if (cropTarget === 'new') {
@@ -419,7 +426,7 @@ export function ProductStockTable({ initialProducts, showroom }: ProductStockTab
             >
               <div className="flex items-start gap-3">
                 <div className="relative w-16 h-16 rounded-xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200">
-                  <Image src={p.image_url} alt={p.name} fill className="object-cover" />
+                  <Image src={p.image_url} alt={p.name} fill sizes="64px" className="object-cover" />
                 </div>
                 <div className="flex-1 min-w-0">
                   {p.category && (
@@ -530,7 +537,7 @@ export function ProductStockTable({ initialProducts, showroom }: ProductStockTab
                     <td className="py-4 px-6">
                       <div className="flex items-center gap-4">
                         <div className="relative w-14 h-14 rounded-2xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200 shadow-2xs">
-                          <Image src={p.image_url} alt={p.name} fill className="object-cover" />
+                          <Image src={p.image_url} alt={p.name} fill sizes="64px" className="object-cover" />
                         </div>
                         <div>
                           {p.category && (
@@ -776,6 +783,7 @@ export function ProductStockTable({ initialProducts, showroom }: ProductStockTab
                       src={newImageUrl}
                       alt="Selected furniture"
                       fill
+                      sizes="400px"
                       className="object-cover"
                       unoptimized
                     />
@@ -1014,6 +1022,7 @@ export function ProductStockTable({ initialProducts, showroom }: ProductStockTab
                       src={editImageUrl}
                       alt="Selected furniture"
                       fill
+                      sizes="400px"
                       className="object-cover"
                       unoptimized
                     />

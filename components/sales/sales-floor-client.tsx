@@ -44,6 +44,7 @@ export function SalesFloorClient({
   const showroomCode = showroom?.short_code || 'AF';
   const sessionKey = `showroom_sales_session_${showroomSlug}`;
   const [products, setProducts] = useState<Product[]>(initialProducts);
+  const [followUps, setFollowUps] = useState<FollowUpLead[]>(initialFollowUps);
   const [activeStaff, setActiveStaff] = useState<StaffSession | null>(initialStaffSession);
   const [unlockedThisMount, setUnlockedThisMount] = useState(
     Boolean(autoUnlockOwner && initialStaffSession)
@@ -74,6 +75,10 @@ export function SalesFloorClient({
   React.useEffect(() => {
     setProducts(initialProducts);
   }, [initialProducts]);
+
+  React.useEffect(() => {
+    setFollowUps(initialFollowUps);
+  }, [initialFollowUps]);
 
   React.useEffect(() => {
     setActiveStaff(initialStaffSession);
@@ -154,13 +159,13 @@ export function SalesFloorClient({
 
   const staffFollowUps = useMemo(() => {
     // Only leads active for current morning shift (deals closed before 6:00 AM automatically clear)
-    const morningLeads = initialFollowUps.filter((l) => isLeadActiveForMorningShift(l));
+    const morningLeads = followUps.filter((l) => isLeadActiveForMorningShift(l));
     if (!activeStaff) return morningLeads;
     const isOwner = activeStaff.role === 'admin';
     return isOwner
       ? morningLeads
       : morningLeads.filter((l) => l.assignedStaffId === activeStaff.id);
-  }, [activeStaff, initialFollowUps]);
+  }, [activeStaff, followUps]);
 
   const pendingCallsCount = staffFollowUps.filter(
     (l) => l.status === 'pending' || l.status === 'called_no_answer'
@@ -302,10 +307,12 @@ export function SalesFloorClient({
       <PinPadModal
         isOpen={isLocked}
         isAdminUser={isAdmin}
-        onSuccess={(staff) => {
+        onSuccess={(staff, unlockedFollowUps) => {
           setActiveStaff(staff);
+          if (unlockedFollowUps) {
+            setFollowUps(unlockedFollowUps);
+          }
           setUnlockedThisMount(true);
-          router.refresh();
         }}
       />
 
@@ -742,6 +749,7 @@ export function SalesFloorClient({
                       src={newImageUrl}
                       alt="Selected furniture"
                       fill
+                      sizes="400px"
                       className="object-cover"
                       unoptimized
                     />

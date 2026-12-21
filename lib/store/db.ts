@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { createServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
 import {
   ShowroomConfig,
@@ -12,7 +13,12 @@ import {
   StaffSession,
 } from '@/lib/types/database';
 import * as localStore from '@/lib/store/showroom-store';
-import { hashPin, isHashedPin, verifyPinAgainstStored } from '@/lib/security/pin';
+import {
+  hashPin,
+  isHashedPin,
+  verifyPinAgainstStored,
+  verifyPinAgainstStoredAsync,
+} from '@/lib/security/pin';
 import { encryptShowroomPii, decryptShowroomPii } from '@/lib/security/server-vault';
 import { getActiveSessionShowroomId } from '@/lib/security/session';
 import { evaluateExpiryCountdown } from '@/lib/subscription/dates';
@@ -191,15 +197,19 @@ export async function uploadBrandingAssetIfNeeded(
  * SHOWROOMS (MULTI-TENANT WORKSPACES & SUBSCRIPTIONS)
  * ===================================================================== */
 
-export async function dbGetShowroomBySlug(slug?: string): Promise<ShowroomConfig> {
-  const targetSlug = await getActiveShowroomSlug(slug);
+// Next.js RSC runtime exports React.cache for per-request deduplication; CLI/tsx scripts fall back to direct execution.
+const reactCacheMaybe = (React as unknown as { cache?: <T extends (...args: never[]) => unknown>(fn: T) => T }).cache;
+const perRequestCache = <T extends (...args: any[]) => any>(fn: T): T =>
+  typeof reactCacheMaybe === 'function' ? reactCacheMaybe(fn as any) as T : fn;
+
+const fetchShowroomByTargetSlug = perRequestCache(async (targetSlug: string, explicitSlugProvided: boolean): Promise<ShowroomConfig> => {
   const exactLocal = localStore
     .getAllShowroomsFromStore()
     .find((s) => s.slug.toLowerCase() === targetSlug);
 
   if (!isSupabaseConfigured()) {
     if (exactLocal) return exactLocal;
-    if (!slug) {
+    if (!explicitSlugProvided) {
       const sessionShowroomId = await getActiveSessionShowroomId();
       if (sessionShowroomId) {
         return dbGetShowroomById(sessionShowroomId);
@@ -224,7 +234,7 @@ export async function dbGetShowroomBySlug(slug?: string): Promise<ShowroomConfig
     }
 
     // If URL slug rotated while an owner/salesperson still holds an active signed session, keep their showroom synced
-    if (!slug) {
+    if (!explicitSlugProvided) {
       const sessionShowroomId = await getActiveSessionShowroomId();
       if (sessionShowroomId) {
         return dbGetShowroomById(sessionShowroomId);
@@ -247,13 +257,18 @@ export async function dbGetShowroomBySlug(slug?: string): Promise<ShowroomConfig
     localStore.getShowroomByIdFromStore(DEFAULT_SHOWROOM_ID) ||
     localStore.getShowroomBySlugFromStore(DEFAULT_SHOWROOM_SLUG)!
   );
+});
+
+export async function dbGetShowroomBySlug(slug?: string): Promise<ShowroomConfig> {
+  const targetSlug = await getActiveShowroomSlug(slug);
+  return fetchShowroomByTargetSlug(targetSlug, Boolean(slug && slug.trim()));
 }
 
 /**
  * Strict exact-match lookup by URL slug (never falls back to default showcase).
  * Used by /s/[slug] and /api/workspace/select so unknown/guessed URLs return 404.
  */
-export async function dbFindShowroomByExactSlug(slug: string): Promise<ShowroomConfig | null> {
+export const dbFindShowroomByExactSlug = perRequestCache(async (slug: string): Promise<ShowroomConfig | null> => {
   const clean = (slug || '').trim().toLowerCase();
   if (!clean) return null;
 
@@ -285,9 +300,9 @@ export async function dbFindShowroomByExactSlug(slug: string): Promise<ShowroomC
         .find((s) => s.slug.toLowerCase() === clean) || null
     );
   }
-}
+});
 
-export async function dbGetShowroomById(showroomId?: string): Promise<ShowroomConfig> {
+export const dbGetShowroomById = perRequestCache(async (showroomId?: string): Promise<ShowroomConfig> => {
   const targetId = showroomId || DEFAULT_SHOWROOM_ID;
   const localMatch =
     localStore.getAllShowroomsFromStore().find((s) => s.id === targetId) ||
@@ -313,7 +328,7 @@ export async function dbGetShowroomById(showroomId?: string): Promise<ShowroomCo
   }
 
   return localMatch;
-}
+});
 
 export async function dbGetAllShowrooms(): Promise<ShowroomConfig[]> {
   if (!isSupabaseConfigured()) {
@@ -914,14 +929,23 @@ export async function dbVerifyPin(
 
   try {
     const supabase = createServerClient();
-    const { data, error } = await supabase
+    let query = supabase
       .from('staff')
       .select('id, name, role, is_active, pin')
       .eq('showroom_id', showroomId)
       .eq('is_active', true);
 
+    if (requireAdmin) {
+      query = query.eq('role', 'admin');
+    }
+
+    const { data, error } = await query;
+
     if (!error && Array.isArray(data)) {
-      const found = data.find((s: any) => verifyPinAgainstStored(pin, s.pin));
+      const checks = await Promise.all(
+        data.map(async (s: any) => ((await verifyPinAgainstStoredAsync(pin, s.pin)) ? s : null))
+      );
+      const found = checks.find(Boolean);
       if (found) {
         if (requireAdmin && found.role !== 'admin') {
           return { success: false, error: 'Unauthorized. This PIN does not have Admin privileges.' };
@@ -939,7 +963,12 @@ export async function dbVerifyPin(
           staff: { id: found.id, name: found.name, role: found.role as StaffRole },
         };
       }
-      return { success: false, error: 'Incorrect PIN. Please check your credentials or ask the owner.' };
+      return {
+        success: false,
+        error: requireAdmin
+          ? 'Unauthorized. The entered PIN does not match an active Owner account.'
+          : 'Incorrect PIN. Please check your credentials or ask the owner.',
+      };
     }
   } catch (err) {
     console.error('Supabase dbVerifyPin error:', err);

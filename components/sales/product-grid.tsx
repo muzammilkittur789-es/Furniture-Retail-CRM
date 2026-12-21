@@ -101,13 +101,14 @@ export function ProductGrid({
       {/* Responsive Grid: 1 col on mobile, 2 col on tablet, 3 col on large desktop */}
       {filteredProducts.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4.5">
-          {filteredProducts.map((product) => {
+          {filteredProducts.map((product, idx) => {
             const isSelected = selectedProductIds.includes(product.id);
             return (
               <ProductCard
                 key={product.id}
                 product={product}
                 isSelected={isSelected}
+                priority={idx < 4}
                 onToggle={onToggleProduct}
                 onDirectSold={onDirectSoldProduct}
               />

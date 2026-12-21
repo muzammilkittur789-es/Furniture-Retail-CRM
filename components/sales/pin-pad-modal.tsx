@@ -2,14 +2,14 @@
 
 import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
-import { StaffSession } from '@/lib/types/database';
+import { FollowUpLead, StaffSession } from '@/lib/types/database';
 import { verifyPin } from '@/app/(sales)/sales/actions';
 import { Delete, Lock, ShieldCheck, ArrowLeft } from 'lucide-react';
 
 interface PinPadModalProps {
   isOpen: boolean;
   isAdminUser?: boolean;
-  onSuccess: (staff: StaffSession) => void;
+  onSuccess: (staff: StaffSession, followUps?: FollowUpLead[]) => void;
 }
 
 export function PinPadModal({ isOpen, isAdminUser, onSuccess }: PinPadModalProps) {
@@ -46,7 +46,7 @@ export function PinPadModal({ isOpen, isAdminUser, onSuccess }: PinPadModalProps
     startTransition(async () => {
       const res = await verifyPin(pinToSubmit);
       if (res.success && res.staff) {
-        onSuccess(res.staff);
+        onSuccess(res.staff, res.followUps);
         setPin('');
         setError(null);
       } else {
