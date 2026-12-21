@@ -592,7 +592,7 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
         {/* Miniature Executive Sheet */}
         <div className="rounded-2xl border border-slate-200/90 bg-white shadow-sm overflow-hidden">
           {/* Dual-Tone Top Brand Edge */}
-          <div className="h-1.5 w-full bg-gradient-to-r from-slate-900 via-indigo-600 to-violet-500" />
+          <div className="h-1.5 w-full bg-gradient-to-r from-slate-900 via-indigo-700 to-indigo-500" />
 
           <div className="p-4 sm:p-6 space-y-5">
             {/* Masthead */}

@@ -40,13 +40,13 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: '/favicon.ico?v=4', sizes: 'any' },
-      { url: '/icon-192.png?v=4', sizes: '192x192', type: 'image/png' },
-      { url: '/icon-512.png?v=4', sizes: '512x512', type: 'image/png' },
+      { url: '/favicon.ico?v=5', sizes: 'any' },
+      { url: '/icon-192.png?v=5', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-512.png?v=5', sizes: '512x512', type: 'image/png' },
     ],
-    shortcut: '/favicon.ico?v=4',
+    shortcut: '/favicon.ico?v=5',
     apple: [
-      { url: '/apple-icon.png?v=4', sizes: '180x180', type: 'image/png' },
+      { url: '/apple-icon.png?v=5', sizes: '180x180', type: 'image/png' },
     ],
   },
   manifest: '/manifest.json',
@@ -64,7 +64,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={`${outfit.variable} h-full antialiased`}>
-      <body className={`${outfit.className} min-h-full flex flex-col bg-[#F8F7FC] text-[#171525] selection:bg-indigo-500/20 selection:text-indigo-950`}>
+      <body className={`${outfit.className} min-h-full flex flex-col bg-[#F4F7FB] text-[#0F172A] selection:bg-indigo-500/20 selection:text-indigo-950`}>
         {children}
       </body>
     </html>

@@ -38,6 +38,9 @@
   "exclude": [
     "node_modules",
     "scripts",
-    "disposable-chat"
+    "disposable-chat",
+    "deccan-green-energy",
+    "decorbeez",
+    "the-clear-evidence"
   ]
 }

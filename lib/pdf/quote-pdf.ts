@@ -291,9 +291,9 @@ export async function generateQuotePdfBytes(data: QuotePdfPayload): Promise<Uint
   const colorSlateDark = rgb(51 / 255, 65 / 255, 85 / 255); // #334155
   const colorSlate = rgb(71 / 255, 85 / 255, 105 / 255); // #475569
   const colorMuted = rgb(100 / 255, 116 / 255, 139 / 255); // #64748B
-  const colorIndigo = rgb(108 / 255, 60 / 255, 244 / 255); // #6C3CF4
-  const colorIndigoSoft = rgb(238 / 255, 242 / 255, 255 / 255); // #EEF2FF
-  const colorIndigoBorder = rgb(199 / 255, 210 / 255, 254 / 255); // #C7D2FE
+  const colorIndigo = rgb(25 / 255, 55 / 255, 123 / 255); // #19377B Royal Navy
+  const colorIndigoSoft = rgb(239 / 255, 244 / 255, 251 / 255); // #EFF4FB
+  const colorIndigoBorder = rgb(194 / 255, 212 / 255, 239 / 255); // #C2D4EF
   const colorEmeraldText = rgb(6 / 255, 95 / 255, 70 / 255); // #065F46
   const colorAmberBg = rgb(255 / 255, 251 / 255, 235 / 255); // #FFFBEB
   const colorAmberBorder = rgb(252 / 255, 211 / 255, 77 / 255); // #FCD34D

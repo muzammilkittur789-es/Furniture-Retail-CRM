@@ -30,7 +30,7 @@
   }
 
   body {
-    background-color: #F8F7FC;
+    background-color: #F4F7FB;
     color: #0F172A;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -52,11 +52,11 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #D6CCF8;
+  background: #C2D4EF;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #8654F3;
+  background: #26478D;
 }
 
 /* Print Styles */

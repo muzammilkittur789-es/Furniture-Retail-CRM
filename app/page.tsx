@@ -29,7 +29,7 @@ export default async function RootHomePage() {
       <div className="min-h-screen bg-gradient-to-b from-slate-50 via-indigo-50/20 to-slate-50 text-slate-900 flex flex-col justify-between p-5 sm:p-12 font-sans">
         <header className="max-w-5xl w-full mx-auto flex items-center justify-between border-b border-slate-200/80 pb-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center font-display font-extrabold text-base shadow-sm">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-indigo-800 text-white flex items-center justify-center font-display font-extrabold text-base shadow-sm">
               WM
             </div>
             <div>

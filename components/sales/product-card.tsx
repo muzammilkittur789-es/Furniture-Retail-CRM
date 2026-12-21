@@ -19,7 +19,7 @@ function getCategoryBadge(name: string, material: string) {
   if (lowerName.includes('sofa') || lowerName.includes('sectional') || lowerName.includes('chair')) {
     return {
       label: 'Living Room',
-      className: 'bg-purple-50 text-purple-700 border-purple-200/80',
+      className: 'bg-blue-50 text-indigo-700 border-indigo-200/80',
     };
   }
   if (lowerName.includes('table') || lowerName.includes('dining')) {

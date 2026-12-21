@@ -324,7 +324,7 @@ export async function generateExecutiveReportPdfBlob(
   // Executive Color Palette
   const cDark = rgb(0.06, 0.09, 0.16); // Slate 900 #0F172A
   const cNavy = rgb(0.12, 0.16, 0.28); // Deep Navy #1E293B
-  const cIndigo = rgb(0.28, 0.31, 0.90); // Indigo 600 #4F46E5
+  const cIndigo = rgb(0.10, 0.22, 0.48); // Royal Navy #19377B
   const cEmerald = rgb(0.02, 0.60, 0.38); // Emerald 600 #059669
   const cMuted = rgb(0.39, 0.45, 0.55); // Slate 500 #64748B
   const cBorder = rgb(0.88, 0.91, 0.94); // Slate 200 #E2E8F0
