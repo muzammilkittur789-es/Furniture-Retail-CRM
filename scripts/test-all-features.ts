@@ -1941,6 +1941,162 @@ async function main() {
     }
   });
 
+  await runAsyncTest('Strict Showroom Isolation: identical names, identical people, identical PINs never cross over', async () => {
+    const db = await import('../lib/store/db');
+    const sess = await import('../lib/security/session');
+    const adminActions = await import('../app/(admin)/admin/actions');
+    const salesActions = await import('../app/(sales)/sales/actions');
+
+    const showroomA = await db.dbCreateTrialShowroom({
+      name: 'Twin Showroom',
+      slug: `twin-a-${Date.now().toString(36)}`,
+      owner_name: 'Same Owner',
+      phone: '9876500001',
+      owner_pin: '1234',
+      trial_days: 15,
+    });
+    const showroomB = await db.dbCreateTrialShowroom({
+      name: 'Twin Showroom',
+      slug: `twin-b-${Date.now().toString(36)}`,
+      owner_name: 'Same Owner',
+      phone: '9876500001',
+      owner_pin: '1234',
+      trial_days: 15,
+    });
+    assert.strictEqual(showroomA.success, true);
+    assert.strictEqual(showroomB.success, true);
+    const idA = showroomA.showroom!.id;
+    const idB = showroomB.showroom!.id;
+
+    try {
+      // 1. Cookie names & signed tokens are strictly isolated per showroomId
+      assert.notStrictEqual(sess.getAdminCookieName(idA), sess.getAdminCookieName(idB));
+      assert.notStrictEqual(sess.getSalesCookieName(idA), sess.getSalesCookieName(idB));
+      assert.notStrictEqual(sess.getOwnerHandoffCookieName(idA), sess.getOwnerHandoffCookieName(idB));
+
+      const adminTokenA = sess.signPayload({
+        id: 'owner-a',
+        name: 'Same Owner',
+        role: 'admin',
+        showroomId: idA,
+        exp: Date.now() + 60_000,
+      });
+      const salesTokenA = sess.signPayload({
+        id: 'sales-a',
+        name: 'Same Rep',
+        role: 'sales',
+        showroomId: idA,
+        exp: Date.now() + 60_000,
+      });
+      const handoffTokenA = sess.createOwnerHandoffToken(
+        { id: 'owner-a', name: 'Same Owner', role: 'admin' },
+        idA
+      );
+      assert.ok(sess.verifySignedAdminTokenForShowroom(adminTokenA, idA));
+      assert.strictEqual(sess.verifySignedAdminTokenForShowroom(adminTokenA, idB), null);
+      assert.ok(sess.verifySignedSalesTokenForShowroom(salesTokenA, idA));
+      assert.strictEqual(sess.verifySignedSalesTokenForShowroom(salesTokenA, idB), null);
+      assert.ok(sess.verifySignedHandoffTokenForShowroom(handoffTokenA, idA));
+      assert.strictEqual(sess.verifySignedHandoffTokenForShowroom(handoffTokenA, idB), null);
+
+      // 2. Identical PINs + identical staff names verify strictly inside their own showroom
+      const staffA = await db.dbCreateStaff('Same Rep', '5555', 'sales', idA);
+      const staffB = await db.dbCreateStaff('Same Rep', '5555', 'sales', idB);
+      assert.strictEqual(staffA.success, true);
+      assert.strictEqual(staffB.success, true);
+
+      const adminAuthA = await adminActions.verifyAdminPin('1234', idA);
+      const adminAuthB = await adminActions.verifyAdminPin('1234', idB);
+      assert.strictEqual(adminAuthA.success, true);
+      assert.strictEqual(adminAuthB.success, true);
+      assert.strictEqual(adminAuthA.showroomId, idA);
+      assert.strictEqual(adminAuthB.showroomId, idB);
+      assert.notStrictEqual(adminAuthA.staff!.id, adminAuthB.staff!.id);
+
+      const salesAuthA = await salesActions.verifyPin('5555', idA);
+      const salesAuthB = await salesActions.verifyPin('5555', idB);
+      assert.strictEqual(salesAuthA.success, true);
+      assert.strictEqual(salesAuthB.success, true);
+      assert.strictEqual(salesAuthA.showroomId, idA);
+      assert.strictEqual(salesAuthB.showroomId, idB);
+      assert.notStrictEqual(salesAuthA.staff!.id, salesAuthB.staff!.id);
+
+      // 3. Unknown showroomId never falls back to default Alishan showroom
+      assert.strictEqual(await db.dbFindShowroomByExactId('non-existent-sr-id'), null);
+      assert.strictEqual(await db.dbGetShowroomById('non-existent-sr-id'), null);
+      const badAdminLogin = await adminActions.verifyAdminPin('1234', 'non-existent-sr-id');
+      assert.strictEqual(badAdminLogin.success, false);
+      const badSalesLogin = await salesActions.verifyPin('5555', 'non-existent-sr-id');
+      assert.strictEqual(badSalesLogin.success, false);
+
+      // 4. Cross-showroom mutations are strictly blocked
+      const prodA = await db.dbAddProduct(
+        { name: 'Twin Sofa A', price: 10000, material: 'Teak', dimensions: '6ft', stock_quantity: 2 },
+        idA
+      );
+      assert.strictEqual(prodA.success, true);
+      const pidA = prodA.product!.id;
+
+      assert.strictEqual((await db.dbUpdateProduct(pidA, { price: 1 }, idB)).success, false);
+      assert.strictEqual((await db.dbDeleteProduct(pidA, idB)).success, false);
+      assert.strictEqual((await db.dbToggleProductActive(pidA, false, idB)).success, false);
+      assert.strictEqual((await db.dbRestockProduct(pidA, 5, idB)).success, false);
+      assert.strictEqual((await db.dbDecrementProductStock(pidA, 1, idB)).success, false);
+
+      assert.strictEqual((await db.dbUpdateStaffPin(staffA.staff!.id, '9898', idB)).success, false);
+      assert.strictEqual((await db.dbUpdateStaffMember(staffA.staff!.id, 'Hacked', '', idB)).success, false);
+      assert.strictEqual((await db.dbToggleStaffStatus(staffA.staff!.id, false, idB)).success, false);
+      assert.strictEqual((await db.dbDeleteStaff(staffA.staff!.id, idB)).success, false);
+
+      const quoteIdA = `iso-q-${Date.now()}`;
+      await db.dbSaveQuoteAndFollowUp(
+        {
+          id: quoteIdA,
+          created_at: new Date().toISOString(),
+          customer_name: 'Private Client A',
+          customer_whatsapp: '9876543210',
+          subtotal: 10000,
+          discount_type: 'flat',
+          discount_value: 0,
+          final_price: 10000,
+          status: 'pending',
+          staffName: 'Same Rep',
+          itemsSummary: 'Twin Sofa A',
+          itemsCount: 1,
+          items: [
+            {
+              id: `qi-${Date.now()}`,
+              price_at_time: 10000,
+              quantity: 1,
+              product: { id: pidA, name: 'Twin Sofa A', material: 'Teak', dimensions: '6ft', image_url: '' },
+            },
+          ],
+          quote_items: [{ id: `qi-${Date.now()}`, price_at_time: 10000, product: { name: 'Twin Sofa A', image_url: '' } }],
+        },
+        staffA.staff!.id,
+        idA
+      );
+      const fuA = (await db.dbGetAllFollowUps(idA)).find((f) => f.quoteId === quoteIdA)!;
+      assert.ok(fuA);
+      assert.strictEqual((await db.dbGetAllFollowUps(idB)).some((f) => f.quoteId === quoteIdA), false);
+
+      assert.strictEqual((await db.dbUpdateQuoteAndFollowUpStatus(quoteIdA, 'closed', undefined, idB)).success, false);
+      assert.strictEqual((await db.dbUpdateFollowUpStatus(fuA.id, 'lost', 'tampered', idB)).success, false);
+      assert.strictEqual((await db.dbDeleteQuoteAndFollowUp(quoteIdA, idB)).success, false);
+      assert.strictEqual(
+        (await db.dbAssignQuoteToStaff(quoteIdA, staffB.staff!.id, 'Same Rep', '9876543210', 'Twin Sofa A', 10000, 'Private Client A', undefined, undefined, idB)).success,
+        false
+      );
+      assert.strictEqual(
+        (await db.dbAssignQuoteToStaff(quoteIdA, staffB.staff!.id, 'Same Rep', '9876543210', 'Twin Sofa A', 10000, 'Private Client A', undefined, undefined, idA)).success,
+        false
+      );
+    } finally {
+      await db.dbDeleteShowroomWorkspace(idA);
+      await db.dbDeleteShowroomWorkspace(idB);
+    }
+  });
+
   console.log('\n===============================================================');
   console.log(`🎉 ALL ${passedTests} OF ${totalTests} COMPREHENSIVE TESTS PASSED WITH 100% SUCCESS!`);
   console.log('===============================================================\n');

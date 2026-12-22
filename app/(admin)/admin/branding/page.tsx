@@ -1,23 +1,14 @@
-import React from 'react';
-import { dbGetShowroomBySlug, evaluateShowroomAccess } from '@/lib/store/db';
-import { ShowroomBrandingClient } from '@/components/admin/showroom-branding-client';
-import { SubscriptionLockScreen } from '@/components/common/subscription-lock-screen';
-import { getServerAdminSession } from '@/lib/security/session';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { SHOWROOM_COOKIE_NAME, dbFindShowroomByExactSlug } from '@/lib/store/db';
+import { PrivateAccessScreen } from '@/components/common/private-access-screen';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminBrandingPage() {
-  const showroom = await dbGetShowroomBySlug();
-  const access = evaluateShowroomAccess(showroom);
-  if (!access.isAllowed) {
-    return <SubscriptionLockScreen showroom={showroom} reason={access.reason} />;
-  }
-
-  const adminSession = await getServerAdminSession(showroom.id);
-  if (!adminSession) {
-    // AdminShell handles the PIN modal automatically
-    return <ShowroomBrandingClient showroom={showroom} />;
-  }
-
-  return <ShowroomBrandingClient showroom={showroom} />;
+export default async function LegacyAdminBrandingRedirectPage() {
+  const cookieStore = await cookies();
+  const slug = cookieStore.get(SHOWROOM_COOKIE_NAME)?.value?.trim().toLowerCase();
+  const showroom = slug ? await dbFindShowroomByExactSlug(slug) : null;
+  if (!showroom) return <PrivateAccessScreen />;
+  redirect(`/s/${encodeURIComponent(showroom.slug)}/admin/branding`);
 }

@@ -7,7 +7,6 @@ import { StaffSession, ShowroomConfig } from '@/lib/types/database';
 import { AdminPinModal } from './admin-pin-modal';
 import { PlanStatusBadge } from './plan-status-badge';
 import { LiveClock } from '@/components/common/live-clock';
-import { WorkspaceCookieSync } from '@/components/common/workspace-cookie-sync';
 import { logoutAdminAction } from '@/app/(admin)/admin/actions';
 import {
   LayoutDashboard,
@@ -59,8 +58,12 @@ export function AdminShell({
   initialSession = null,
   daysRemaining,
 }: AdminShellProps) {
-  const showroomName = showroom?.name || 'Alishan Furnitures';
-  const showroomCode = showroom?.short_code || 'AF';
+  const showroomName = showroom?.name || 'Showroom Workspace';
+  const showroomCode = showroom?.short_code || 'SW';
+  const baseAdminPath = showroom?.slug ? `/s/${encodeURIComponent(showroom.slug)}/admin` : '/admin';
+  const salesHandoffHref = showroom?.slug
+    ? `/api/auth/owner-to-sales?slug=${encodeURIComponent(showroom.slug)}`
+    : '/api/auth/owner-to-sales';
   const pathname = usePathname();
   const router = useRouter();
   const [adminSession, setAdminSession] = useState<StaffSession | null>(initialSession);
@@ -71,6 +74,10 @@ export function AdminShell({
     setAdminSession(initialSession);
   }, [initialSession]);
 
+  useEffect(() => {
+    setUnlockedThisMount(false);
+  }, [showroom?.id]);
+
   const handleAdminSuccess = (admin: StaffSession) => {
     setAdminSession(admin);
     setUnlockedThisMount(true);
@@ -80,7 +87,7 @@ export function AdminShell({
   const handleLogout = async () => {
     setUnlockedThisMount(false);
     setAdminSession(null);
-    await logoutAdminAction();
+    await logoutAdminAction(showroom?.id);
     try {
       localStorage.removeItem('atelier_admin_session');
       sessionStorage.removeItem('atelier_admin_session');
@@ -94,9 +101,13 @@ export function AdminShell({
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row text-slate-900 font-sans">
-      {showroom?.slug && <WorkspaceCookieSync slug={showroom.slug} />}
-      {/* 1. Admin PIN Gate */}
-      <AdminPinModal isOpen={isLocked} onSuccess={handleAdminSuccess} />
+      {/* 1. Admin PIN Gate (strictly bound to this showroom's immutable ID) */}
+      <AdminPinModal
+        isOpen={isLocked}
+        showroomId={showroom?.id}
+        showroomName={showroomName}
+        onSuccess={handleAdminSuccess}
+      />
 
       {/* 2. Mobile Top Bar */}
       <div className="md:hidden bg-slate-900 text-white border-b border-slate-800 px-4 py-3 flex items-center justify-between sticky top-0 z-40">
@@ -194,12 +205,16 @@ export function AdminShell({
           {/* Navigation */}
           <nav className="mt-7 space-y-2">
             {NAV_ITEMS.map((item) => {
-              const isActive = pathname === item.href;
+              const targetHref =
+                item.href === '/admin'
+                  ? baseAdminPath
+                  : `${baseAdminPath}${item.href.replace('/admin', '')}`;
+              const isActive = pathname === targetHref || pathname === item.href;
               const Icon = item.icon;
               return (
                 <Link
                   key={item.href}
-                  href={item.href}
+                  href={targetHref}
                   onClick={() => setIsMobileMenuOpen(false)}
                   className={`flex items-center justify-between px-4 py-3 rounded-2xl text-xs font-semibold transition-all duration-200 ${
                     isActive
@@ -221,7 +236,7 @@ export function AdminShell({
         {/* Footer / Floor Tablet Link & Admin Profile */}
         <div className="p-6 border-t border-slate-800 space-y-4">
           <a
-            href="/api/auth/owner-to-sales"
+            href={salesHandoffHref}
             className="flex items-center justify-between px-4 py-3 rounded-2xl border border-slate-700/80 bg-slate-800/40 hover:bg-slate-800 text-xs font-semibold text-slate-300 transition"
           >
             <div className="flex items-center gap-2.5">

@@ -13,6 +13,7 @@ import { computeShowroomFinancials, extractValidIndianPhone } from '@/lib/utils'
 import { isZkEncrypted } from '@/lib/security/zk-crypto';
 import {
   dbGetShowroomBySlug,
+  dbFindShowroomByExactId,
   dbVerifyPin,
   dbGetAllProducts,
   dbGetAllStaff,
@@ -35,6 +36,7 @@ import {
   setSalesSessionCookie,
   clearSalesSessionCookie,
   assertServerSalesOrAdminSession,
+  isOutsideHttpRequestContext,
 } from '@/lib/security/session';
 
 function safeRevalidate(path: string) {
@@ -43,6 +45,37 @@ function safeRevalidate(path: string) {
   } catch {
     // Non-fatal when called outside Next.js request context (e.g. tests)
   }
+}
+
+function revalidateShowroomPaths(slug: string, paths: string[]) {
+  const encoded = encodeURIComponent(slug);
+  for (const p of paths) {
+    safeRevalidate(p);
+    if (p === '/admin' || p.startsWith('/admin/') || p === '/sales') {
+      safeRevalidate(`/s/${encoded}${p}`);
+    }
+  }
+}
+
+async function resolveTargetShowroom(
+  expectedShowroomId?: string
+): Promise<{ ok: true; showroom: ShowroomConfig } | { ok: false; error: string }> {
+  const cleanId = (expectedShowroomId || '').trim();
+  const outsideHttp = await isOutsideHttpRequestContext();
+  if (!cleanId) {
+    if (outsideHttp) {
+      return { ok: true, showroom: await dbGetShowroomBySlug() };
+    }
+    return {
+      ok: false,
+      error: 'Workspace mismatch detected. Please reopen your showroom link and try again.',
+    };
+  }
+  const showroom = await dbFindShowroomByExactId(cleanId);
+  if (!showroom || showroom.id !== cleanId) {
+    return { ok: false, error: 'Showroom workspace not found.' };
+  }
+  return { ok: true, showroom };
 }
 
 function assertActiveShowroomAccess(
@@ -66,14 +99,19 @@ function assertActiveShowroomAccess(
  * Server Action: Instant Verify salesman 4-digit PIN with Brute-Force Rate Limiting.
  */
 export async function verifyPin(
-  pin: string
-): Promise<{ success: boolean; staff?: StaffSession; followUps?: FollowUpLead[]; error?: string }> {
+  pin: string,
+  expectedShowroomId?: string
+): Promise<{ success: boolean; staff?: StaffSession; followUps?: FollowUpLead[]; showroomId?: string; showroomName?: string; error?: string }> {
   try {
     if (!pin || pin.length !== 4 || !/^\d{4}$/.test(pin)) {
       return { success: false, error: 'PIN must be exactly 4 digits.' };
     }
 
-    const showroom = await dbGetShowroomBySlug();
+    const resolved = await resolveTargetShowroom(expectedShowroomId);
+    if (!resolved.ok) {
+      return { success: false, error: resolved.error };
+    }
+    const showroom = resolved.showroom;
     const accessCheck = assertActiveShowroomAccess(showroom);
     if (!accessCheck.ok) {
       return { success: false, error: accessCheck.error };
@@ -95,7 +133,7 @@ export async function verifyPin(
         setSalesSessionCookie(res.staff, showroom.id),
         dbGetAllFollowUps(showroom.id),
       ]);
-      return { ...res, followUps };
+      return { ...res, followUps, showroomId: showroom.id, showroomName: showroom.name };
     }
 
     const failRecord = recordFailedAttempt(rateKey);
@@ -116,8 +154,8 @@ export async function verifyPin(
   }
 }
 
-export async function logoutSalesAction(): Promise<{ success: boolean }> {
-  await clearSalesSessionCookie();
+export async function logoutSalesAction(expectedShowroomId?: string): Promise<{ success: boolean }> {
+  await clearSalesSessionCookie(expectedShowroomId);
   return { success: true };
 }
 
@@ -125,7 +163,8 @@ export async function logoutSalesAction(): Promise<{ success: boolean }> {
  * Server Action: Create Quote with Server-Verified Financial Math & Lead Attribution.
  */
 export async function createQuote(
-  payload: CreateQuotePayload
+  payload: CreateQuotePayload,
+  expectedShowroomId?: string
 ): Promise<{ success: boolean; quoteId?: string; error?: string }> {
   try {
     const {
@@ -189,7 +228,11 @@ export async function createQuote(
       ? Math.min(verifiedFinalPrice, Math.max(0, Number(payload.advanceDeposit) || 0))
       : 0;
 
-    const showroom = await dbGetShowroomBySlug();
+    const resolved = await resolveTargetShowroom(expectedShowroomId);
+    if (!resolved.ok) {
+      return { success: false, error: resolved.error };
+    }
+    const showroom = resolved.showroom;
     const accessCheck = assertActiveShowroomAccess(showroom);
     if (!accessCheck.ok) {
       return { success: false, error: accessCheck.error };
@@ -285,11 +328,7 @@ export async function createQuote(
       };
     }
 
-    safeRevalidate('/sales');
-    safeRevalidate('/admin');
-    safeRevalidate('/admin/products');
-    safeRevalidate('/admin/analytics');
-    safeRevalidate('/');
+    revalidateShowroomPaths(showroom.slug, ['/sales', '/admin', '/admin/products', '/admin/analytics', '/']);
 
     return {
       success: true,
@@ -308,10 +347,15 @@ export async function createQuote(
  * Server Action: Mark follow-up as contacted / called by salesperson
  */
 export async function markFollowUpContactedAction(
-  leadId: string
+  leadId: string,
+  expectedShowroomId?: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const showroom = await dbGetShowroomBySlug();
+    const resolved = await resolveTargetShowroom(expectedShowroomId);
+    if (!resolved.ok) {
+      return { success: false, error: resolved.error };
+    }
+    const showroom = resolved.showroom;
     const accessCheck = assertActiveShowroomAccess(showroom);
     if (!accessCheck.ok) {
       return { success: false, error: accessCheck.error };
@@ -332,8 +376,7 @@ export async function markFollowUpContactedAction(
 
     const nextStatus = target.status === 'called_interested' ? 'pending' : 'called_interested';
     const res = await dbUpdateFollowUpStatus(leadId, nextStatus, undefined, showroom.id);
-    safeRevalidate('/sales');
-    safeRevalidate('/admin');
+    revalidateShowroomPaths(showroom.slug, ['/sales', '/admin']);
     return { success: res.success, error: res.error };
   } catch (err) {
     console.error('Error in markFollowUpContactedAction:', err);
@@ -346,7 +389,8 @@ export async function markFollowUpContactedAction(
  */
 export async function markQuoteSoldAction(
   quoteId: string,
-  leadId?: string
+  leadId?: string,
+  expectedShowroomId?: string
 ): Promise<{
   success: boolean;
   error?: string;
@@ -354,7 +398,11 @@ export async function markQuoteSoldAction(
 }> {
   try {
     if (!quoteId && !leadId) return { success: false, error: 'Quote or lead reference missing.' };
-    const showroom = await dbGetShowroomBySlug();
+    const resolved = await resolveTargetShowroom(expectedShowroomId);
+    if (!resolved.ok) {
+      return { success: false, error: resolved.error };
+    }
+    const showroom = resolved.showroom;
     const accessCheck = assertActiveShowroomAccess(showroom);
     if (!accessCheck.ok) {
       return { success: false, error: accessCheck.error };
@@ -371,10 +419,7 @@ export async function markQuoteSoldAction(
       }
     }
     const res = await dbUpdateQuoteAndFollowUpStatus(quoteId, 'closed', leadId, showroom.id);
-    safeRevalidate('/sales');
-    safeRevalidate('/admin');
-    safeRevalidate('/admin/products');
-    safeRevalidate('/');
+    revalidateShowroomPaths(showroom.slug, ['/sales', '/admin', '/admin/products', '/']);
     return res;
   } catch (err: any) {
     console.error('Error in markQuoteSoldAction:', err);
@@ -388,7 +433,8 @@ export async function markQuoteSoldAction(
 export async function updateSalesQuoteStatusAction(
   quoteId: string,
   status: QuoteStatus,
-  leadId?: string
+  leadId?: string,
+  expectedShowroomId?: string
 ): Promise<{
   success: boolean;
   status: QuoteStatus;
@@ -400,7 +446,11 @@ export async function updateSalesQuoteStatusAction(
       return { success: false, status, error: 'Quote or lead reference missing.' };
     }
 
-    const showroom = await dbGetShowroomBySlug();
+    const resolved = await resolveTargetShowroom(expectedShowroomId);
+    if (!resolved.ok) {
+      return { success: false, status, error: resolved.error };
+    }
+    const showroom = resolved.showroom;
     const accessCheck = assertActiveShowroomAccess(showroom);
     if (!accessCheck.ok) {
       return { success: false, status, error: accessCheck.error };
@@ -430,11 +480,7 @@ export async function updateSalesQuoteStatusAction(
       };
     }
 
-    safeRevalidate('/sales');
-    safeRevalidate('/admin');
-    safeRevalidate('/admin/products');
-    safeRevalidate('/admin/analytics');
-    safeRevalidate('/');
+    revalidateShowroomPaths(showroom.slug, ['/sales', '/admin', '/admin/products', '/admin/analytics', '/']);
 
     return {
       success: true,
@@ -451,17 +497,20 @@ export async function updateSalesQuoteStatusAction(
   }
 }
 
-export async function addProductStockAction(productData: {
-  name: string;
-  price: number;
-  material: string;
-  dimensions: string;
-  more_info?: string;
-  image_url?: string;
-  category?: string;
-  is_active?: boolean;
-  stock_quantity?: number;
-}) {
+export async function addProductStockAction(
+  productData: {
+    name: string;
+    price: number;
+    material: string;
+    dimensions: string;
+    more_info?: string;
+    image_url?: string;
+    category?: string;
+    is_active?: boolean;
+    stock_quantity?: number;
+  },
+  expectedShowroomId?: string
+) {
   try {
     if (!productData.name || !productData.price || !productData.material || !productData.dimensions) {
       return {
@@ -470,7 +519,11 @@ export async function addProductStockAction(productData: {
       };
     }
 
-    const showroom = await dbGetShowroomBySlug();
+    const resolved = await resolveTargetShowroom(expectedShowroomId);
+    if (!resolved.ok) {
+      return { success: false, error: resolved.error };
+    }
+    const showroom = resolved.showroom;
     const accessCheck = assertActiveShowroomAccess(showroom);
     if (!accessCheck.ok) {
       return { success: false, error: accessCheck.error };
@@ -498,8 +551,7 @@ export async function addProductStockAction(productData: {
       return { success: false, error: res.error || 'Failed to add furniture product.' };
     }
 
-    safeRevalidate('/admin/products');
-    safeRevalidate('/sales');
+    revalidateShowroomPaths(showroom.slug, ['/admin/products', '/sales']);
     return { success: true, product: res.product };
   } catch (err) {
     console.error('Error adding product from sales floor:', err);
@@ -522,7 +574,8 @@ export async function directMarkProductSoldAction(
     discountValue?: number;
     orderNotes?: string;
     advanceDeposit?: number;
-  }
+  },
+  expectedShowroomId?: string
 ): Promise<{
   success: boolean;
   quoteId?: string;
@@ -534,7 +587,11 @@ export async function directMarkProductSoldAction(
     if (!productId) return { success: false, error: 'Product ID is required.' };
 
     const cleanQty = Math.max(1, Math.min(50, Math.floor(quantityToDeduct) || 1));
-    const showroom = await dbGetShowroomBySlug();
+    const resolved = await resolveTargetShowroom(expectedShowroomId);
+    if (!resolved.ok) {
+      return { success: false, error: resolved.error };
+    }
+    const showroom = resolved.showroom;
     const accessCheck = assertActiveShowroomAccess(showroom);
     if (!accessCheck.ok) {
       return { success: false, error: accessCheck.error };
@@ -560,7 +617,7 @@ export async function directMarkProductSoldAction(
     );
 
     const walkInQuoteId = `walkin-${crypto.randomUUID()}`;
-    const activeStaffId = auth.session?.id || staffId || 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22';
+    const activeStaffId = auth.session?.id || staffId || '';
     const activeStaffName = auth.session?.name || staffName || 'Showroom Staff';
     const cleanCustomerName = customerName?.trim()
       ? isZkEncrypted(customerName)
@@ -630,10 +687,7 @@ export async function directMarkProductSoldAction(
       showroom.id
     );
 
-    safeRevalidate('/sales');
-    safeRevalidate('/admin');
-    safeRevalidate('/admin/products');
-    safeRevalidate('/');
+    revalidateShowroomPaths(showroom.slug, ['/sales', '/admin', '/admin/products', '/']);
 
     return {
       success: true,

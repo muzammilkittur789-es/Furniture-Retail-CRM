@@ -2150,13 +2150,15 @@ export function assignQuoteToStaff(
   quotedAmount: number,
   customerName?: string,
   orderNotes?: string,
-  advanceDeposit?: number
+  advanceDeposit?: number,
+  showroomId?: string
 ): boolean {
   initStoresIfNeeded();
   if (!global.__ALISHAN_FOLLOWUPS_STORE__) {
     global.__ALISHAN_FOLLOWUPS_STORE__ = [...DEFAULT_FOLLOWUPS];
   }
 
+  const targetShowroomId = showroomId || DEFAULT_ALISHAN_SHOWROOM_ID;
   const legacyMap: Record<string, string> = {
     'quote-101': 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
     'quote-102': 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22',
@@ -2166,15 +2168,20 @@ export function assignQuoteToStaff(
   const resolvedId = legacyMap[quoteId] || quoteId;
 
   let existingIndex = (global.__ALISHAN_FOLLOWUPS_STORE__ || []).findIndex(
-    (l) => l.quoteId === resolvedId || l.quoteId === quoteId
+    (l) =>
+      (l.quoteId === resolvedId || l.quoteId === quoteId) &&
+      (l.showroom_id || DEFAULT_ALISHAN_SHOWROOM_ID) === targetShowroomId
   );
   if (existingIndex === -1 && customerWhatsapp) {
     existingIndex = (global.__ALISHAN_FOLLOWUPS_STORE__ || []).findIndex(
-      (l) => l.customerWhatsapp === customerWhatsapp
+      (l) =>
+        l.customerWhatsapp === customerWhatsapp &&
+        (l.showroom_id || DEFAULT_ALISHAN_SHOWROOM_ID) === targetShowroomId
     );
   }
 
   if (existingIndex !== -1 && global.__ALISHAN_FOLLOWUPS_STORE__) {
+    global.__ALISHAN_FOLLOWUPS_STORE__[existingIndex].showroom_id = targetShowroomId;
     global.__ALISHAN_FOLLOWUPS_STORE__[existingIndex].quoteId = resolvedId;
     global.__ALISHAN_FOLLOWUPS_STORE__[existingIndex].quotedAmount = quotedAmount;
     global.__ALISHAN_FOLLOWUPS_STORE__[existingIndex].itemsSummary = itemsSummary;
@@ -2193,6 +2200,7 @@ export function assignQuoteToStaff(
   } else if (global.__ALISHAN_FOLLOWUPS_STORE__) {
     const newLead: FollowUpLead = {
       id: 'lead-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+      showroom_id: targetShowroomId,
       customerName: customerName || 'Customer',
       customerWhatsapp,
       assignedStaffId: staffId,
@@ -2211,11 +2219,19 @@ export function assignQuoteToStaff(
     global.__ALISHAN_FOLLOWUPS_STORE__ = [newLead, ...global.__ALISHAN_FOLLOWUPS_STORE__];
   }
 
-  // CRITICAL FIX #1: Also update the salesperson on the quote in __ALISHAN_QUOTES_STORE__
+  // CRITICAL FIX #1: Also update the salesperson on the quote strictly within the same showroom
   const quotes = getAllQuotes();
-  let qIdx = quotes.findIndex((q) => q.id === resolvedId || q.id === quoteId);
+  let qIdx = quotes.findIndex(
+    (q) =>
+      (q.id === resolvedId || q.id === quoteId) &&
+      (q.showroom_id || DEFAULT_ALISHAN_SHOWROOM_ID) === targetShowroomId
+  );
   if (qIdx === -1 && customerWhatsapp) {
-    qIdx = quotes.findIndex((q) => q.customer_whatsapp === customerWhatsapp);
+    qIdx = quotes.findIndex(
+      (q) =>
+        q.customer_whatsapp === customerWhatsapp &&
+        (q.showroom_id || DEFAULT_ALISHAN_SHOWROOM_ID) === targetShowroomId
+    );
   }
 
   if (qIdx !== -1) {

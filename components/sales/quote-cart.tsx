@@ -161,7 +161,7 @@ export function QuoteCart({
         })),
       };
 
-      const result = await createQuote(payload);
+      const result = await createQuote(payload, showroom?.id);
 
       if (!result.success || !result.quoteId) {
         setFormError(result.error || 'Failed to dispatch digital quote. Please check connection.');
@@ -311,7 +311,7 @@ ${showroomName}`;
     if (!generatedQuote?.id || isUpdatingStatus) return;
     setIsUpdatingStatus(true);
     startTransition(async () => {
-      const res = await updateSalesQuoteStatusAction(generatedQuote.id, status);
+      const res = await updateSalesQuoteStatusAction(generatedQuote.id, status, undefined, showroom?.id);
       setIsUpdatingStatus(false);
       if (res.success) {
         setQuoteDecisionStatus(status);

@@ -85,7 +85,7 @@ export function PendingQuotesTable({
     );
 
     startTransition(async () => {
-      const res = await updateQuoteStatus(quoteId, newStatus);
+      const res = await updateQuoteStatus(quoteId, newStatus, showroom?.id);
       if (!res.success) {
         alert(res.error || 'Failed to update quote status');
       }
@@ -115,7 +115,8 @@ export function PendingQuotesTable({
         quote.final_price,
         quote.customer_name,
         quote.orderNotes,
-        quote.advanceDeposit
+        quote.advanceDeposit,
+        showroom?.id
       );
 
       if (res.success) {
@@ -334,7 +335,7 @@ export function PendingQuotesTable({
                       if (!confirm(`Permanently erase customer record for "${q.customer_name || 'Customer'}"? (DPDP Data Erasure)`)) return;
                       setUpdatingId(q.id);
                       startTransition(async () => {
-                        const res = await deleteQuoteRecordAction(q.id);
+                        const res = await deleteQuoteRecordAction(q.id, showroom?.id);
                         setUpdatingId(null);
                         if (res.success) {
                           setQuotes((prev) => prev.filter((item) => item.id !== q.id));
@@ -497,7 +498,7 @@ export function PendingQuotesTable({
                             if (!confirm(`Permanently erase customer record for "${q.customer_name || 'Customer'}"? (DPDP Data Erasure)`)) return;
                             setUpdatingId(q.id);
                             startTransition(async () => {
-                              const res = await deleteQuoteRecordAction(q.id);
+                              const res = await deleteQuoteRecordAction(q.id, showroom?.id);
                               setUpdatingId(null);
                               if (res.success) {
                                 setQuotes((prev) => prev.filter((item) => item.id !== q.id));

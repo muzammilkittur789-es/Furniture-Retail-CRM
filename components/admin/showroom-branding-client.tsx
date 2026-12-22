@@ -214,12 +214,15 @@ export function ShowroomBrandingClient({ showroom }: ShowroomBrandingClientProps
     setFeedback(null);
     setIsSavingAction(true);
     try {
-      const res = await updateShowroomBrandingAction({
-        logoUrl: nextLogoUrl,
-        signatureUrl: nextSignatureUrl,
-        signatoryName,
-        signatoryTitle,
-      });
+      const res = await updateShowroomBrandingAction(
+        {
+          logoUrl: nextLogoUrl,
+          signatureUrl: nextSignatureUrl,
+          signatoryName,
+          signatoryTitle,
+        },
+        showroom.id
+      );
 
       if (res.success) {
         setLogoUrl(res.showroom?.logo_url !== undefined ? res.showroom.logo_url : nextLogoUrl);

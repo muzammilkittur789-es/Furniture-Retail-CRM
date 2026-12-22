@@ -133,7 +133,7 @@ export function ProductStockTable({ initialProducts, showroom }: ProductStockTab
 
   const handleRestock = (productId: string, addQty: number = 1) => {
     startTransition(async () => {
-      const res = await restockProductStockAction(productId, addQty);
+      const res = await restockProductStockAction(productId, addQty, showroom?.id);
       if (res.success && res.newStock !== undefined) {
         setProducts((prev) =>
           prev.map((p) =>
@@ -180,17 +180,21 @@ export function ProductStockTable({ initialProducts, showroom }: ProductStockTab
     const stockQtyNum = Math.max(0, parseInt(editStockQuantity) || 1);
 
     startTransition(async () => {
-      const res = await updateProductStockAction(editingProduct.id, {
-        name: editName,
-        price: Number(editPrice),
-        material: editMaterial,
-        dimensions: editDimensions,
-        more_info: editMoreInfo.trim() || undefined,
-        image_url: editImageUrl || editingProduct.image_url,
-        category: editCategory,
-        stock_quantity: stockQtyNum,
-        is_active: stockQtyNum > 0,
-      });
+      const res = await updateProductStockAction(
+        editingProduct.id,
+        {
+          name: editName,
+          price: Number(editPrice),
+          material: editMaterial,
+          dimensions: editDimensions,
+          more_info: editMoreInfo.trim() || undefined,
+          image_url: editImageUrl || editingProduct.image_url,
+          category: editCategory,
+          stock_quantity: stockQtyNum,
+          is_active: stockQtyNum > 0,
+        },
+        showroom?.id
+      );
 
       if (res.success && res.product) {
         setProducts((prev) =>
@@ -255,7 +259,7 @@ export function ProductStockTable({ initialProducts, showroom }: ProductStockTab
     );
 
     startTransition(async () => {
-      const res = await toggleProductStockStatus(productId, nextStatus);
+      const res = await toggleProductStockStatus(productId, nextStatus, showroom?.id);
       if (!res.success) {
         setProducts((prev) =>
           prev.map((p) => (p.id === productId ? { ...p, is_active: currentStatus } : p))
@@ -287,17 +291,20 @@ export function ProductStockTable({ initialProducts, showroom }: ProductStockTab
     const newStockNum = Math.max(1, parseInt(newStockQuantity) || 1);
 
     startTransition(async () => {
-      const res = await addProductStockAction({
-        name: newName,
-        price: Number(newPrice),
-        material: newMaterial,
-        dimensions: newDimensions,
-        more_info: newMoreInfo.trim() || undefined,
-        image_url: newImageUrl,
-        category: newCategory,
-        stock_quantity: newStockNum,
-        is_active: true,
-      });
+      const res = await addProductStockAction(
+        {
+          name: newName,
+          price: Number(newPrice),
+          material: newMaterial,
+          dimensions: newDimensions,
+          more_info: newMoreInfo.trim() || undefined,
+          image_url: newImageUrl,
+          category: newCategory,
+          stock_quantity: newStockNum,
+          is_active: true,
+        },
+        showroom?.id
+      );
 
       if (res.success && res.product) {
         setProducts((prev) => [res.product!, ...prev]);
@@ -323,7 +330,7 @@ export function ProductStockTable({ initialProducts, showroom }: ProductStockTab
     const target = deleteConfirmProduct;
 
     startTransition(async () => {
-      const res = await deleteProductStockAction(target.id);
+      const res = await deleteProductStockAction(target.id, showroom?.id);
       if (res.success) {
         setProducts((prev) => prev.filter((p) => p.id !== target.id));
         setDeleteConfirmProduct(null);

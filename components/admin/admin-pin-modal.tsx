@@ -7,10 +7,12 @@ import { Delete, ShieldCheck, Lock } from 'lucide-react';
 
 interface AdminPinModalProps {
   isOpen: boolean;
+  showroomId?: string;
+  showroomName?: string;
   onSuccess: (admin: StaffSession) => void;
 }
 
-export function AdminPinModal({ isOpen, onSuccess }: AdminPinModalProps) {
+export function AdminPinModal({ isOpen, showroomId, showroomName, onSuccess }: AdminPinModalProps) {
   const [pin, setPin] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -42,8 +44,8 @@ export function AdminPinModal({ isOpen, onSuccess }: AdminPinModalProps) {
 
   const submitPin = (pinToSubmit: string) => {
     startTransition(async () => {
-      const res = await verifyAdminPin(pinToSubmit);
-      if (res.success && res.staff) {
+      const res = await verifyAdminPin(pinToSubmit, showroomId);
+      if (res.success && res.staff && (!showroomId || res.showroomId === showroomId)) {
         onSuccess(res.staff);
         setPin('');
         setError(null);
@@ -68,13 +70,15 @@ export function AdminPinModal({ isOpen, onSuccess }: AdminPinModalProps) {
         </div>
 
         <span className="text-[10px] uppercase tracking-[0.25em] text-indigo-600 font-bold mb-1">
-          Executive Security Gate
+          {showroomName ? showroomName : 'Executive Security Gate'}
         </span>
         <h2 className="text-xl sm:text-2xl font-display font-extrabold text-slate-900 text-center tracking-tight">
           Showroom Owner PIN
         </h2>
         <p className="text-xs text-slate-500 mt-1 mb-6 text-center font-normal max-w-xs">
-          Enter 4-digit Master PIN to unlock the CRM & Analytics Suite.
+          {showroomName
+            ? `Enter 4-digit Master PIN for ${showroomName}.`
+            : 'Enter 4-digit Master PIN to unlock the CRM & Analytics Suite.'}
         </p>
 
         {/* PIN Indicator Dots */}

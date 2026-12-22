@@ -85,7 +85,7 @@ export function StaffCredentialsClient({ initialStaff, showroom }: StaffCredenti
     }
 
     startTransition(async () => {
-      const res = await updateStaffDetailsAction(editingStaffMember.id, cleanName, cleanPin);
+      const res = await updateStaffDetailsAction(editingStaffMember.id, cleanName, cleanPin, showroom?.id);
       if (res.success && res.staff) {
         setStaffList((prev) =>
           prev.map((s) => (s.id === editingStaffMember.id ? res.staff! : s))
@@ -119,7 +119,7 @@ export function StaffCredentialsClient({ initialStaff, showroom }: StaffCredenti
   const handleToggleStatus = (id: string, currentStatus: boolean) => {
     const nextStatus = !currentStatus;
     startTransition(async () => {
-      const res = await toggleStaffStatusAction(id, nextStatus);
+      const res = await toggleStaffStatusAction(id, nextStatus, showroom?.id);
       if (res.success) {
         setStaffList((prev) =>
           prev.map((s) => (s.id === id ? { ...s, is_active: nextStatus } : s))
@@ -138,7 +138,7 @@ export function StaffCredentialsClient({ initialStaff, showroom }: StaffCredenti
     if (!confirm(`Are you sure you want to remove ${name}?`)) return;
 
     startTransition(async () => {
-      const res = await deleteStaffAction(id);
+      const res = await deleteStaffAction(id, showroom?.id);
       if (res.success) {
         setStaffList((prev) => prev.filter((s) => s.id !== id));
         setSuccessMessage(`${name} removed.`);
@@ -164,7 +164,7 @@ export function StaffCredentialsClient({ initialStaff, showroom }: StaffCredenti
     }
 
     startTransition(async () => {
-      const res = await createStaffAction(newName, newPin, 'sales');
+      const res = await createStaffAction(newName, newPin, 'sales', showroom?.id);
       if (res.success && res.staff) {
         setStaffList((prev) => [...prev, res.staff!]);
         setIsAddModalOpen(false);

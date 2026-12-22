@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { QuoteDocument, PopulatedQuote } from '@/components/quote/quote-document';
 import { Metadata } from 'next';
-import { dbGetQuoteById, dbGetShowroomById, dbGetShowroomBySlug } from '@/lib/store/db';
+import { dbGetQuoteById, dbFindShowroomByExactId } from '@/lib/store/db';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -19,10 +19,10 @@ export async function generateMetadata({
   const shortId = id ? id.slice(0, 8).toUpperCase() : '';
   const stored = id ? await dbGetQuoteById(id) : null;
   const showroom = stored?.showroom_id
-    ? await dbGetShowroomById(stored.showroom_id)
-    : await dbGetShowroomBySlug();
+    ? await dbFindShowroomByExactId(stored.showroom_id)
+    : null;
   return {
-    title: `Official Quote #${shortId} | ${showroom.name}`,
+    title: showroom ? `Official Quote #${shortId} | ${showroom.name}` : 'Quote Not Found',
     description: 'Personalized furniture quotation and specifications.',
     robots: {
       index: false,
@@ -46,8 +46,11 @@ export default async function CustomerQuotePage({ params }: QuotePageProps) {
   }
 
   const showroom = stored.showroom_id
-    ? await dbGetShowroomById(stored.showroom_id)
-    : await dbGetShowroomBySlug();
+    ? await dbFindShowroomByExactId(stored.showroom_id)
+    : null;
+  if (!showroom) {
+    notFound();
+  }
 
   const maskedLast4 = stored.customer_whatsapp ? stored.customer_whatsapp.slice(-4) : '';
 

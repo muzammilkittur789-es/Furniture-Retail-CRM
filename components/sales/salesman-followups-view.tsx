@@ -10,13 +10,15 @@ interface SalesmanFollowupsViewProps {
   staff: StaffSession;
   initialLeads: FollowUpLead[];
   showroomName?: string;
+  showroomId?: string;
   onDealClosed?: (affectedProducts?: { id: string; name: string; remainingStock: number; isSoldOut: boolean }[]) => void;
 }
 
 export function SalesmanFollowupsView({
   staff,
   initialLeads,
-  showroomName = 'Alishan Furnitures',
+  showroomName = 'Showroom Workspace',
+  showroomId,
   onDealClosed,
 }: SalesmanFollowupsViewProps) {
   // Only leads active for current shift
@@ -37,7 +39,7 @@ export function SalesmanFollowupsView({
     setClosingLeadId(lead.id);
     setConfirmLead(null);
     startTransition(async () => {
-      const res = await updateSalesQuoteStatusAction(lead.quoteId, 'closed', lead.id);
+      const res = await updateSalesQuoteStatusAction(lead.quoteId, 'closed', lead.id, showroomId);
       setClosingLeadId(null);
       if (res.success) {
         const closedTimestamp = new Date().toISOString();
@@ -75,7 +77,7 @@ export function SalesmanFollowupsView({
     );
 
     startTransition(async () => {
-      const res = await updateSalesQuoteStatusAction(lead.quoteId, status, lead.id);
+      const res = await updateSalesQuoteStatusAction(lead.quoteId, status, lead.id, showroomId);
       if (!res.success) {
         alert(res.error || 'Failed to update quote status.');
       }

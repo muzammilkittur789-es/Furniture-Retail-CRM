@@ -2,7 +2,6 @@ import { Tablet, LayoutDashboard, ArrowRight, Sparkles } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { dbFindShowroomByExactSlug, evaluateShowroomAccess } from '@/lib/store/db';
 import { SubscriptionLockScreen } from '@/components/common/subscription-lock-screen';
-import { WorkspaceCookieSync } from '@/components/common/workspace-cookie-sync';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,17 +18,11 @@ export default async function ShowroomSlugEntryPage({
   const access = evaluateShowroomAccess(showroom);
 
   if (!access.isAllowed) {
-    return (
-      <>
-        <WorkspaceCookieSync slug={showroom.slug} />
-        <SubscriptionLockScreen showroom={showroom} reason={access.reason} />
-      </>
-    );
+    return <SubscriptionLockScreen showroom={showroom} reason={access.reason} />;
   }
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 via-indigo-50/20 to-slate-50 text-slate-900 flex flex-col justify-between p-4 sm:p-12 relative overflow-hidden font-sans">
-      <WorkspaceCookieSync slug={showroom.slug} />
 
       <div className="absolute top-0 right-1/4 w-[500px] h-[500px] bg-indigo-200/30 rounded-full blur-[120px] pointer-events-none" />
       <div className="absolute bottom-0 left-1/4 w-[500px] h-[500px] bg-emerald-200/30 rounded-full blur-[120px] pointer-events-none" />

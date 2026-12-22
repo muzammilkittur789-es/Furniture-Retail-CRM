@@ -16,7 +16,6 @@ import {
   logoutSalesAction,
 } from '@/app/(sales)/sales/actions';
 import { formatINR, isLeadActiveForMorningShift } from '@/lib/utils';
-import { WorkspaceCookieSync } from '@/components/common/workspace-cookie-sync';
 import { Lock, ShoppingBag, ChevronUp, Armchair, PhoneCall, Plus, Camera, X, ArrowLeft, Check } from 'lucide-react';
 
 interface SalesFloorClientProps {
@@ -39,10 +38,11 @@ export function SalesFloorClient({
   daysRemaining,
 }: SalesFloorClientProps) {
   const router = useRouter();
-  const showroomSlug = showroom?.slug || 'alishan';
-  const showroomName = showroom?.name || 'Alishan Furnitures';
-  const showroomCode = showroom?.short_code || 'AF';
-  const sessionKey = `showroom_sales_session_${showroomSlug}`;
+  const showroomSlug = showroom?.slug || '';
+  const showroomName = showroom?.name || 'Showroom Workspace';
+  const showroomCode = showroom?.short_code || 'SW';
+  const adminHref = showroomSlug ? `/s/${encodeURIComponent(showroomSlug)}/admin` : '/admin';
+  const sessionKey = `showroom_sales_session_${showroom?.id || showroomSlug}`;
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [followUps, setFollowUps] = useState<FollowUpLead[]>(initialFollowUps);
   const [activeStaff, setActiveStaff] = useState<StaffSession | null>(initialStaffSession);
@@ -84,10 +84,14 @@ export function SalesFloorClient({
     setActiveStaff(initialStaffSession);
   }, [initialStaffSession]);
 
+  React.useEffect(() => {
+    setUnlockedThisMount(Boolean(autoUnlockOwner && initialStaffSession));
+  }, [showroom?.id, autoUnlockOwner, initialStaffSession]);
+
   const handleLockTerminal = async () => {
     setUnlockedThisMount(false);
     setActiveStaff(null);
-    await logoutSalesAction();
+    await logoutSalesAction(showroom?.id);
     try {
       localStorage.removeItem(sessionKey);
     } catch {}
@@ -128,17 +132,20 @@ export function SalesFloorClient({
     const stockQtyNum = Math.max(1, parseInt(newStockQuantity) || 1);
 
     startAddTransition(async () => {
-      const res = await addProductStockAction({
-        name: newName,
-        price: Number(newPrice),
-        material: newMaterial,
-        dimensions: newDimensions,
-        more_info: newMoreInfo.trim() || undefined,
-        image_url: newImageUrl,
-        category: newCategory,
-        stock_quantity: stockQtyNum,
-        is_active: true,
-      });
+      const res = await addProductStockAction(
+        {
+          name: newName,
+          price: Number(newPrice),
+          material: newMaterial,
+          dimensions: newDimensions,
+          more_info: newMoreInfo.trim() || undefined,
+          image_url: newImageUrl,
+          category: newCategory,
+          stock_quantity: stockQtyNum,
+          is_active: true,
+        },
+        showroom?.id
+      );
 
       if (res.success && res.product) {
         setProducts((prev) => [res.product!, ...prev]);
@@ -248,7 +255,8 @@ export function SalesFloorClient({
           discountValue: payload.discountValue,
           orderNotes: payload.orderNotes,
           advanceDeposit: payload.advanceDeposit,
-        }
+        },
+        showroom?.id
       );
       if (res.success) {
         if (res.isSoldOut) {
@@ -302,11 +310,13 @@ export function SalesFloorClient({
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans pb-24 lg:pb-12 text-slate-900">
-      {showroom?.slug && <WorkspaceCookieSync slug={showroom.slug} />}
-      {/* 1. Terminal PIN Pad Modal */}
+      {/* 1. Terminal PIN Pad Modal (strictly bound to this showroom's immutable ID) */}
       <PinPadModal
         isOpen={isLocked}
         isAdminUser={isAdmin}
+        showroomId={showroom?.id}
+        showroomName={showroomName}
+        adminHref={adminHref}
         onSuccess={(staff, unlockedFollowUps) => {
           setActiveStaff(staff);
           if (unlockedFollowUps) {
@@ -345,7 +355,7 @@ export function SalesFloorClient({
           <div className="hidden sm:flex items-center gap-2.5 shrink-0">
             {isAdmin && (
               <Link
-                href="/admin"
+                href={adminHref}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition active:scale-95 shadow-2xs"
                 title="Back to Admin Dashboard"
               >
@@ -391,7 +401,7 @@ export function SalesFloorClient({
           <div className="sm:hidden flex items-center gap-2 shrink-0">
             {isAdmin ? (
               <Link
-                href="/admin"
+                href={adminHref}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition active:scale-95 shadow-2xs"
                 title="Back to Admin Dashboard"
               >
@@ -488,6 +498,7 @@ export function SalesFloorClient({
             staff={activeStaff}
             initialLeads={staffFollowUps}
             showroomName={showroomName}
+            showroomId={showroom?.id}
             onDealClosed={handleQuoteDealClosed}
           />
         ) : (

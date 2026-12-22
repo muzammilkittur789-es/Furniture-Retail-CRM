@@ -8,6 +8,31 @@ export const OWNER_HANDOFF_COOKIE = 'showroom_owner_handoff';
 
 const DEFAULT_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
+/**
+ * Deterministic short hash used to namespace session cookies per immutable showroomId.
+ * Guarantees two showrooms open simultaneously in the same browser never overwrite each other's
+ * cookies — even when showroom names, staff names, or 4-digit PINs are identical.
+ */
+export function getShowroomCookieSuffix(showroomId: string): string {
+  return crypto
+    .createHash('sha256')
+    .update(`showroom-cookie-ns-v1:${showroomId}`)
+    .digest('hex')
+    .slice(0, 12);
+}
+
+export function getAdminCookieName(showroomId: string): string {
+  return `${ADMIN_SESSION_COOKIE}_${getShowroomCookieSuffix(showroomId)}`;
+}
+
+export function getSalesCookieName(showroomId: string): string {
+  return `${SALES_SESSION_COOKIE}_${getShowroomCookieSuffix(showroomId)}`;
+}
+
+export function getOwnerHandoffCookieName(showroomId: string): string {
+  return `${OWNER_HANDOFF_COOKIE}_${getShowroomCookieSuffix(showroomId)}`;
+}
+
 interface SignedAdminPayload {
   id: string;
   name: string;
@@ -125,6 +150,19 @@ async function writeHttpCookie(name: string, value: string, maxAge?: number) {
   }
 }
 
+export async function isOutsideHttpRequestContext(): Promise<boolean> {
+  const { outsideHttpContext, cookieStore } = await getRequestCookieStore();
+  return outsideHttpContext || !cookieStore;
+}
+
+export async function clearLegacySharedSessionCookies() {
+  await Promise.all([
+    writeHttpCookie(ADMIN_SESSION_COOKIE, '', 0),
+    writeHttpCookie(SALES_SESSION_COOKIE, '', 0),
+    writeHttpCookie(OWNER_HANDOFF_COOKIE, '', 0),
+  ]);
+}
+
 export async function setAdminSessionCookie(staff: StaffSession, showroomId: string) {
   const payload: SignedAdminPayload = {
     id: staff.id,
@@ -133,7 +171,10 @@ export async function setAdminSessionCookie(staff: StaffSession, showroomId: str
     showroomId,
     exp: Date.now() + DEFAULT_TTL_SECONDS * 1000,
   };
-  await writeHttpCookie(ADMIN_SESSION_COOKIE, signPayload(payload));
+  await Promise.all([
+    writeHttpCookie(getAdminCookieName(showroomId), signPayload(payload)),
+    writeHttpCookie(ADMIN_SESSION_COOKIE, '', 0),
+  ]);
 }
 
 export async function setSalesSessionCookie(staff: StaffSession, showroomId: string) {
@@ -144,7 +185,10 @@ export async function setSalesSessionCookie(staff: StaffSession, showroomId: str
     showroomId,
     exp: Date.now() + DEFAULT_TTL_SECONDS * 1000,
   };
-  await writeHttpCookie(SALES_SESSION_COOKIE, signPayload(payload));
+  await Promise.all([
+    writeHttpCookie(getSalesCookieName(showroomId), signPayload(payload)),
+    writeHttpCookie(SALES_SESSION_COOKIE, '', 0),
+  ]);
 }
 
 export async function setSuperAdminSessionCookie() {
@@ -167,67 +211,93 @@ export function createOwnerHandoffToken(staff: StaffSession, showroomId: string)
   return signPayload(payload);
 }
 
-export async function clearAdminSessionCookie() {
-  await writeHttpCookie(ADMIN_SESSION_COOKIE, '', 0);
+export async function clearAdminSessionCookie(showroomId?: string) {
+  const tasks = [writeHttpCookie(ADMIN_SESSION_COOKIE, '', 0)];
+  if (showroomId) {
+    tasks.push(writeHttpCookie(getAdminCookieName(showroomId), '', 0));
+    tasks.push(writeHttpCookie(getOwnerHandoffCookieName(showroomId), '', 0));
+  }
+  await Promise.all(tasks);
 }
 
-export async function clearSalesSessionCookie() {
-  await writeHttpCookie(SALES_SESSION_COOKIE, '', 0);
+export async function clearSalesSessionCookie(showroomId?: string) {
+  const tasks = [writeHttpCookie(SALES_SESSION_COOKIE, '', 0)];
+  if (showroomId) {
+    tasks.push(writeHttpCookie(getSalesCookieName(showroomId), '', 0));
+    tasks.push(writeHttpCookie(getOwnerHandoffCookieName(showroomId), '', 0));
+  }
+  await Promise.all(tasks);
 }
 
 export async function clearSuperAdminSessionCookie() {
   await writeHttpCookie(SUPER_ADMIN_SESSION_COOKIE, '', 0);
 }
 
-export async function getServerAdminSession(expectedShowroomId?: string): Promise<StaffSession | null> {
-  const { cookieStore, outsideHttpContext } = await getRequestCookieStore();
-  if (outsideHttpContext || !cookieStore) return null;
-  const raw = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
-  const parsed = verifyToken<SignedAdminPayload>(raw);
+export function verifySignedAdminTokenForShowroom(
+  token: string | undefined | null,
+  expectedShowroomId: string
+): StaffSession | null {
+  if (!expectedShowroomId) return null;
+  const parsed = verifyToken<SignedAdminPayload>(token);
   if (!parsed || parsed.role !== 'admin') return null;
-  if (expectedShowroomId && parsed.showroomId !== expectedShowroomId) return null;
+  if (parsed.showroomId !== expectedShowroomId) return null;
   return { id: parsed.id, name: parsed.name, role: 'admin' };
 }
 
-export async function getServerSalesSession(expectedShowroomId?: string): Promise<StaffSession | null> {
-  const { cookieStore, outsideHttpContext } = await getRequestCookieStore();
-  if (outsideHttpContext || !cookieStore) return null;
-  const raw = cookieStore.get(SALES_SESSION_COOKIE)?.value;
-  const parsed = verifyToken<SignedSalesPayload>(raw);
+export function verifySignedSalesTokenForShowroom(
+  token: string | undefined | null,
+  expectedShowroomId: string
+): StaffSession | null {
+  if (!expectedShowroomId) return null;
+  const parsed = verifyToken<SignedSalesPayload>(token);
   if (!parsed) return null;
-  if (expectedShowroomId && parsed.showroomId !== expectedShowroomId) return null;
+  if (parsed.showroomId !== expectedShowroomId) return null;
   return { id: parsed.id, name: parsed.name, role: parsed.role };
 }
 
-/**
- * Extracts showroomId from any active verified Admin or Sales session cookie.
- * Used when a showroom URL slug has rotated so authenticated tabs stay locked to their showroom.
- */
-export async function getActiveSessionShowroomId(): Promise<string | null> {
+export function verifySignedHandoffTokenForShowroom(
+  token: string | undefined | null,
+  expectedShowroomId: string
+): StaffSession | null {
+  if (!expectedShowroomId) return null;
+  const parsed = verifyToken<SignedHandoffPayload>(token);
+  if (!parsed || parsed.role !== 'admin') return null;
+  if (parsed.showroomId !== expectedShowroomId) return null;
+  return { id: parsed.id, name: parsed.name, role: 'admin' };
+}
+
+export async function getServerAdminSession(expectedShowroomId?: string): Promise<StaffSession | null> {
+  if (!expectedShowroomId) return null;
   const { cookieStore, outsideHttpContext } = await getRequestCookieStore();
   if (outsideHttpContext || !cookieStore) return null;
+  const raw = cookieStore.get(getAdminCookieName(expectedShowroomId))?.value;
+  return verifySignedAdminTokenForShowroom(raw, expectedShowroomId);
+}
 
-  const adminRaw = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
-  const parsedAdmin = verifyToken<SignedAdminPayload>(adminRaw);
-  if (parsedAdmin?.showroomId) return parsedAdmin.showroomId;
+export async function getServerSalesSession(expectedShowroomId?: string): Promise<StaffSession | null> {
+  if (!expectedShowroomId) return null;
+  const { cookieStore, outsideHttpContext } = await getRequestCookieStore();
+  if (outsideHttpContext || !cookieStore) return null;
+  const raw = cookieStore.get(getSalesCookieName(expectedShowroomId))?.value;
+  return verifySignedSalesTokenForShowroom(raw, expectedShowroomId);
+}
 
-  const salesRaw = cookieStore.get(SALES_SESSION_COOKIE)?.value;
-  const parsedSales = verifyToken<SignedSalesPayload>(salesRaw);
-  if (parsedSales?.showroomId) return parsedSales.showroomId;
-
+/**
+ * Deprecated legacy helper retained only for backwards signature compatibility.
+ * Never used to resolve a showroom across tenants.
+ */
+export async function getActiveSessionShowroomId(): Promise<string | null> {
   return null;
 }
 
 export async function getServerOwnerHandoffSession(
   expectedShowroomId?: string
 ): Promise<StaffSession | null> {
+  if (!expectedShowroomId) return null;
   const { cookieStore, outsideHttpContext } = await getRequestCookieStore();
   if (outsideHttpContext || !cookieStore) return null;
-  const raw = cookieStore.get(OWNER_HANDOFF_COOKIE)?.value;
-  const parsed = verifyToken<SignedHandoffPayload>(raw);
-  if (!parsed || parsed.role !== 'admin') return null;
-  if (expectedShowroomId && parsed.showroomId !== expectedShowroomId) return null;
-  return { id: parsed.id, name: parsed.name, role: 'admin' };
+  const raw = cookieStore.get(getOwnerHandoffCookieName(expectedShowroomId))?.value;
+  return verifySignedHandoffTokenForShowroom(raw, expectedShowroomId);
 }
 
 export async function isServerSuperAdminAuthenticated(): Promise<boolean> {
@@ -245,6 +315,9 @@ export async function assertServerAdminSession(
   if (outsideHttpContext || !cookieStore) {
     return { ok: true, session: null, outsideHttpContext: true };
   }
+  if (!expectedShowroomId) {
+    return { ok: false, error: 'Unauthorized: Missing showroom workspace context.' };
+  }
   const session = await getServerAdminSession(expectedShowroomId);
   if (!session) {
     return { ok: false, error: 'Unauthorized: Owner PIN authentication required.' };
@@ -258,6 +331,9 @@ export async function assertServerSalesOrAdminSession(
   const { cookieStore, outsideHttpContext } = await getRequestCookieStore();
   if (outsideHttpContext || !cookieStore) {
     return { ok: true, session: null, outsideHttpContext: true };
+  }
+  if (!expectedShowroomId) {
+    return { ok: false, error: 'Unauthorized: Missing showroom workspace context.' };
   }
   const adminSess = await getServerAdminSession(expectedShowroomId);
   if (adminSess) {

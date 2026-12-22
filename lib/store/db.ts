@@ -20,7 +20,6 @@ import {
   verifyPinAgainstStoredAsync,
 } from '@/lib/security/pin';
 import { encryptShowroomPii, decryptShowroomPii } from '@/lib/security/server-vault';
-import { getActiveSessionShowroomId } from '@/lib/security/session';
 import { evaluateExpiryCountdown } from '@/lib/subscription/dates';
 
 export const SHOWROOM_COOKIE_NAME = 'showroom_workspace_slug';
@@ -209,12 +208,6 @@ const fetchShowroomByTargetSlug = perRequestCache(async (targetSlug: string, exp
 
   if (!isSupabaseConfigured()) {
     if (exactLocal) return exactLocal;
-    if (!explicitSlugProvided) {
-      const sessionShowroomId = await getActiveSessionShowroomId();
-      if (sessionShowroomId) {
-        return dbGetShowroomById(sessionShowroomId);
-      }
-    }
     return (
       localStore.getShowroomByIdFromStore(DEFAULT_SHOWROOM_ID) ||
       localStore.getShowroomBySlugFromStore(DEFAULT_SHOWROOM_SLUG)!
@@ -233,27 +226,24 @@ const fetchShowroomByTargetSlug = perRequestCache(async (targetSlug: string, exp
       return data as ShowroomConfig;
     }
 
-    // If URL slug rotated while an owner/salesperson still holds an active signed session, keep their showroom synced
+    // Never jump into another showroom from session cookies or fallback IDs when a slug is explicit
     if (!explicitSlugProvided) {
-      const sessionShowroomId = await getActiveSessionShowroomId();
-      if (sessionShowroomId) {
-        return dbGetShowroomById(sessionShowroomId);
-      }
+      const { data: fallbackRow } = await supabase
+        .from('showrooms')
+        .select('*')
+        .eq('id', DEFAULT_SHOWROOM_ID)
+        .maybeSingle();
+      if (fallbackRow) return fallbackRow as ShowroomConfig;
     }
-
-    // Fallback to flagship workspace row by immutable ID if requested slug wasn't found
-    const { data: fallbackRow } = await supabase
-      .from('showrooms')
-      .select('*')
-      .eq('id', DEFAULT_SHOWROOM_ID)
-      .maybeSingle();
-    if (fallbackRow) return fallbackRow as ShowroomConfig;
   } catch (err) {
-    console.warn('Supabase dbGetShowroomBySlug fallback:', err);
+    console.warn('Supabase dbGetShowroomBySlug error:', err);
   }
 
+  if (exactLocal) return exactLocal;
+  if (explicitSlugProvided) {
+    throw new Error(`Showroom not found for slug "${targetSlug}".`);
+  }
   return (
-    exactLocal ||
     localStore.getShowroomByIdFromStore(DEFAULT_SHOWROOM_ID) ||
     localStore.getShowroomBySlugFromStore(DEFAULT_SHOWROOM_SLUG)!
   );
@@ -294,22 +284,19 @@ export const dbFindShowroomByExactSlug = perRequestCache(async (slug: string): P
     return null;
   } catch (err) {
     console.warn('Supabase dbFindShowroomByExactSlug error:', err);
-    return (
-      localStore
-        .getAllShowroomsFromStore()
-        .find((s) => s.slug.toLowerCase() === clean) || null
-    );
+    return null;
   }
 });
 
-export const dbGetShowroomById = perRequestCache(async (showroomId?: string): Promise<ShowroomConfig> => {
-  const targetId = showroomId || DEFAULT_SHOWROOM_ID;
-  const localMatch =
-    localStore.getAllShowroomsFromStore().find((s) => s.id === targetId) ||
-    localStore.getShowroomBySlugFromStore(DEFAULT_SHOWROOM_SLUG)!;
+/**
+ * Strict exact-match lookup by immutable showroomId (never falls back to another showroom).
+ */
+export const dbFindShowroomByExactId = perRequestCache(async (showroomId: string): Promise<ShowroomConfig | null> => {
+  const clean = (showroomId || '').trim();
+  if (!clean) return null;
 
   if (!isSupabaseConfigured()) {
-    return localMatch;
+    return localStore.getAllShowroomsFromStore().find((s) => s.id === clean) || null;
   }
 
   try {
@@ -317,17 +304,23 @@ export const dbGetShowroomById = perRequestCache(async (showroomId?: string): Pr
     const { data, error } = await supabase
       .from('showrooms')
       .select('*')
-      .eq('id', targetId)
+      .eq('id', clean)
       .maybeSingle();
 
     if (!error && data) {
       return data as ShowroomConfig;
     }
+    return null;
   } catch (err) {
-    console.warn('Supabase dbGetShowroomById fallback:', err);
+    console.warn('Supabase dbFindShowroomByExactId error:', err);
+    return null;
   }
+});
 
-  return localMatch;
+export const dbGetShowroomById = perRequestCache(async (showroomId?: string): Promise<ShowroomConfig | null> => {
+  const clean = (showroomId || '').trim();
+  if (!clean) return null;
+  return dbFindShowroomByExactId(clean);
 });
 
 export async function dbGetAllShowrooms(): Promise<ShowroomConfig[]> {
@@ -1021,12 +1014,20 @@ export async function dbCreateStaff(
   }
 }
 
+function assertLocalOwnership(recordShowroomId: string | undefined, expectedShowroomId: string): boolean {
+  return (recordShowroomId || DEFAULT_SHOWROOM_ID) === expectedShowroomId;
+}
+
 export async function dbUpdateStaffPin(
   id: string,
   newPin: string,
   showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<{ success: boolean; error?: string }> {
   const existing = await dbGetAllStaff(showroomId);
+  const target = existing.find((s) => s.id === id);
+  if (!target) {
+    return { success: false, error: 'Staff member not found in this showroom.' };
+  }
   const conflict = existing.find(
     (s) => s.is_active && s.id !== id && verifyPinAgainstStored(newPin, s.pin)
   );
@@ -1037,20 +1038,22 @@ export async function dbUpdateStaffPin(
     };
   }
 
-  localStore.updateStaffPin(id, newPin);
-
   if (!isSupabaseConfigured()) {
+    localStore.updateStaffPin(id, newPin);
     return { success: true };
   }
 
   try {
     const supabase = createServerClient();
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('staff')
       .update({ pin: hashPin(newPin), updated_at: new Date().toISOString() })
       .eq('id', id)
-      .eq('showroom_id', showroomId);
+      .eq('showroom_id', showroomId)
+      .select('id')
+      .maybeSingle();
     if (error) return { success: false, error: error.message };
+    if (!data) return { success: false, error: 'Staff member not found in this showroom.' };
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to update staff PIN.' };
@@ -1063,9 +1066,13 @@ export async function dbUpdateStaffMember(
   pin: string,
   showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<{ success: boolean; staff?: StaffMember; error?: string }> {
+  const existing = await dbGetAllStaff(showroomId);
+  const target = existing.find((s) => s.id === id);
+  if (!target) {
+    return { success: false, error: 'Staff member not found in this showroom.' };
+  }
   const cleanPin = (pin || '').trim();
   if (cleanPin) {
-    const existing = await dbGetAllStaff(showroomId);
     const conflict = existing.find(
       (s) => s.is_active && s.id !== id && verifyPinAgainstStored(cleanPin, s.pin)
     );
@@ -1077,9 +1084,8 @@ export async function dbUpdateStaffMember(
     }
   }
 
-  const localRes = localStore.updateStaffMember(id, name, cleanPin);
-
   if (!isSupabaseConfigured()) {
+    const localRes = localStore.updateStaffMember(id, name, cleanPin);
     return localRes.success && localRes.staff
       ? { success: true, staff: { ...localRes.staff, pin: '••••' } }
       : localRes;
@@ -1101,9 +1107,10 @@ export async function dbUpdateStaffMember(
       .eq('id', id)
       .eq('showroom_id', showroomId)
       .select('*')
-      .single();
+      .maybeSingle();
 
     if (error) return { success: false, error: error.message };
+    if (!data) return { success: false, error: 'Staff member not found in this showroom.' };
     return { success: true, staff: { ...(data as StaffMember), pin: '••••' } };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to update staff details.' };
@@ -1117,22 +1124,29 @@ export async function dbToggleStaffStatus(
 ): Promise<{ success: boolean; error?: string }> {
   const staffList = await dbGetAllStaff(showroomId);
   const target = staffList.find((s) => s.id === id);
-  if (target && target.role === 'admin' && !isActive) {
+  if (!target) {
+    return { success: false, error: 'Staff member not found in this showroom.' };
+  }
+  if (target.role === 'admin' && !isActive) {
     return { success: false, error: 'The primary Showroom Owner account cannot be deactivated.' };
   }
 
-  localStore.toggleStaffActiveStatus(id, isActive);
-
-  if (!isSupabaseConfigured()) return { success: true };
+  if (!isSupabaseConfigured()) {
+    localStore.toggleStaffActiveStatus(id, isActive);
+    return { success: true };
+  }
 
   try {
     const supabase = createServerClient();
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('staff')
       .update({ is_active: isActive, updated_at: new Date().toISOString() })
       .eq('id', id)
-      .eq('showroom_id', showroomId);
+      .eq('showroom_id', showroomId)
+      .select('id')
+      .maybeSingle();
     if (error) return { success: false, error: error.message };
+    if (!data) return { success: false, error: 'Staff member not found in this showroom.' };
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to update staff status.' };
@@ -1145,22 +1159,29 @@ export async function dbDeleteStaff(
 ): Promise<{ success: boolean; error?: string }> {
   const staffList = await dbGetAllStaff(showroomId);
   const target = staffList.find((s) => s.id === id);
-  if (target && target.role === 'admin') {
+  if (!target) {
+    return { success: false, error: 'Staff member not found in this showroom.' };
+  }
+  if (target.role === 'admin') {
     return { success: false, error: 'The primary Showroom Owner account cannot be deleted.' };
   }
 
-  localStore.deleteStaffMember(id);
-
-  if (!isSupabaseConfigured()) return { success: true };
+  if (!isSupabaseConfigured()) {
+    localStore.deleteStaffMember(id);
+    return { success: true };
+  }
 
   try {
     const supabase = createServerClient();
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('staff')
       .delete()
       .eq('id', id)
-      .eq('showroom_id', showroomId);
+      .eq('showroom_id', showroomId)
+      .select('id')
+      .maybeSingle();
     if (error) return { success: false, error: error.message };
+    if (!data) return { success: false, error: 'Staff member not found in this showroom.' };
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to delete staff member.' };
@@ -1260,12 +1281,15 @@ export async function dbUpdateProduct(
     resolvedUrl = await uploadProductImageIfNeeded(resolvedUrl, showroomId);
   }
 
-  const localUpdated = localStore.updateProduct(productId, {
-    ...productData,
-    ...(resolvedUrl ? { image_url: resolvedUrl } : {}),
-  });
-
   if (!isSupabaseConfigured()) {
+    const localProd = localStore.getAllProducts().find((p) => p.id === productId);
+    if (!localProd || !assertLocalOwnership(localProd.showroom_id, showroomId)) {
+      return { success: false, error: 'Product not found in this showroom.' };
+    }
+    const localUpdated = localStore.updateProduct(productId, {
+      ...productData,
+      ...(resolvedUrl ? { image_url: resolvedUrl } : {}),
+    });
     return localUpdated
       ? { success: true, product: localUpdated }
       : { success: false, error: 'Product not found.' };
@@ -1294,9 +1318,10 @@ export async function dbUpdateProduct(
       .eq('id', productId)
       .eq('showroom_id', showroomId)
       .select('*')
-      .single();
+      .maybeSingle();
 
     if (error) return { success: false, error: error.message };
+    if (!data) return { success: false, error: 'Product not found in this showroom.' };
     return {
       success: true,
       product: { ...data, price: Number(data.price) } as Product,
@@ -1310,17 +1335,26 @@ export async function dbDeleteProduct(
   productId: string,
   showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<{ success: boolean; error?: string }> {
-  localStore.deleteProduct(productId);
-  if (!isSupabaseConfigured()) return { success: true };
+  if (!isSupabaseConfigured()) {
+    const localProd = localStore.getAllProducts().find((p) => p.id === productId);
+    if (!localProd || !assertLocalOwnership(localProd.showroom_id, showroomId)) {
+      return { success: false, error: 'Product not found in this showroom.' };
+    }
+    localStore.deleteProduct(productId);
+    return { success: true };
+  }
 
   try {
     const supabase = createServerClient();
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('products')
       .delete()
       .eq('id', productId)
-      .eq('showroom_id', showroomId);
+      .eq('showroom_id', showroomId)
+      .select('id')
+      .maybeSingle();
     if (error) return { success: false, error: error.message };
+    if (!data) return { success: false, error: 'Product not found in this showroom.' };
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to delete product.' };
@@ -1332,12 +1366,18 @@ export async function dbToggleProductActive(
   isActive: boolean,
   showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<{ success: boolean; error?: string }> {
-  localStore.toggleProductActive(productId, isActive);
-  if (!isSupabaseConfigured()) return { success: true };
+  if (!isSupabaseConfigured()) {
+    const localProd = localStore.getAllProducts().find((p) => p.id === productId);
+    if (!localProd || !assertLocalOwnership(localProd.showroom_id, showroomId)) {
+      return { success: false, error: 'Product not found in this showroom.' };
+    }
+    localStore.toggleProductActive(productId, isActive);
+    return { success: true };
+  }
 
   try {
     const supabase = createServerClient();
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('products')
       .update({
         is_active: isActive,
@@ -1345,9 +1385,12 @@ export async function dbToggleProductActive(
         updated_at: new Date().toISOString(),
       })
       .eq('id', productId)
-      .eq('showroom_id', showroomId);
+      .eq('showroom_id', showroomId)
+      .select('id')
+      .maybeSingle();
 
     if (error) return { success: false, error: error.message };
+    if (!data) return { success: false, error: 'Product not found in this showroom.' };
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to toggle stock status.' };
@@ -1359,8 +1402,12 @@ export async function dbRestockProduct(
   quantityToAdd: number,
   showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<{ success: boolean; newStock?: number; error?: string }> {
-  const localRes = localStore.restockProduct(productId, quantityToAdd);
   if (!isSupabaseConfigured()) {
+    const localProd = localStore.getAllProducts().find((p) => p.id === productId);
+    if (!localProd || !assertLocalOwnership(localProd.showroom_id, showroomId)) {
+      return { success: false, error: 'Product not found in this showroom.' };
+    }
+    const localRes = localStore.restockProduct(productId, quantityToAdd);
     return { success: localRes.success, newStock: localRes.newStock };
   }
 
@@ -1405,9 +1452,12 @@ export async function dbDecrementProductStock(
   isSoldOut: boolean;
   product?: Product;
 }> {
-  const localRes = localStore.decrementProductStock(productId, quantityToDeduct);
   if (!isSupabaseConfigured()) {
-    return localRes;
+    const localProd = localStore.getAllProducts().find((p) => p.id === productId);
+    if (!localProd || !assertLocalOwnership(localProd.showroom_id, showroomId)) {
+      return { success: false, remainingStock: 0, isSoldOut: false };
+    }
+    return localStore.decrementProductStock(productId, quantityToDeduct);
   }
 
   try {
@@ -1627,7 +1677,8 @@ export async function dbSaveQuoteAndFollowUp(
     quote.final_price,
     encCustomerName,
     encOrderNotes,
-    quote.advance_deposit
+    quote.advance_deposit,
+    showroomId
   );
 
   if (!isSupabaseConfigured()) {
@@ -1781,23 +1832,54 @@ export async function dbAssignQuoteToStaff(
   const encPhone = encryptShowroomPii(customerWhatsapp, showroomId);
   const encOrderNotes = orderNotes ? encryptShowroomPii(orderNotes, showroomId) : undefined;
 
-  localStore.assignQuoteToStaff(
-    quoteId,
-    staffId,
-    staffName,
-    encPhone,
-    itemsSummary,
-    quotedAmount,
-    encName,
-    encOrderNotes,
-    advanceDeposit
-  );
-
-  if (!isSupabaseConfigured()) return { success: true };
+  if (!isSupabaseConfigured()) {
+    const localQuote = localStore.getQuoteById(quoteId);
+    if (localQuote && !assertLocalOwnership(localQuote.showroom_id, showroomId)) {
+      return { success: false, error: 'Quote not found in this showroom.' };
+    }
+    const localStaff = staffId ? localStore.getAllStaffMembers().find((s) => s.id === staffId) : undefined;
+    if (localStaff && !assertLocalOwnership(localStaff.showroom_id, showroomId)) {
+      return { success: false, error: 'Selected staff member does not belong to this showroom.' };
+    }
+    localStore.assignQuoteToStaff(
+      quoteId,
+      staffId,
+      staffName,
+      encPhone,
+      itemsSummary,
+      quotedAmount,
+      encName,
+      encOrderNotes,
+      advanceDeposit,
+      showroomId
+    );
+    return { success: true };
+  }
 
   try {
     const supabase = createServerClient();
     const nowIso = new Date().toISOString();
+
+    const { data: quoteRow } = await supabase
+      .from('quotes')
+      .select('id, showroom_id')
+      .eq('id', quoteId)
+      .maybeSingle();
+    if (!quoteRow || quoteRow.showroom_id !== showroomId) {
+      return { success: false, error: 'Quote not found in this showroom.' };
+    }
+
+    if (staffId) {
+      const { data: staffRow } = await supabase
+        .from('staff')
+        .select('id')
+        .eq('id', staffId)
+        .eq('showroom_id', showroomId)
+        .maybeSingle();
+      if (!staffRow) {
+        return { success: false, error: 'Selected staff member does not belong to this showroom.' };
+      }
+    }
 
     await supabase
       .from('quotes')
@@ -1865,6 +1947,18 @@ export async function dbUpdateQuoteAndFollowUpStatus(
   error?: string;
 }> {
   if (!isSupabaseConfigured()) {
+    if (quoteId) {
+      const localQuote = localStore.getQuoteById(quoteId);
+      if (localQuote && !assertLocalOwnership(localQuote.showroom_id, showroomId)) {
+        return { success: false, error: 'Quote not found in this showroom.' };
+      }
+    }
+    if (leadId) {
+      const localLead = localStore.getAllFollowUps().find((f) => f.id === leadId);
+      if (localLead && !assertLocalOwnership((localLead as any).showroom_id, showroomId)) {
+        return { success: false, error: 'Follow-up lead not found in this showroom.' };
+      }
+    }
     if (status === 'closed') {
       const res = localStore.closeQuoteAndDeductInventory(quoteId, leadId);
       return { success: res.success, affectedProducts: res.affectedProducts };
@@ -1891,7 +1985,10 @@ export async function dbUpdateQuoteAndFollowUpStatus(
         .eq('id', leadId)
         .eq('showroom_id', showroomId)
         .maybeSingle();
-      if (fu?.quote_id) resolvedQuoteId = fu.quote_id;
+      if (!fu) {
+        return { success: false, error: 'Follow-up lead not found in this showroom.' };
+      }
+      if (fu.quote_id) resolvedQuoteId = fu.quote_id;
     }
 
     let previousStatus: QuoteStatus | null = null;
@@ -1902,7 +1999,10 @@ export async function dbUpdateQuoteAndFollowUpStatus(
         .eq('id', resolvedQuoteId)
         .eq('showroom_id', showroomId)
         .maybeSingle();
-      previousStatus = (existingQuote?.status as QuoteStatus) || null;
+      if (!existingQuote) {
+        return { success: false, error: 'Quote not found in this showroom.' };
+      }
+      previousStatus = (existingQuote.status as QuoteStatus) || null;
 
       await supabase
         .from('quotes')
@@ -1986,8 +2086,14 @@ export async function dbUpdateFollowUpStatus(
   showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<{ success: boolean; error?: string }> {
   const encNotes = notes !== undefined ? encryptShowroomPii(notes, showroomId) : undefined;
-  localStore.updateFollowUpStatus(leadId, newStatus, encNotes);
-  if (!isSupabaseConfigured()) return { success: true };
+  if (!isSupabaseConfigured()) {
+    const localLead = localStore.getAllFollowUps().find((f) => f.id === leadId);
+    if (!localLead || !assertLocalOwnership((localLead as any).showroom_id, showroomId)) {
+      return { success: false, error: 'Follow-up lead not found in this showroom.' };
+    }
+    localStore.updateFollowUpStatus(leadId, newStatus, encNotes);
+    return { success: true };
+  }
 
   try {
     const supabase = createServerClient();
@@ -2005,8 +2111,9 @@ export async function dbUpdateFollowUpStatus(
       .maybeSingle();
 
     if (error) return { success: false, error: error.message };
+    if (!updatedLead) return { success: false, error: 'Follow-up lead not found in this showroom.' };
 
-    if (updatedLead?.quote_id) {
+    if (updatedLead.quote_id) {
       const mappedQuoteStatus: QuoteStatus =
         newStatus === 'deal_closed'
           ? 'closed'
@@ -2028,11 +2135,27 @@ export async function dbDeleteQuoteAndFollowUp(
   quoteId: string,
   showroomId: string = DEFAULT_SHOWROOM_ID
 ): Promise<{ success: boolean; error?: string }> {
-  localStore.deleteQuoteFromStore(quoteId);
-  if (!isSupabaseConfigured()) return { success: true };
+  if (!isSupabaseConfigured()) {
+    const localQuote = localStore.getQuoteById(quoteId);
+    if (!localQuote || !assertLocalOwnership(localQuote.showroom_id, showroomId)) {
+      return { success: false, error: 'Quote not found in this showroom.' };
+    }
+    localStore.deleteQuoteFromStore(quoteId);
+    return { success: true };
+  }
 
   try {
     const supabase = createServerClient();
+    const { data: existing } = await supabase
+      .from('quotes')
+      .select('id')
+      .eq('id', quoteId)
+      .eq('showroom_id', showroomId)
+      .maybeSingle();
+    if (!existing) {
+      return { success: false, error: 'Quote not found in this showroom.' };
+    }
+
     await supabase
       .from('followups')
       .delete()

@@ -9,10 +9,20 @@ import { Delete, Lock, ShieldCheck, ArrowLeft } from 'lucide-react';
 interface PinPadModalProps {
   isOpen: boolean;
   isAdminUser?: boolean;
+  showroomId?: string;
+  showroomName?: string;
+  adminHref?: string;
   onSuccess: (staff: StaffSession, followUps?: FollowUpLead[]) => void;
 }
 
-export function PinPadModal({ isOpen, isAdminUser, onSuccess }: PinPadModalProps) {
+export function PinPadModal({
+  isOpen,
+  isAdminUser,
+  showroomId,
+  showroomName,
+  adminHref = '/admin',
+  onSuccess,
+}: PinPadModalProps) {
   const [pin, setPin] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -44,8 +54,8 @@ export function PinPadModal({ isOpen, isAdminUser, onSuccess }: PinPadModalProps
 
   const submitPin = (pinToSubmit: string) => {
     startTransition(async () => {
-      const res = await verifyPin(pinToSubmit);
-      if (res.success && res.staff) {
+      const res = await verifyPin(pinToSubmit, showroomId);
+      if (res.success && res.staff && (!showroomId || res.showroomId === showroomId)) {
         onSuccess(res.staff, res.followUps);
         setPin('');
         setError(null);
@@ -73,7 +83,9 @@ export function PinPadModal({ isOpen, isAdminUser, onSuccess }: PinPadModalProps
           Terminal Unlock
         </h2>
         <p className="text-xs sm:text-sm text-slate-500 mt-1 mb-5 text-center font-normal">
-          Select or enter your 4-digit consultant PIN
+          {showroomName
+            ? `Enter your 4-digit PIN for ${showroomName}`
+            : 'Select or enter your 4-digit consultant PIN'}
         </p>
 
         {/* 4 Illuminated Dots */}
@@ -159,7 +171,7 @@ export function PinPadModal({ isOpen, isAdminUser, onSuccess }: PinPadModalProps
           {isAdminUser && (
             <div>
               <Link
-                href="/admin"
+                href={adminHref}
                 className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-800 transition py-1 px-3 rounded-xl hover:bg-indigo-50 border border-transparent hover:border-indigo-100"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />

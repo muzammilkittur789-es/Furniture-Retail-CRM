@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { dbGetQuoteById, dbGetShowroomById, dbGetShowroomBySlug } from '@/lib/store/db';
+import { dbGetQuoteById, dbFindShowroomByExactId } from '@/lib/store/db';
 import { generateQuotePdfBytes, formatQuoteToPdfPayload } from '@/lib/pdf/quote-pdf';
 
 export const dynamic = 'force-dynamic';
@@ -20,8 +20,11 @@ export async function GET(
   }
 
   const showroom = quote.showroom_id
-    ? await dbGetShowroomById(quote.showroom_id)
-    : await dbGetShowroomBySlug();
+    ? await dbFindShowroomByExactId(quote.showroom_id)
+    : null;
+  if (!showroom) {
+    return NextResponse.json({ error: 'Showroom workspace not found for quote.' }, { status: 404 });
+  }
 
   try {
     const payload = formatQuoteToPdfPayload(quote, showroom);
